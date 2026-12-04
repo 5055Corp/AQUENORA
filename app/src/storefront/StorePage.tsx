@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { IOS_APP } from '../native';
 import { DEMO_REVIEWS, ReviewInvitePage, ShopReviews, Stars, summarize } from './Reviews';
 import { ApiError, reviewApi, type PublicReview, isOwnDomain, fetchHandleForDomain, fetchPublicStore, LIVE, RESERVED_SUBDOMAINS, startCheckout, STORE_DOMAIN, verifyPayment, type PaymentResult } from '../api';
 import { COUNTRIES } from '../data';
@@ -109,7 +110,7 @@ function demoStore(): StoreData {
     name,
     country: s.country,
     design: normalizeDesign(s.design, designFromLegacy({ theme: s.theme, accent: s.accent, font: s.font, announce: s.announce, country: country.id === 'DI' ? 'Africa' : country.name })),
-    items: demoProducts(s, usdConverter(country.rate)).map((p, i) => ({ key: `demo-${i}`, name: p.name, price: p.price, stock: p.stock, images: p.images ?? [], description: p.description ?? null, options: p.options ?? null, madeToOrderDays: p.madeToOrderDays ?? null, notePrompt: p.notePrompt ?? null, collections: p.collections ?? [] })),
+    items: demoProducts(s, usdConverter(country.rate)).map((p, i) => ({ key: `demo-${i}`, name: p.name, price: p.price, stock: p.digital ? 9999 : p.stock, digital: p.digital ? { files: p.digital.files.map(f => ({ name: f.name, size: f.size, mime: f.mime })), has_link: !!p.digital.link } : null, images: p.images ?? [], description: p.description ?? null, options: p.options ?? null, madeToOrderDays: p.madeToOrderDays ?? null, notePrompt: p.notePrompt ?? null, collections: p.collections ?? [] })),
     sellsAbroad: s.intl,
     showBadge: true,
     pickup: offered(s.pickup),
@@ -150,7 +151,9 @@ export async function liveStore(handle: string): Promise<StoreData> {
         country: liveCountryName(store.country_code),
       }),
     ),
-    items: products.map(p => ({ key: p.id, name: p.title, price: p.price, stock: p.stock, images: p.images ?? [], description: p.description ?? null, options: p.options ?? null, madeToOrderDays: p.made_to_order_days ?? null, notePrompt: p.note_prompt ?? null, collections: p.collections ?? [] })),
+    // Digital downloads never run out.
+    // In the iPhone app, digital downloads aren't shown (Apple's in-app purchase rules); the web shop sells them.
+    items: products.filter(p => !(IOS_APP && p.digital)).map(p => ({ key: p.id, name: p.title, price: p.price, stock: p.digital ? 9999 : p.stock, digital: p.digital && 'has_link' in p.digital ? p.digital : null, images: p.images ?? [], description: p.description ?? null, options: p.options ?? null, madeToOrderDays: p.made_to_order_days ?? null, notePrompt: p.note_prompt ?? null, collections: p.collections ?? [] })),
     sellsAbroad: store.sells_abroad,
     showBadge: store.show_badge !== false,
     pickup: offered(store.pickup),
@@ -293,7 +296,7 @@ function checkBuyer(b: Buyer, pickup: boolean): Partial<Record<keyof Buyer, stri
 /** What happened to a payment, after Paystack sent the buyer back (?reference=...). */
 type Paid =
   | { kind: 'checking' }
-  | { kind: 'paid'; orderNo: number | string; total: number; pickup: boolean; items: { title: string; quantity: number }[]; shipping?: { name: string; price: number } | null; trackToken?: string }
+  | { kind: 'paid'; orderNo: number | string; total: number; pickup: boolean; digital?: boolean; downloads?: boolean; items: { title: string; quantity: number }[]; shipping?: { name: string; price: number } | null; trackToken?: string }
   | { kind: 'pending' | 'failed' | 'error'; message: string; reference: string };
 
 function useWidth() {
@@ -440,6 +443,7 @@ export function Store({ data, embedded }: { data: StoreData; embedded?: Embedded
       price: priceFor(item.price, item.options, picked),
       stock: stockFor(item.stock, item.options, picked, item.madeToOrderDays),
       label: l.choices.length ? `${item.name} (${l.choices.join(', ')})` : item.name,
+      digital: !!item.digital,
     };
   }, [byKey]);
   const [bag, setBag] = useState<Bag>(() => {
@@ -530,7 +534,7 @@ export function Store({ data, embedded }: { data: StoreData; embedded?: Embedded
     verifyPayment(reference)
       .then((r: PaymentResult) => {
         if (r.status === 'paid') {
-          setPaid({ kind: 'paid', orderNo: r.order.display_id, total: r.checkout.amount, pickup: r.checkout.fulfillment === 'pickup', items: r.checkout.items, shipping: r.checkout.shipping ?? null, trackToken: r.track_token });
+          setPaid({ kind: 'paid', orderNo: r.order.display_id, total: r.checkout.amount, pickup: r.checkout.fulfillment === 'pickup', digital: r.checkout.fulfillment === 'digital', downloads: r.checkout.fulfillment === 'digital' || r.checkout.items.some(i => (i as { digital?: boolean }).digital), items: r.checkout.items, shipping: r.checkout.shipping ?? null, trackToken: r.track_token });
           setBag({});
           const url = new URL(window.location.href);
           url.searchParams.delete('reference');
@@ -604,8 +608,11 @@ export function Store({ data, embedded }: { data: StoreData; embedded?: Embedded
     setOpen(false);
     setStage('bag');
   }
+  // A bag of downloads only needs no delivery or address ('digital'); anything physical does.
+  const allDigital = lines.length > 0 && lines.every(l => l.digital);
+  const how: 'delivery' | 'pickup' | 'digital' = allDigital ? 'digital' : fulfillment;
   // Delivery options for the buyer's country. No options at all: the shop arranges delivery at home.
-  const delivering = fulfillment === 'delivery';
+  const delivering = how === 'delivery';
   const abroad = !!buyer.country && buyer.country !== data.shipsFrom;
   const shipOptions = delivering && buyer.country ? optionsFor(data.shipping, data.shipsFrom, buyer.country) : [];
   const arranged = delivering && !abroad && data.shipping.options.length === 0;
@@ -614,7 +621,7 @@ export function Store({ data, embedded }: { data: StoreData; embedded?: Embedded
   const shippingPrice = delivering ? chosen?.price ?? 0 : 0;
   const total = subtotal + shippingPrice;
   const countryLabel = WORLD_BY_CODE.get(buyer.country)?.name ?? 'your country';
-  const errors = checkBuyer(buyer, fulfillment === 'pickup');
+  const errors = checkBuyer(buyer, how !== 'delivery');
   const editBuyer = (patch: Partial<Buyer>) => {
     setBuyer(b => ({ ...b, ...patch }));
     setPayError('');
@@ -637,7 +644,7 @@ export function Store({ data, embedded }: { data: StoreData; embedded?: Embedded
     if (!LIVE) {
       // Demo: no real payment. Show what the buyer would see afterwards.
       window.setTimeout(() => {
-        setPaid({ kind: 'paid', orderNo: 1044, total, pickup: fulfillment === 'pickup', items: lines.map(l => ({ title: l.label, quantity: l.qty })), shipping: chosen ? { name: chosen.name, price: chosen.price } : null, trackToken: 'demo' });
+        setPaid({ kind: 'paid', orderNo: 1044, total, pickup: how === 'pickup', digital: how === 'digital', downloads: lines.some(l => l.digital), items: lines.map(l => ({ title: l.label, quantity: l.qty })), shipping: chosen ? { name: chosen.name, price: chosen.price } : null, trackToken: lines.some(l => l.digital) ? 'demo-digital' : 'demo' });
         setBag({});
         setOpen(false);
         setPaying(false);
@@ -654,8 +661,8 @@ export function Store({ data, embedded }: { data: StoreData; embedded?: Embedded
         email: buyer.email.trim(),
         name: buyer.name.trim(),
         phone: buyer.phone.trim(),
-        fulfillment,
-        ...(fulfillment === 'delivery'
+        fulfillment: how,
+        ...(how === 'delivery'
           ? {
               address: buyer.address.trim(),
               city: buyer.city.trim(),
@@ -801,7 +808,9 @@ export function Store({ data, embedded }: { data: StoreData; embedded?: Embedded
                 </ul>
                 {paid.shipping && <div className="sp-total sp-total-sub"><span>{paid.shipping.name}</span><span>{fmt(paid.shipping.price)}</span></div>}
                 <div className="sp-total"><span>Paid</span><span>{fmt(paid.total)}</span></div>
-                {paid.pickup && data.pickup ? (
+                {paid.digital ? (
+                  <p className="sp-pick-note"><b>Your downloads are ready.</b> We've also emailed you the link. A receipt from Paystack is in your email.</p>
+                ) : paid.pickup && data.pickup ? (
                   <div className="sp-pick">
                     <p className="sp-pick-note"><b>Pick up in store.</b> A receipt from Paystack is in your email.</p>
                     <PickupDetails pickup={data.pickup} country={data.country} />
@@ -813,7 +822,7 @@ export function Store({ data, embedded }: { data: StoreData; embedded?: Embedded
                 )}
                 {paid.trackToken && !embedded && (
                   <button type="button" className="sp-checkout" style={{ background: d.colors.accent, color: d.colors.accent_text, opacity: 1 }} onClick={() => { openTracking(paid.trackToken!); setPaid(null); }}>
-                    Track my order
+                    {paid.downloads ? 'Download my files' : 'Track my order'}
                   </button>
                 )}
                 <button type="button" className={paid.trackToken && !embedded ? 'sp-back' : 'sp-checkout'} style={paid.trackToken && !embedded ? { color: cardInk } : { background: d.colors.accent, color: d.colors.accent_text, opacity: 1 }} onClick={() => setPaid(null)}>
@@ -879,7 +888,7 @@ export function Store({ data, embedded }: { data: StoreData; embedded?: Embedded
                 ))}
               </ul>
             )}
-            {data.pickup && lines.length > 0 && (
+            {data.pickup && lines.length > 0 && !allDigital && (
               <fieldset className="sp-ful">
                 <legend>How do you want to get it?</legend>
                 {(['delivery', 'pickup'] as const).map(f => {
@@ -907,7 +916,7 @@ export function Store({ data, embedded }: { data: StoreData; embedded?: Embedded
                 <span>{chosen.price ? show(chosen.price) : 'Free'}</span>
               </div>
             )}
-            {fulfillment === 'pickup' && lines.length > 0 && (
+            {how === 'pickup' && lines.length > 0 && (
               <div className="sp-total sp-total-sub">
                 <span>Pickup</span>
                 <span>Free</span>
@@ -922,7 +931,8 @@ export function Store({ data, embedded }: { data: StoreData; embedded?: Embedded
                   hint="Your receipt is sent here." onChange={v => editBuyer({ email: v })} />
                 <BuyerField label="Phone (WhatsApp if you have it)" type="tel" value={buyer.phone} error={fieldError('phone')} autoComplete="tel" ink={cardInk}
                   onChange={v => editBuyer({ phone: v })} />
-                {fulfillment === 'delivery' && (
+                {how === 'digital' && <p className="sp-soon">⚡ Downloads only: nothing to deliver. You get your files straight after paying, and by email.</p>}
+                {how === 'delivery' && (
                   <>
                     <label className="sp-field">
                       <span>Country</span>
@@ -995,7 +1005,9 @@ export function Store({ data, embedded }: { data: StoreData; embedded?: Embedded
                 <p className="sp-soon">
                   {!data.acceptsPayments
                     ? "This shop isn't taking online payments yet. Message the shop to order."
-                    : fulfillment === 'pickup'
+                    : how === 'digital'
+                      ? 'Instant download: you get your files straight after paying.'
+                      : how === 'pickup'
                       ? 'Pay now, then collect your order from the shop during opening hours.'
                       : 'The shop arranges delivery with you after you pay.'}
                 </p>
@@ -1213,6 +1225,13 @@ function ProductPhotos({ item, rating, show, design: d, onClose, onAdd }: {
         <div className="pp-body">
           <div className="pp-name" style={{ fontFamily: STORE_FONTS[d.fonts.heading].family }}>{item.name}</div>
           {rating && <div className="sp-prod-rating"><Stars value={rating.average} /> <b>{rating.average.toFixed(1)}</b> <span>({rating.count})</span></div>}
+          {item.digital && (
+            <div className="pp-digital">
+              <span>⚡ Instant download</span>
+              {item.digital.files.length > 0 && <span>{[...new Set(item.digital.files.map(f => (f.name.split('.').pop() ?? '').toUpperCase()).filter(Boolean))].join(' + ')} · {(item.digital.files.reduce((a, f) => a + f.size, 0) / 1048576).toFixed(1)} MB</span>}
+              {item.digital.has_link && <span>+ link</span>}
+            </div>
+          )}
           <div className="pp-price">{!allPicked && variesInPrice(item.price, item.options) ? 'From ' : ''}{show(price)}</div>
           {allPicked && groups.length > 0 && <div className="pp-picked">{groups.map((g, gi) => g.choices[picked[gi]].label).join(' · ')}</div>}
           {!!item.madeToOrderDays && (

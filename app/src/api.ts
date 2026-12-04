@@ -195,6 +195,12 @@ export interface Bank { name: string; code: string }
 export interface OrderShipping { carrier: string; name: string; price: number; days: string }
 export interface OrderAddress { address: string; city: string; region: string; postal_code: string; country: string }
 
+/** A digital product's downloads (the seller's view): private files and/or a link. */
+export interface DigitalFile { id: string; name: string; size: number; mime: string }
+export interface Digital { files: DigitalFile[]; link: string | null }
+/** What buyers see before paying: names and sizes only. */
+export interface DigitalPreview { files: { name: string; size: number; mime: string }[]; has_link: boolean }
+
 export interface ApiProduct {
   id: string;
   title: string;
@@ -218,6 +224,8 @@ export interface ApiProduct {
   /** Hidden from buyers by AQUENORA, with the reason. */
   hidden?: boolean;
   hidden_reason?: string | null;
+  /** Digital download: the seller's own products show the files; the store page only a preview. */
+  digital?: Digital | DigitalPreview | null;
 }
 
 export type SellerOrderStatus = 'new' | 'shipped' | 'delivered' | 'ready' | 'collected' | 'canceled';
@@ -231,7 +239,7 @@ export interface ApiOrder {
   currency_code: string;
   status: SellerOrderStatus;
   international: boolean;
-  fulfillment?: 'delivery' | 'pickup';
+  fulfillment?: 'delivery' | 'pickup' | 'digital';
   shipping?: OrderShipping | null;
   phone?: string | null;
   address?: OrderAddress | null;
@@ -364,6 +372,27 @@ export function deviceName(): string {
   return os ? `${app} on ${os}` : app;
 }
 
+/** Uploads a file for a digital product (privately), with progress from 0 to 1. Up to 200 MB. */
+export function uploadDigitalFile(token: string, file: File, onProgress?: (p: number) => void): Promise<DigitalFile> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', `${API_URL}/sellers/me/digital-files`);
+    xhr.setRequestHeader('authorization', `Bearer ${token}`);
+    xhr.setRequestHeader('x-aq-device', deviceId());
+    xhr.setRequestHeader('x-file-name', encodeURIComponent(file.name));
+    xhr.setRequestHeader('content-type', file.type || 'application/octet-stream');
+    xhr.upload.onprogress = e => { if (e.lengthComputable) onProgress?.(e.loaded / e.total); };
+    xhr.onload = () => {
+      let data: { file?: DigitalFile; message?: string } = {};
+      try { data = JSON.parse(xhr.responseText); } catch { /* not JSON */ }
+      if (xhr.status >= 200 && xhr.status < 300 && data.file) resolve(data.file);
+      else reject(new ApiError(xhr.status, data.message ?? 'Could not upload the file. Please try again.'));
+    };
+    xhr.onerror = () => reject(new ApiError(0, "Can't reach AQUENORA right now. Check your internet connection and try again."));
+    xhr.send(file);
+  });
+}
+
 async function request<T>(path: string, init: { method?: string; body?: unknown; token?: string } = {}): Promise<T> {
   let res: Response;
   try {
@@ -438,7 +467,7 @@ export interface TrackedOrder {
     display_id: number;
     created_at: string;
     status: 'new' | 'shipped' | 'delivered' | 'ready' | 'collected' | 'canceled';
-    fulfillment: 'delivery' | 'pickup';
+    fulfillment: 'delivery' | 'pickup' | 'digital';
     currency_code: string;
     items: { title: string; quantity: number; unit_price: number; note: string | null }[];
     total: number;
@@ -449,6 +478,8 @@ export interface TrackedOrder {
   };
   store: { name: string; handle: string; whatsapp: string | null };
   dispute: Dispute | null;
+  /** Digital products: files (with downloads left) and links, after paying. */
+  downloads?: { files: { id: string; name: string; size: number; mime: string; item: string; left: number; url: string }[]; links: { item: string; url: string }[]; expires_at: string; expired: boolean } | null;
 }
 
 /** A buyer's problem with an order. Sellers refund buyers directly; AQUENORA can step in. */
@@ -590,7 +621,7 @@ export interface CheckoutRequest {
   email: string;
   name: string;
   phone: string;
-  fulfillment: 'delivery' | 'pickup';
+  fulfillment: 'delivery' | 'pickup' | 'digital';
   address?: string;
   city?: string;
   region?: string;
@@ -606,8 +637,8 @@ export interface CheckoutRequest {
 export interface CheckoutLine { product_id: string; title: string; quantity: number; unit_price: number }
 
 export type PaymentResult =
-  | { status: 'paid'; order: { id: string; display_id: number }; checkout: { amount: number; currency_code: string; fulfillment: 'delivery' | 'pickup'; items: CheckoutLine[]; shipping?: OrderShipping | null }; track_token?: string }
-  | { status: 'pending' | 'failed'; message: string; checkout: { amount: number; fulfillment: 'delivery' | 'pickup'; items: CheckoutLine[] } | null };
+  | { status: 'paid'; order: { id: string; display_id: number }; checkout: { amount: number; currency_code: string; fulfillment: 'delivery' | 'pickup' | 'digital'; items: CheckoutLine[]; shipping?: OrderShipping | null }; track_token?: string }
+  | { status: 'pending' | 'failed'; message: string; checkout: { amount: number; fulfillment: 'delivery' | 'pickup' | 'digital'; items: CheckoutLine[] } | null };
 
 /** POSTs to a public /store route; errors carry the backend's message (e.g. "Only 2 left of Kimono."). */
 async function storePost<T>(path: string, body: unknown): Promise<T> {
@@ -691,12 +722,12 @@ export const api = {
     request<{ seller: ApiSeller }>('/sellers/me', { body, token }),
 
   products: (token: string) => request<{ products: ApiProduct[] }>('/sellers/me/products', { token }),
-  addProduct: (token: string, body: { title: string; price: number; stock?: number; cost_price?: number; images?: string[]; options?: import('./options').ProductOptions | null; made_to_order_days?: number | null; note_prompt?: string | null; collections?: string[] }) =>
+  addProduct: (token: string, body: { title: string; price: number; stock?: number; cost_price?: number; images?: string[]; options?: import('./options').ProductOptions | null; made_to_order_days?: number | null; note_prompt?: string | null; collections?: string[]; digital?: Digital | null }) =>
     request<{ product: ApiProduct }>('/sellers/me/products', { body, token }),
   /** Many products at once, from the seller's spreadsheet. */
   importProducts: (token: string, products: import('./productCsv').ImportRow[]) =>
     request<{ created: number; failed: { row: number; title: string; message: string }[] }>('/sellers/me/product-imports', { body: { products }, token }),
-  updateProduct: (token: string, id: string, body: { title?: string; price?: number; stock?: number; cost_price?: number | null; images?: string[]; description?: string; options?: import('./options').ProductOptions | null; made_to_order_days?: number | null; note_prompt?: string | null; collections?: string[] }) =>
+  updateProduct: (token: string, id: string, body: { title?: string; price?: number; stock?: number; cost_price?: number | null; images?: string[]; description?: string; options?: import('./options').ProductOptions | null; made_to_order_days?: number | null; note_prompt?: string | null; collections?: string[]; digital?: Digital | null }) =>
     request<{ product: ApiProduct }>(`/sellers/me/products/${encodeURIComponent(id)}`, { body, token }),
   deleteProduct: (token: string, id: string) => request<{ id: string; deleted: true }>(`/sellers/me/products/${id}`, { token, method: 'DELETE' }),
   disputes: (token: string) => request<{ disputes: Dispute[] }>('/sellers/me/disputes', { token }),

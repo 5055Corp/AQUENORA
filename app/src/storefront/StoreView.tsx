@@ -18,6 +18,8 @@ export interface StoreItem {
   notePrompt?: string | null;
   /** Ids of the store's collections this product is in. */
   collections?: string[];
+  /** A digital download: file names and sizes (the files come after paying). */
+  digital?: { files: { name: string; size: number; mime: string }[]; has_link: boolean } | null;
 }
 
 /** Buyers choose options or write a note on the product's own view before adding it. */
@@ -158,7 +160,9 @@ export function StoreView({ name, design: d, items, fmt, variant, narrow, bagCou
               <div className="sf-card-name">{p.name}</div>
               {(() => { const r = ratingFor?.(p.key); return r ? <div className="sf-card-rating"><span className="rv-stars" aria-hidden="true">★</span> {r.average.toFixed(1)} <span>({r.count})</span></div> : null; })()}
               <div className="sf-card-price">{variesInPrice(p.price, p.options) ? 'From ' : ''}{fmt(fromPrice(p.price, p.options))}</div>
-              {p.madeToOrderDays ? (
+              {p.digital ? (
+                <div className="sf-card-stock sf-card-digital">⚡ Instant download</div>
+              ) : p.madeToOrderDays ? (
                 <div className="sf-card-stock">Made to order · {p.madeToOrderDays} {p.madeToOrderDays === 1 ? 'day' : 'days'}</div>
               ) : d.products.show_stock && !soldOut && <div className="sf-card-stock">{p.stock} left</div>}
               {!page ? (

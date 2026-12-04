@@ -190,6 +190,8 @@ export interface Product {
   hiddenReason?: string | null;
   /** Ids of the store's collections this product is in. */
   collections?: string[];
+  /** A digital download (files and/or a link buyers get after paying). */
+  digital?: import('./api').Digital | null;
 }
 
 export const HELP = {
