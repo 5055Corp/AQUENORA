@@ -122,15 +122,15 @@ medusaIntegrationTestRunner({
       expect(track.downloads.links).toEqual([{ item: "Ankara Sewing Patterns", url: "https://course.example.com/ankara" }])
 
       // Download: the real file, as an attachment; 5 times at most.
-      const got = await api.get(`/store/orders/track/${paid.track_token}/download?file=${encodeURIComponent(file.id)}`, { ...store, responseType: "arraybuffer" })
+      const got = await api.get(`/downloads/${paid.track_token}?file=${encodeURIComponent(file.id)}`, { ...store, responseType: "arraybuffer" })
       expect(got.headers["content-disposition"]).toContain("attachment")
       expect(Buffer.from(got.data).equals(pdf)).toBe(true)
-      for (let i = 0; i < 4; i++) await api.get(`/store/orders/track/${paid.track_token}/download?file=${encodeURIComponent(file.id)}`, store)
-      expect((await err(api.get(`/store/orders/track/${paid.track_token}/download?file=${encodeURIComponent(file.id)}`, store))).status).toBe(400)
+      for (let i = 0; i < 4; i++) await api.get(`/downloads/${paid.track_token}?file=${encodeURIComponent(file.id)}`, store)
+      expect((await err(api.get(`/downloads/${paid.track_token}?file=${encodeURIComponent(file.id)}`, store))).status).toBe(400)
       expect((await api.get(`/store/orders/track/${paid.track_token}`, store)).data.downloads.files[0].left).toBe(0)
       // Another order's link, or a file not in the order: no.
-      expect((await err(api.get(`/store/orders/track/${paid.track_token}/download?file=nope`, store))).status).toBe(404)
-      expect((await err(api.get(`/store/orders/track/${paid.track_token.slice(0, -2)}xx/download?file=${encodeURIComponent(file.id)}`, store))).status).toBe(404)
+      expect((await err(api.get(`/downloads/${paid.track_token}?file=nope`, store))).status).toBe(404)
+      expect((await err(api.get(`/downloads/${paid.track_token.slice(0, -2)}xx?file=${encodeURIComponent(file.id)}`, store))).status).toBe(404)
     })
   },
 })

@@ -1,11 +1,11 @@
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { ContainerRegistrationKeys, MedusaError, Modules } from "@medusajs/framework/utils"
-import { orderDownloads, safeFileName } from "../../../../../../lib/downloads"
-import { orderIdFromToken } from "../../../../../../lib/order-tracking"
-import { countDownloadWorkflow } from "../../../../../../workflows/downloads"
+import { orderDownloads, safeFileName } from "../../../lib/downloads"
+import { orderIdFromToken } from "../../../lib/order-tracking"
+import { countDownloadWorkflow } from "../../../workflows/downloads"
 
 /**
- * GET /store/orders/track/:token/download?file=<id>
+ * GET /downloads/:token?file=<id> (outside /store, so it works as a plain link from emails and the order page)
  * Sends one of the order's files (the buyer's private order link). Up to 5 downloads per file,
  * for 30 days. The file is streamed through AQUENORA, so it never has a public address.
  */

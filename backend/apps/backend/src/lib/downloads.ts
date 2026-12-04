@@ -1,6 +1,8 @@
 // Digital products: what a paid order's buyer can download, and the limits.
 import { MedusaError } from "@medusajs/framework/utils"
 import type { Digital } from "./product-options"
+import { trackToken } from "./order-tracking"
+import { publicApiUrl } from "./campaign-email"
 
 /** Each file can be downloaded this many times, for this many days after the order. */
 export const DOWNLOADS_PER_FILE = 5
@@ -37,3 +39,6 @@ export function orderDownloads(o: { created_at: string | Date; status: string; m
   }
   return { files, links, expires_at: expires.toISOString(), expired: Date.now() > expires.getTime() || o.status === "canceled" }
 }
+
+/** A file's download address (works as a plain link: the order's private token is in it). */
+export const downloadUrl = (orderId: string, fileId: string) => `${publicApiUrl()}/downloads/${encodeURIComponent(trackToken(orderId))}?file=${encodeURIComponent(fileId)}`

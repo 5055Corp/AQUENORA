@@ -2,7 +2,7 @@ import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/utils"
 import { orderIdFromToken } from "../../../../../lib/order-tracking"
 import { disputeForOrder, disputeView } from "../../../../../lib/dispute-access"
-import { orderDownloads } from "../../../../../lib/downloads"
+import { downloadUrl, orderDownloads } from "../../../../../lib/downloads"
 
 type Raw = {
   id: string
@@ -68,7 +68,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
       pickup_address: pickup ? [o.seller?.pickup?.address, o.seller?.pickup?.area].filter(Boolean).join(", ") || null : null,
     },
     // Digital products: files to download (with how many downloads are left) and links.
-    downloads: downloads.files.length || downloads.links.length ? downloads : null,
+    downloads: downloads.files.length || downloads.links.length ? { ...downloads, files: downloads.files.map((f) => ({ ...f, url: downloadUrl(o.id, f.id) })) } : null,
     store: {
       name: o.seller?.name ?? "",
       handle: o.seller?.handle ?? "",
