@@ -25,7 +25,7 @@ const RESERVED = new Set(['app', 'www', 'api', 'admin', 'mail', 'static', 'cdn',
 const APP_PAGES = new Set(['privacy', 'support', 'seller-agreement', 'help', 'interview', 'reset-password', 'health']);
 
 /** Where a request to the root domain should go, or null when it isn't on the root domain. */
-export function rootRedirect(url, root, webOrigin) {
+function rootRedirect(url, root, webOrigin) {
   const host = url.hostname.toLowerCase();
   if (host !== root && host !== `www.${root}`) return null;
   const seg = url.pathname.replace(/^\/+|\/+$/g, '').toLowerCase();
