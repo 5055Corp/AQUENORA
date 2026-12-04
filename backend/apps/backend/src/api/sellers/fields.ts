@@ -146,9 +146,10 @@ type RawProduct = {
  * shape the seller app and storefront use. Typed loosely because query.graph's generated types
  * differ by entry point (seller.products vs product).
  */
-import { fromPrice, madeToOrderDays, notePrompt, readOptions } from "../../lib/product-options"
+import { digitalOf, digitalPreview, fromPrice, madeToOrderDays, notePrompt, readOptions } from "../../lib/product-options"
 
-export function toSellerProduct(raw: unknown) {
+/** A product as its seller sees it (owner: the downloads too) or as buyers see it (file names only). */
+export function toSellerProduct(raw: unknown, owner = false) {
   const p = raw as RawProduct
   const price = p.variants?.[0]?.prices?.[0]
   const stock = Number(p.metadata?.stock ?? 0)
@@ -177,6 +178,8 @@ export function toSellerProduct(raw: unknown) {
     options: readOptions(p.metadata),
     made_to_order_days: madeToOrderDays(p.metadata),
     note_prompt: notePrompt(p.metadata),
+    /** Digital download: the seller sees the files and link; buyers only names and sizes. */
+    digital: owner ? digitalOf(p.metadata) : digitalPreview(digitalOf(p.metadata)),
     /** Lowest price with options ("From ₦45,000"); the same as price without. */
     from_price: fromPrice(readOptions(p.metadata), price ? Number(price.amount) : 0),
     created_at: p.created_at,

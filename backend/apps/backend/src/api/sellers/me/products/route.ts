@@ -15,7 +15,7 @@ export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse) 
     },
     { throwIfKeyNotFound: true }
   )
-  const products = newestFirst((data[0].products ?? []).filter(Boolean).map(toSellerProduct))
+  const products = newestFirst((data[0].products ?? []).filter(Boolean).map((p) => toSellerProduct(p, true)))
   res.json({ products, count: products.length })
 }
 
@@ -31,5 +31,5 @@ export async function POST(req: AuthenticatedMedusaRequest<CreateSellerProductBo
     fields: PRODUCT_FIELDS.map((f) => f.replace(/^products\./, "")),
     filters: { id: result.id },
   })
-  res.status(201).json({ product: toSellerProduct(data[0]) })
+  res.status(201).json({ product: toSellerProduct(data[0], true) })
 }

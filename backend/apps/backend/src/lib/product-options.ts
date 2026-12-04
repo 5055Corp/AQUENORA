@@ -65,12 +65,50 @@ export const ProductOptionsSchema = z
 export type ProductOptions = z.infer<typeof ProductOptionsSchema>
 
 /** Fields shared by "add product" and "edit product". */
+// ---- digital products (downloads) ----
+//   metadata.digital  { files: [{ id, name, size, mime }], link }  (files are private; ids are file keys)
+
+/** A file the buyer gets after paying (uploaded privately first: POST /sellers/me/digital-files). */
+const DigitalFileSchema = z
+  .object({
+    id: z.string().trim().min(3).max(300).regex(/^[A-Za-z0-9._\/-]+$/, "Upload the file through AQUENORA first"),
+    name: z.string().trim().min(1).max(150),
+    size: z.number().int().min(0).max(250 * 1024 * 1024),
+    mime: z.string().trim().max(120),
+  })
+  .strict()
+export const DigitalSchema = z
+  .object({
+    files: z.array(DigitalFileSchema).max(5, "Add up to 5 files.").default([]),
+    /** A link instead of (or as well as) files, e.g. a course page. Only shown after payment. */
+    link: z.string().trim().url("Enter a full link, starting with https://").max(500).refine((u) => /^https?:\/\//.test(u), "Enter a full link, starting with https://").nullable().optional(),
+  })
+  .strict()
+  .refine((d) => d.files.length > 0 || !!d.link, "Add a file or a link customers get after paying.")
+export type Digital = { files: { id: string; name: string; size: number; mime: string }[]; link: string | null }
+
+/** The product's downloads, or null for a physical product. */
+export function digitalOf(metadata: Record<string, unknown> | null | undefined): Digital | null {
+  const d = metadata?.digital as Partial<Digital> | null | undefined
+  if (!d || typeof d !== "object") return null
+  const files = Array.isArray(d.files) ? d.files.filter((f) => f && typeof f.id === "string") : []
+  const link = typeof d.link === "string" && d.link ? d.link : null
+  return files.length || link ? { files, link } : null
+}
+
+/** What buyers see before paying: file names and sizes, never the files or the link. */
+export function digitalPreview(d: Digital | null) {
+  return d ? { files: d.files.map((f) => ({ name: f.name, size: f.size, mime: f.mime })), has_link: !!d.link } : null
+}
+
 export const productOptionFields = {
   options: ProductOptionsSchema.nullable(),
   /** Days to make it; null = ready to ship. */
   made_to_order_days: z.number().int().min(1).max(180).nullable(),
   /** Question for the buyer's notes box (e.g. "Your measurements"); "" or null = no box. */
   note_prompt: z.string().trim().max(120).nullable(),
+  /** A digital download instead of a physical item (null = physical). */
+  digital: DigitalSchema.nullable(),
 }
 
 /** Tidies options before saving: prices only on the first option, extras only on the rest. */
@@ -169,7 +207,7 @@ export function availableStock(
   product: { stock: number; metadata?: Record<string, unknown> | null },
   firstChoice: number | null
 ): number {
-  if (madeToOrderDays(product.metadata)) return Number.MAX_SAFE_INTEGER
+  if (madeToOrderDays(product.metadata) || digitalOf(product.metadata)) return Number.MAX_SAFE_INTEGER
   const o = readOptions(product.metadata)
   if (o?.stock_per_choice && firstChoice != null) return o.groups[0].choices[firstChoice]?.stock ?? 0
   return product.stock
@@ -180,6 +218,7 @@ export function optionMetadata(input: {
   options?: ProductOptions | null
   made_to_order_days?: number | null
   note_prompt?: string | null
+  digital?: { files: Digital["files"]; link?: string | null } | null
 }): Record<string, unknown> {
   const out: Record<string, unknown> = {}
   if (input.options !== undefined) {
@@ -189,5 +228,6 @@ export function optionMetadata(input: {
   }
   if (input.made_to_order_days !== undefined) out.made_to_order = input.made_to_order_days ?? null
   if (input.note_prompt !== undefined) out.note_prompt = input.note_prompt?.trim() || null
+  if (input.digital !== undefined) out.digital = input.digital ? { files: input.digital.files, link: input.digital.link ?? null } : null
   return out
 }

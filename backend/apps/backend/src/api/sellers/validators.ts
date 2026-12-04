@@ -78,6 +78,7 @@ export const CreateSellerProductSchema = z.object({
   options: productOptionFields.options.optional(),
   made_to_order_days: productOptionFields.made_to_order_days.optional(),
   note_prompt: productOptionFields.note_prompt.optional(),
+  digital: productOptionFields.digital.optional(),
   collections: z.array(z.string().regex(/^[a-z0-9-]{1,40}$/)).max(20).optional(),
 })
 
@@ -178,7 +179,8 @@ export const CheckoutSchema = z
     email: z.string().trim().email("Enter a valid email address").max(200),
     name: z.string().trim().min(1, "Enter your name").max(100),
     phone: z.string().trim().regex(/^\+?[0-9 ()-]{7,20}$/, "Enter a valid phone number"),
-    fulfillment: z.enum(["delivery", "pickup"]).default("delivery"),
+    /** "digital": a bag of downloads only (no delivery). */
+    fulfillment: z.enum(["delivery", "pickup", "digital"]).default("delivery"),
     address: z.string().trim().max(200).optional(),
     city: z.string().trim().max(80).optional(),
     /** Delivery country (ISO code, e.g. "CA"), state or province, and postcode. */
@@ -209,7 +211,7 @@ export const CheckoutSchema = z
       .max(50),
   })
   .strict()
-  .refine((b) => b.fulfillment === "pickup" || (!!b.address && !!b.city && !!b.country), {
+  .refine((b) => b.fulfillment !== "delivery" || (!!b.address && !!b.city && !!b.country), {
     message: "Enter your delivery address, city and country",
     path: ["address"],
   })

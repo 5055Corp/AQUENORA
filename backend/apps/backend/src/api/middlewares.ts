@@ -254,6 +254,13 @@ export default defineMiddlewares({
       matcher: "/store/products/:id/report",
       middlewares: [validateAndTransformBody(ReportProductSchema)],
     },
+    // ---- digital products: the file itself is the body (streamed, up to 200 MB) ----
+    {
+      methods: ["POST"],
+      matcher: "/sellers/me/digital-files",
+      bodyParser: false,
+      middlewares: [sellerAuth],
+    },
     // ---- customer reviews ----
     {
       methods: ["POST"],

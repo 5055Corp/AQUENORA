@@ -19,7 +19,7 @@ export async function POST(req: AuthenticatedMedusaRequest<UpdateSellerProductBo
     fields: PRODUCT_FIELDS.map((f) => f.replace(/^products\./, "")),
     filters: { id: req.params.id },
   })
-  res.json({ product: toSellerProduct(data[0]) })
+  res.json({ product: toSellerProduct(data[0], true) })
 }
 
 /** DELETE /sellers/me/products/:id: remove a product from the store for good. */
