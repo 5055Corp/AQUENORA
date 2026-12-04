@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ApiError, isOwnDomain, fetchHandleForDomain, fetchPublicStore, LIVE, RESERVED_SUBDOMAINS, startCheckout, STORE_DOMAIN, verifyPayment, type PaymentResult } from '../api';
+import { DEMO_REVIEWS, ReviewInvitePage, ShopReviews, Stars, summarize } from './Reviews';
+import { ApiError, reviewApi, type PublicReview, isOwnDomain, fetchHandleForDomain, fetchPublicStore, LIVE, RESERVED_SUBDOMAINS, startCheckout, STORE_DOMAIN, verifyPayment, type PaymentResult } from '../api';
 import { COUNTRIES } from '../data';
 import * as persist from '../persist';
 import { ACCENT_KEYS, demoProducts, initialState, usdConverter } from '../state';
@@ -74,6 +75,8 @@ export interface StoreData {
   shipsFrom: string | null;
   /** Service provider taking bookings: the store shows "Book an appointment". */
   bookings: boolean;
+  /** Star rating from customer reviews (count 0 = none yet). */
+  rating: { average: number; count: number };
 }
 
 type Load =
@@ -116,6 +119,7 @@ function demoStore(): StoreData {
     shipping: normalizeShipping(s.shipping),
     shipsFrom: homeCountry(s.country, normalizeShipping(s.shipping)),
     bookings: !!s.bookings?.enabled,
+    rating: { average: summarize(DEMO_REVIEWS).average, count: DEMO_REVIEWS.length },
   };
 }
 
@@ -153,6 +157,7 @@ export async function liveStore(handle: string): Promise<StoreData> {
     acceptsPayments: store.accepts_payments === true,
     verified: store.verified === true,
     bookings: store.bookings === true,
+    rating: store.rating ?? { average: 0, count: 0 },
     collections: store.collections ?? [],
     shipping: normalizeShipping({ from: null, options: store.shipping?.options ?? [] }),
     shipsFrom: store.shipping?.ships_from ?? (store.country_code === 'DI' ? null : store.country_code),
@@ -478,6 +483,23 @@ export function Store({ data, embedded }: { data: StoreData; embedded?: Embedded
   // Bookings: /book (or ?book=1) opens the booking page; ?booking=<token> is a customer's own booking.
   const [bookOpen, setBookOpen] = useState(() => !embedded && (/^\/book\/?$/.test(window.location.pathname) || new URLSearchParams(window.location.search).has('book')));
   const [bookingToken, setBookingToken] = useState(() => (embedded ? '' : new URLSearchParams(window.location.search).get('booking') ?? ''));
+  // ?review=<token>: the customer's "How was it?" page (from their email).
+  const [reviewToken, setReviewToken] = useState(() => (embedded ? '' : new URLSearchParams(window.location.search).get('review') ?? ''));
+  const closeReview = () => {
+    setReviewToken('');
+    const url = new URL(window.location.href);
+    ['review', 'stars'].forEach(k => url.searchParams.delete(k));
+    window.history.replaceState(null, '', url.toString());
+  };
+  // Customer reviews: the shop's rating, and stars on each product.
+  const [reviews, setReviews] = useState<PublicReview[]>(() => (LIVE ? [] : DEMO_REVIEWS));
+  useEffect(() => {
+    if (LIVE && data.rating.count > 0) reviewApi.list(data.handle).then(r => setReviews(r.reviews)).catch(() => {});
+  }, [data.handle, data.rating.count]);
+  const productRating = (key: string) => {
+    const mine = reviews.filter(r => r.product_ids.includes(key));
+    return mine.length ? summarize(mine) : null;
+  };
   const closeBooking = () => {
     setBookOpen(false);
     setBookingToken('');
@@ -661,6 +683,9 @@ export function Store({ data, embedded }: { data: StoreData; embedded?: Embedded
   };
   const fieldError = (k: keyof Buyer) => (showErrors && errors[k] ? errors[k] : '');
 
+  if (reviewToken) {
+    return <ReviewInvitePage token={reviewToken} design={d} shopName={data.name} onBack={closeReview} />;
+  }
   if (bookingToken) {
     const ref = new URLSearchParams(window.location.search).get('reference');
     return <ManageBooking token={bookingToken} reference={ref?.startsWith('aqb_') ? ref : null} design={d} fmt={fmt} onBack={closeBooking} />;
@@ -689,6 +714,9 @@ export function Store({ data, embedded }: { data: StoreData; embedded?: Embedded
         variant="page"
         name={data.name}
         verified={data.verified}
+        rating={data.rating}
+        ratingFor={productRating}
+        onRating={() => document.getElementById('reviews')?.scrollIntoView({ behavior: 'smooth' })}
         toolbar={data.items.length > 1 || data.bookings ? (
           <div className="sp-tools">
             {data.bookings && (
@@ -727,9 +755,11 @@ export function Store({ data, embedded }: { data: StoreData; embedded?: Embedded
         onOpenBag={() => setOpen(true)}
         onOpen={setViewing}
       />
+      <ShopReviews summary={reviews.length ? summarize(reviews) : { average: data.rating.average, count: 0, counts: [0, 0, 0, 0, 0] }} reviews={reviews} design={d} />
       {viewing && (
         <ProductPhotos
           item={viewing}
+          rating={productRating(viewing.key)}
           show={show}
           design={d}
           onClose={() => setViewing(null)}
@@ -1127,8 +1157,9 @@ function NotifyBox({ productId, choice, ink, accent, accentText }: { productId: 
 }
 
 /** A product's photos, swipeable, with its name, price and description; buyers pick options here. */
-function ProductPhotos({ item, show, design: d, onClose, onAdd }: {
+function ProductPhotos({ item, rating, show, design: d, onClose, onAdd }: {
   item: StoreItem;
+  rating: { average: number; count: number } | null;
   show: (n: number) => string;
   design: StoreDesign;
   onClose: () => void;
@@ -1181,6 +1212,7 @@ function ProductPhotos({ item, show, design: d, onClose, onAdd }: {
         )}
         <div className="pp-body">
           <div className="pp-name" style={{ fontFamily: STORE_FONTS[d.fonts.heading].family }}>{item.name}</div>
+          {rating && <div className="sp-prod-rating"><Stars value={rating.average} /> <b>{rating.average.toFixed(1)}</b> <span>({rating.count})</span></div>}
           <div className="pp-price">{!allPicked && variesInPrice(item.price, item.options) ? 'From ' : ''}{show(price)}</div>
           {allPicked && groups.length > 0 && <div className="pp-picked">{groups.map((g, gi) => g.choices[picked[gi]].label).join(' · ')}</div>}
           {!!item.madeToOrderDays && (

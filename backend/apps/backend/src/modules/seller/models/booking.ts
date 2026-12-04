@@ -35,6 +35,8 @@ const Booking = model.define("booking", {
   reminded_day_at: model.dateTime().nullable(),
   reminded_hour_at: model.dateTime().nullable(),
   rescheduled: model.number().default(0),
+  /** Added by the seller (walk-in or phone), not booked by the customer online: never asked for a review. */
+  manual: model.boolean().default(false),
 })
 
 export default Booking

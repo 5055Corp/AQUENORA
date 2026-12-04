@@ -8,11 +8,14 @@ export class Migration20261205090000 extends Migration {
     this.addSql(`CREATE INDEX IF NOT EXISTS "IDX_review_seller_id" ON "review" ("seller_id") WHERE deleted_at IS NULL;`);
     this.addSql(`CREATE INDEX IF NOT EXISTS "IDX_review_source_id" ON "review" ("source_id") WHERE deleted_at IS NULL;`);
     this.addSql(`CREATE INDEX IF NOT EXISTS "IDX_review_ask_at" ON "review" ("ask_at") WHERE deleted_at IS NULL;`);
+    // Bookings the seller added themselves (walk-ins): only real customer bookings can be reviewed.
+    this.addSql(`alter table if exists "booking" add column if not exists "manual" boolean not null default false;`);
     this.addSql(`CREATE INDEX IF NOT EXISTS "IDX_review_deleted_at" ON "review" ("deleted_at") WHERE deleted_at IS NULL;`);
   }
 
   override async down(): Promise<void> {
     this.addSql(`drop table if exists "review" cascade;`);
+    this.addSql(`alter table if exists "booking" drop column if exists "manual";`);
   }
 
 }

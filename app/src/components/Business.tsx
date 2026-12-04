@@ -7,8 +7,9 @@ import { useStore } from '../store';
 import { InviteCard } from './InviteCard';
 import { BookingEmailEditor, ServicesAndHours } from './BusinessBookings';
 import { Team, WorkingHours } from './BusinessTeam';
+import { Reviews } from './BusinessReviews';
 
-type View = 'hub' | 'blasts' | 'auto' | 'share' | 'services' | 'hours' | 'team' | 'invite';
+type View = 'hub' | 'blasts' | 'auto' | 'share' | 'services' | 'hours' | 'team' | 'invite' | 'reviews';
 
 /** The booking page: <shop>/book, or ?shop=x&book=1 before the shop has its own address. */
 export const bookingUrl = (storeUrl: string) => (storeUrl.includes('?') ? `${storeUrl}&book=1` : `${storeUrl.replace(/\/$/, '')}/book`);
@@ -27,6 +28,7 @@ export const ICON: Record<string, ReactNode> = {
   mail: <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3.5 6.5L12 13l8.5-6.5" /></>,
   design: <><rect x="3" y="3" width="18" height="18" rx="2" /><path d="M3 9h18M9 9v12" /></>,
   share: <><circle cx="18" cy="5" r="2.5" /><circle cx="6" cy="12" r="2.5" /><circle cx="18" cy="19" r="2.5" /><path d="M8.2 10.8l7.6-4.4M8.2 13.2l7.6 4.4" /></>,
+  star: <><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z" /></>,
   gift: <><rect x="3" y="8" width="18" height="13" rx="2" /><path d="M12 8v13M3 12h18M12 8S10.5 3 8 3.8 8.5 8 12 8zm0 0s1.5-5 4-4.2S15.5 8 12 8z" /></>,
 };
 export const Icon = ({ k, size = 22 }: { k: string; size?: number }) => (
@@ -60,6 +62,7 @@ export function Business() {
   if (view === 'services') return <>{back}<ServicesAndHours /></>;
   if (view === 'hours') return <>{back}<WorkingHours /></>;
   if (view === 'team') return <>{back}<Team /></>;
+  if (view === 'reviews') return <>{back}<Reviews /></>;
   if (view === 'share') return <>{back}<ShareStore /></>;
   if (view === 'invite') return <>{back}<h1 className="h1" style={{ fontSize: h1Size }}>Invite a seller</h1><InviteCard /></>;
 
@@ -112,6 +115,7 @@ export function Business() {
 
       <h2 className="biz-sec">Your store</h2>
       <div className="biz-list">
+        <Row icon="star" title="Reviews" sub="What customers say, your replies" onClick={() => setView('reviews')} />
         <Row icon="design" title="Store design" sub="Colours, fonts, banner, logo" onClick={() => set({ tab: 'design', designed: true })} />
         <Row icon="share" title="Share my store" sub="Link, WhatsApp, Instagram" onClick={() => setView('share')} />
         <Row icon="gift" title={IOS_APP ? 'Invite other sellers' : 'Invite a seller'} sub={IOS_APP ? 'Send your link to sellers you know' : 'You both get a free Pro month'} onClick={() => setView('invite')} />

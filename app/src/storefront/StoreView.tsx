@@ -42,6 +42,11 @@ interface Props {
   verified?: boolean;
   /** Shown above the products (collection tabs and sort). */
   toolbar?: ReactNode;
+  /** Customer reviews' star rating (hidden until there's at least one). */
+  rating?: { average: number; count: number };
+  onRating?: () => void;
+  /** Each product's star rating from reviews (by item key). */
+  ratingFor?: (key: string) => { average: number; count: number } | null;
 }
 
 /** Mixes a colour with the background (for subtle stripes and borders). */
@@ -55,7 +60,7 @@ function mix(a: string, b: string, t: number) {
  * The store as buyers see it. The theme editor's preview and the public store page both draw
  * with this, so the preview always matches the real thing.
  */
-export function StoreView({ name, design: d, items, fmt, variant, narrow, bagCount = 0, onAdd, onOpenBag, onOpen, maxWidth, verified, toolbar }: Props) {
+export function StoreView({ name, design: d, items, fmt, variant, narrow, bagCount = 0, onAdd, onOpenBag, onOpen, maxWidth, verified, toolbar, rating, onRating, ratingFor }: Props) {
   const page = variant === 'page';
   const { background: bg, text, accent, accent_text: onAccent, card } = d.colors;
   const cardText = cardTextOf(d);
@@ -94,6 +99,12 @@ export function StoreView({ name, design: d, items, fmt, variant, narrow, bagCou
             <span className="sf-verified" title="AQUENORA checked this seller's ID or business registration">
               ✓ Verified seller
             </span>
+          )}
+          {!!rating?.count && (
+            <button type="button" className="sf-rating" onClick={onRating}>
+              <span className="rv-stars" aria-hidden="true">{'★'.repeat(Math.round(rating.average))}<span className="rv-stars-off">{'★'.repeat(5 - Math.round(rating.average))}</span></span>
+              <b>{rating.average.toFixed(1)}</b> <span>· {rating.count} {rating.count === 1 ? 'review' : 'reviews'}</span>
+            </button>
           )}
         </div>
         {page ? (
@@ -145,6 +156,7 @@ export function StoreView({ name, design: d, items, fmt, variant, narrow, bagCou
                 </div>
               )}
               <div className="sf-card-name">{p.name}</div>
+              {(() => { const r = ratingFor?.(p.key); return r ? <div className="sf-card-rating"><span className="rv-stars" aria-hidden="true">★</span> {r.average.toFixed(1)} <span>({r.count})</span></div> : null; })()}
               <div className="sf-card-price">{variesInPrice(p.price, p.options) ? 'From ' : ''}{fmt(fromPrice(p.price, p.options))}</div>
               {p.madeToOrderDays ? (
                 <div className="sf-card-stock">Made to order · {p.madeToOrderDays} {p.madeToOrderDays === 1 ? 'day' : 'days'}</div>

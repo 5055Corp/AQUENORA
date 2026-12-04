@@ -48,6 +48,8 @@ export interface Overview {
   needs_you: { verifications: number; disputes: number; escalated: number; reported_products: number };
 }
 export interface OwnerSeller { id: string; name: string; handle: string; email: string; country_code: string; verification_status: string; suspended_at: string | null; suspend_reason?: string | null; pro_paid_until?: string | null; created_at: string; category?: string; verification?: { type?: string; business_name?: string; cac_number?: string; id_type?: string; socials?: Record<string, string> } | null }
+/** A customer review a seller has reported (fake or abusive?). */
+export interface OwnerReviewReport { id: string; rating: number; body: string | null; name: string; item_title: string; posted_at: string | null; report_reason: string | null; seller: { id: string; name: string; handle: string } | null }
 export interface OwnerDispute { id: string; order_display_id: number; reason_label: string; status: string; messages: { from: string; text: string; at: string }[]; refund: { amount: number } | null; buyer_name: string; seller: { name: string; handle: string; email: string } | null; created_at: string }
 export interface OwnerReport { report_id: string; count: number; reasons: Record<string, number>; notes: string[]; product: { id: string; title: string; thumbnail: string | null; hidden: boolean } | null; seller: { id: string; name: string; handle: string } | null }
 
@@ -59,6 +61,8 @@ export const ownerApi = {
   disputes: () => call<{ disputes: OwnerDispute[] }>('/admin/disputes?status=escalated'),
   decide: (id: string, outcome: 'refund_required' | 'seller', text: string, amount?: number) => call(`/admin/disputes/${id}`, { body: { action: 'decide', outcome, text, ...(amount ? { amount } : {}) } }),
   reports: () => call<{ reports: OwnerReport[] }>('/admin/reports'),
+  reviewReports: () => call<{ reports: OwnerReviewReport[] }>('/admin/review-reports'),
+  moderateReview: (id: string, action: 'hide' | 'keep') => call(`/admin/review-reports/${id}`, { body: { action } }),
   reviewReport: (id: string, action: 'hide' | 'dismiss', reason?: string) => call(`/admin/reports/${id}`, { body: { action, ...(reason ? { reason } : {}) } }),
   sellers: (q: string) => call<{ sellers: OwnerSeller[] }>(`/admin/sellers?q=${encodeURIComponent(q)}`),
   suspend: (id: string, suspend: boolean, reason?: string) => call(`/admin/sellers/${id}/suspend`, { body: { suspend, ...(reason ? { reason } : {}) } }),

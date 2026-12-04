@@ -1,5 +1,5 @@
 // Sample owner data for the demo app (previews only; the live app loads real data).
-import type { Overview, OwnerDispute, OwnerReport, OwnerSeller } from './ownerApi';
+import type { Overview, OwnerDispute, OwnerReport, OwnerReviewReport, OwnerSeller } from './ownerApi';
 
 const day = (n: number) => new Date(Date.now() - n * 86400000).toISOString();
 
@@ -32,6 +32,11 @@ export const DEMO_DISPUTES: OwnerDispute[] = [{
     { from: 'seller', text: 'We sent it with GIG last week.', at: day(4) },
     { from: 'buyer', text: 'GIG says there is no parcel with that number.', at: day(2) },
   ],
+}];
+
+export const DEMO_REVIEW_REPORTS: OwnerReviewReport[] = [{
+  id: 'rv1', rating: 1, body: 'Worst shop ever!!! Scammers', name: 'Anon', item_title: 'Silk press', posted_at: new Date().toISOString(),
+  report_reason: 'This person never booked with us. They run a salon down the road.', seller: { id: 's2', name: 'Glam by Temi', handle: 'glambytemi' },
 }];
 
 export const DEMO_REPORTS: OwnerReport[] = [{

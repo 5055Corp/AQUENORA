@@ -3,6 +3,7 @@ import { Modules } from "@medusajs/framework/utils"
 import { createSellerOrderWorkflow } from "../../src/workflows/create-seller-order"
 import { moderateReviewWorkflow } from "../../src/workflows/reviews"
 import { sendReviewRequests } from "../../src/lib/review-requests"
+import { reviewToken } from "../../src/lib/reviews"
 
 jest.setTimeout(120 * 1000)
 const password = "supersecret123"
@@ -97,7 +98,16 @@ medusaIntegrationTestRunner({
       // It took place yesterday.
       const [b] = await seller().listBookings({ seller_id: sellerId })
       await seller().updateBookings({ id: b.id, starts_at: new Date(Date.now() - 30 * 3600000), ends_at: new Date(Date.now() - 27 * 3600000) })
+      // A walk-in the seller added (even with a customer email) is never asked: only real bookings.
+      const walkIn = (await api.post("/sellers/me/bookings", { service_id: glam.id, starts_at: slot, name: "My Cousin", email: "cousin@example.com" }, { headers })).data.booking
+      await seller().updateBookings({ id: walkIn.id, starts_at: new Date(Date.now() - 30 * 3600000), ends_at: new Date(Date.now() - 27 * 3600000) })
+      await api.post(`/sellers/me/bookings/${walkIn.id}`, { action: "complete" }, { headers })
+      // Paid nothing online and not marked done yet: not verified, so not asked.
+      expect(await sendReviewRequests(getContainer())).toBe(0)
+      // The seller marks it done: verified.
+      await api.post(`/sellers/me/bookings/${b.id}`, { action: "complete" }, { headers })
       expect(await sendReviewRequests(getContainer())).toBe(1)
+      expect((await mails()).some((m) => m.to === "cousin@example.com")).toBe(false)
       const mail = (await mails()).find((m) => m.to === "chioma@example.com")!
       expect(mail.data.subject).toBe("How was your appointment with Glam by Temi?")
       // Running again doesn't ask twice.
@@ -131,7 +141,6 @@ medusaIntegrationTestRunner({
       // A review row made directly (as the job would), then the photo check.
       const sellers = getContainer().resolve("seller") as { createReviews: (d: unknown) => Promise<{ id: string }> }
       const r = await sellers.createReviews({ seller_id: sellerId, source: "order", source_id: "order_x", item_title: "Bag", email: "x@example.com", ask_at: new Date() })
-      const { reviewToken } = await import("../../src/lib/reviews")
       const bad = await err(api.post(`/store/reviews/${reviewToken(r.id)}`, { rating: 4, name: "X", photo: { mime_type: "image/png", data: Buffer.from("not really a png at all").toString("base64") } }, store))
       expect(bad.status).toBe(400)
     })
