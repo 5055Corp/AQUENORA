@@ -1,4 +1,4 @@
-import { HELP, PAYOUT_COUNTRIES } from '../data';
+import { HELP, PAYOUT_COUNTRIES, SERVICE_CATEGORY } from '../data';
 import { IOS_APP, SELL_PRO_HERE, shareStore } from '../native';
 import { useEffect, useState } from 'react';
 import { api, type VisitStats } from '../api';
@@ -13,14 +13,28 @@ export function Home() {
   const { s, set, flash, products, showHints, toggleHelp, fmt, fromUsd, shopNameShown, storeUrl, isMobile, h1Size, copyLink, shareWhatsApp, startOver, live, logOut, planInfo, startTrial } = useStore();
 
   const canPayOut = PAYOUT_COUNTRIES.includes(s.country);
+  // Service providers get a booking checklist: services and bookings instead of products and orders.
+  const svc = s.category === SERVICE_CATEGORY;
+  const [svcCounts, setSvcCounts] = useState<{ services: number; bookings: number } | null>(() => (svc && !live ? { services: 1, bookings: 0 } : null));
+  useEffect(() => {
+    if (!svc || !live || !s.token) return;
+    const day = (d: number) => new Date(Date.now() + d * 86400000).toISOString().slice(0, 10);
+    Promise.all([api.services(s.token), api.bookings(s.token, day(-360), day(30))])
+      .then(([a, b]) => setSvcCounts({ services: a.services.length, bookings: b.bookings.length }))
+      .catch(() => {});
+  }, [svc, live, s.token]);
   const checklist: { k: Key; label: string; done: boolean; action?: string; help?: string }[] = [
     { k: 'store', label: 'Create your store', done: true },
-    { k: 'product', label: 'Add your first product', done: products.length > 0 },
+    svc
+      ? { k: 'product', label: 'Add your first service', done: (svcCounts?.services ?? 0) > 0 || products.length > 0 }
+      : { k: 'product', label: 'Add your first product', done: products.length > 0 },
     // Outside Nigeria, payouts are coming soon (see Financials → Get paid).
     ...(canPayOut ? [{ k: 'pay' as Key, label: 'Add your bank account so you can get paid', done: s.paystack, action: 'Add', help: HELP.checklistPay }] : []),
     { k: 'design', label: 'Choose how your store looks', done: s.designed, action: 'Choose' },
-    { k: 'share', label: 'Share your store link on WhatsApp or Instagram', done: s.shared, action: 'Share', help: HELP.checklistShare },
-    { k: 'order', label: 'Get your first order', done: s.orders.length > 0 },
+    { k: 'share', label: svc ? 'Share your booking link on WhatsApp or Instagram' : 'Share your store link on WhatsApp or Instagram', done: s.shared, action: 'Share', help: HELP.checklistShare },
+    svc
+      ? { k: 'order', label: 'Get your first booking', done: (svcCounts?.bookings ?? 0) > 0 || s.orders.length > 0 }
+      : { k: 'order', label: 'Get your first order', done: s.orders.length > 0 },
   ];
   const doneCount = checklist.filter(x => x.done).length;
   const total = checklist.length;
@@ -60,7 +74,7 @@ export function Home() {
   return (
     <>
       <div className="home-head">
-        <h1 className="h1" style={{ fontSize: h1Size }}>Welcome back, {shopNameShown}</h1>
+        <h1 className="h1" style={{ fontSize: h1Size }}>{doneCount === total ? 'Welcome back' : 'Welcome'}, {shopNameShown}</h1>
         <p>Here's what to do next. {doneCount === total ? "You're all set." : `${total - doneCount} steps left.`}</p>
       </div>
 
@@ -99,7 +113,7 @@ export function Home() {
 
       <section className="card checklist">
         <div className="cl-head">
-          <div>Get to your first sale</div>
+          <div>{svc ? 'Get to your first booking' : 'Get to your first sale'}</div>
           <div>{doneCount} of {total} done</div>
         </div>
         <div className="progress"><div style={{ width: Math.round((doneCount / total) * 100) + '%' }} /></div>
