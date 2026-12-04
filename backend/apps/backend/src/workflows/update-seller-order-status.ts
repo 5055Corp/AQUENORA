@@ -1,6 +1,7 @@
 import { MedusaError } from "@medusajs/framework/utils"
 import { createStep, createWorkflow, StepResponse, transform, WorkflowResponse } from "@medusajs/framework/workflows-sdk"
 import { updateOrdersStep, useQueryGraphStep } from "@medusajs/medusa/core-flows"
+import { requestOrderReviewStep } from "./reviews"
 
 export type SellerOrderStatus = "new" | "shipped" | "delivered" | "ready" | "collected"
 
@@ -50,6 +51,8 @@ export const updateSellerOrderStatusWorkflow = createWorkflow(
     const update = prepareSellerOrderStatusStep({ input, seller: sellers[0] as unknown as SellerOrders })
 
     const orders = updateOrdersStep(update)
+    // Delivered or picked up: the buyer is asked for a review the next day.
+    requestOrderReviewStep(transform({ input }, ({ input }) => ({ seller_id: input.seller_id, order_id: input.order_id, status: input.status })))
     const order = transform({ orders }, ({ orders }) => orders[0])
     return new WorkflowResponse(order)
   }

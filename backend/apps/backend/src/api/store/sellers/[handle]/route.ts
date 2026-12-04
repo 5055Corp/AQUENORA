@@ -6,6 +6,7 @@ import { resolvePlan } from "../../../../lib/plans"
 import { SELLER_MODULE } from "../../../../modules/seller"
 import type SellerModuleService from "../../../../modules/seller/service"
 import { newestFirst, PRODUCT_FIELDS, toSellerProduct } from "../../../sellers/fields"
+import { summarize } from "../../../../lib/reviews"
 
 /**
  * GET /store/sellers/:handle
@@ -61,6 +62,11 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
   if (suspended_at) {
     throw new MedusaError(MedusaError.Types.NOT_FOUND, `No store at ${req.params.handle}.aquenora.com`)
   }
+  // Star rating shown under the shop name (posted reviews only).
+  const ratings = await req.scope
+    .resolve<SellerModuleService>(SELLER_MODULE)
+    .listReviews({ seller_id: (store as unknown as { id: string }).id, status: "posted" }, { select: ["rating"], take: 5000 })
+  const rating = summarize(ratings as { rating: number | null }[])
   const plan = await resolvePlan(req.scope, { trial_ends_at, pro_paid_until })
   const pickup = (store as unknown as { pickup?: { enabled?: boolean } | null }).pickup
   res.json({
@@ -69,6 +75,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
       // Only shown to buyers when the seller has turned pickup on.
       pickup: pickup?.enabled ? pickup : null,
       show_badge: plan.show_badge,
+      rating: { average: rating.average, count: rating.count },
       // Whether the Checkout button works (Paystack on, and the seller has connected a bank account).
       // Delivery options buyers can choose (the seller's ship-from address stays private).
       shipping: {

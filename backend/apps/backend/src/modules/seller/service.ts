@@ -10,7 +10,8 @@ import StockAlert from "./models/stock-alert"
 import BookingService from "./models/booking-service"
 import Booking from "./models/booking"
 import BookingPayment from "./models/booking-payment"
+import Review from "./models/review"
 
-class SellerModuleService extends MedusaService({ Seller, Checkout, SellerDocument, StoreVisit, Dispute, DisputeFile, ProductReport, StockAlert, BookingService, Booking, BookingPayment }) {}
+class SellerModuleService extends MedusaService({ Seller, Checkout, SellerDocument, StoreVisit, Dispute, DisputeFile, ProductReport, StockAlert, BookingService, Booking, BookingPayment, Review }) {}
 
 export default SellerModuleService

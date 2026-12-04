@@ -499,8 +499,10 @@ function text(intro: string, rows: [string, string][], links: { href: string; la
 export function bookingConfirmedEmail(b: BookingRow, shop: EmailShop, s: BookingSettings, template?: { subject: string; message: string } | null) {
   const t = template ?? DEFAULT_BOOKING_EMAIL
   const d = details(b, s)
-  const subject = fill(t.subject, d.values).slice(0, 200)
-  const intro = fill(t.message, d.values)
+  // {shop} is the shop's name (it was left as "{shop}" before).
+  const values = { ...d.values, shop: shop.name }
+  const subject = fill(t.subject, values).slice(0, 200)
+  const intro = fill(t.message, values)
   const links = [
     ...(manageUrl(shop.handle, b.id) ? [{ href: manageUrl(shop.handle, b.id)!, label: owedOf(b) > 0 ? "See, change or pay the rest" : "See or change my booking" }] : []),
     { href: calendarFileUrl(b.id), label: "Add to my calendar" },
