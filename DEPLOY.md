@@ -127,6 +127,18 @@ Cloudflare runs your domain's DNS (free), and in Part 5 it also gives sellers' o
    Redeploy both.
 6. **Check:** `app.aquenora.com` opens the seller app, `<shop>.aquenora.com` opens that shop, and `api.aquenora.com/app` opens your admin login.
 
+**4c. Shop addresses through Cloudflare (recommended, and the fix if Railway's `*.aquenora.com` stays on "Waiting for DNS update")**
+
+The Worker from Part 5c can serve every `<shop>.aquenora.com` itself, with Cloudflare's free certificate. Railway's wildcard domain is then not needed, and `aquenora.com` works too:
+- `<shop>.aquenora.com` opens that shop.
+- `aquenora.com/<shop>` (the short link used in ads) redirects to `<shop>.aquenora.com`.
+- `aquenora.com` and its other pages redirect to `app.aquenora.com`.
+
+1. Deploy the Worker (Part 5c) if it isn't already. Cloudflare → **Workers & Pages** should list `aquenora-stores`.
+2. Cloudflare → **DNS → Records**: edit the `*` record and switch **Proxy status** to **Proxied (orange cloud)**.
+3. Add record: Type `AAAA`, Name `@`, IPv6 address `100::`, **Proxied**. Add the same with Name `www`.
+4. Optional: remove `*.aquenora.com` from Railway's web service (frees a custom-domain slot). Leave `app` and `api` grey cloud.
+
 ## Part 5: Sellers' own domains (Pro), with Cloudflare for SaaS
 
 Sellers point `www.theirshop.com` at `stores.aquenora.com` (the app shows them how and checks it). Cloudflare gives each one an HTTPS certificate, and a small Cloudflare Worker (in this repo: `cloudflare/store-worker.js`) sends visitors to the right place. Free for the first 100 seller domains.
