@@ -436,7 +436,7 @@ export async function addManualBooking(c: MedusaContainer, sellerId: string, inp
   const price = input.price ?? Number(svc.price)
   const booking = (await sellers.createBookings({
     seller_id: sellerId, service_id: svc.id, service_name: svc.name, staff_id: staff?.id ?? null, staff_name: staff?.name ?? null, addons: svc.chosen.length ? svc.chosen : null, duration_min: svc.duration_min, starts_at: start, ends_at: end,
-    status: "confirmed", customer_name: input.name.trim(), email: (input.email ?? "").trim().toLowerCase(), phone: (input.phone ?? "").trim(),
+    status: "confirmed", manual: true, customer_name: input.name.trim(), email: (input.email ?? "").trim().toLowerCase(), phone: (input.phone ?? "").trim(),
     note: input.note?.trim() || null, currency_code: seller.currency_code, price, deposit: 0, paid: Math.min(price, Math.max(0, input.paid ?? 0)), tips: 0, refund_due: 0,
   } as never)) as unknown as BookingRow
   // With an email, the customer gets the confirmation (and reminders) like an online booking.

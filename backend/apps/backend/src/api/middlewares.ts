@@ -22,6 +22,9 @@ import {
   UploadImageSchema,
   SubmitVerificationSchema,
   ReviewVerificationSchema,
+  PostReviewSchema,
+  SellerReviewActionSchema,
+  ModerateReviewSchema,
   CheckoutSchema,
   SetPayoutSchema,
   VerifyPaymentSchema,
@@ -250,6 +253,23 @@ export default defineMiddlewares({
       methods: ["POST"],
       matcher: "/store/products/:id/report",
       middlewares: [validateAndTransformBody(ReportProductSchema)],
+    },
+    // ---- customer reviews ----
+    {
+      methods: ["POST"],
+      matcher: "/store/reviews/:token",
+      bodyParser: { sizeLimit: "3mb" },
+      middlewares: [validateAndTransformBody(PostReviewSchema)],
+    },
+    {
+      methods: ["POST"],
+      matcher: "/sellers/me/reviews/:id",
+      middlewares: [sellerAuth, validateAndTransformBody(SellerReviewActionSchema)],
+    },
+    {
+      methods: ["POST"],
+      matcher: "/admin/review-reports/:id",
+      middlewares: [validateAndTransformBody(ModerateReviewSchema)],
     },
     {
       methods: ["POST"],

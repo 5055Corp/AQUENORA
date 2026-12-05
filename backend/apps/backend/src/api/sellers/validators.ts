@@ -496,3 +496,29 @@ export const ManualBookingSchema = z
   })
   .strict()
 export type ManualBookingBody = z.infer<typeof ManualBookingSchema>
+
+// ---- customer reviews ----
+const reviewPhoto = z
+  .object({
+    mime_type: z.enum(["image/webp", "image/jpeg", "image/png"]),
+    data: z.string().min(16).max(2_800_000).regex(/^[A-Za-z0-9+/]+=*$/, "Not an image"),
+  })
+  .strict()
+export const PostReviewSchema = z
+  .object({
+    rating: z.number().int().min(1, "Choose 1 to 5 stars").max(5),
+    body: z.string().max(1500, "Keep it under 1,500 characters").optional().nullable(),
+    name: z.string().trim().min(1, "Add the name to show").max(40),
+    photo: reviewPhoto.optional().nullable(),
+  })
+  .strict()
+export type PostReviewBody = z.infer<typeof PostReviewSchema>
+
+export const SellerReviewActionSchema = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("reply"), reply: z.string().max(800, "Keep your reply under 800 characters") }).strict(),
+  z.object({ action: z.literal("report"), reason: z.string().trim().min(3, "Say why").max(500) }).strict(),
+])
+export type SellerReviewActionBody = z.infer<typeof SellerReviewActionSchema>
+
+export const ModerateReviewSchema = z.object({ action: z.enum(["hide", "keep"]) }).strict()
+export type ModerateReviewBody = z.infer<typeof ModerateReviewSchema>

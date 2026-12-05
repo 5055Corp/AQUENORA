@@ -1084,3 +1084,20 @@ button.ob-photo { width: 100%; cursor: pointer; font: inherit; font-family: var(
 .bk-block b { color: var(--ink); font-size: 14px; }
 .bk-block small { display: block; font-size: 12.5px; }
 .bk-staff-chips { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
+
+/* Business → Reviews */
+.rvs-stars { color: #e0a100; letter-spacing: 1px; }
+.rvs-chips { margin: 4px 0 12px; }
+.rvs-card { padding: 16px; margin-bottom: 12px; display: grid; gap: 6px; }
+.rvs-top { display: flex; justify-content: space-between; gap: 10px; font-size: 15px; }
+.rvs-meta { font-size: 12.5px; color: var(--muted); }
+.rvs-body { margin: 2px 0 0; font-size: 14px; line-height: 1.5; }
+.rvs-photo { width: 110px; height: 110px; object-fit: cover; border-radius: 10px; }
+.rvs-reply { background: var(--paper); border-radius: 10px; padding: 8px 10px; font-size: 13px; display: grid; gap: 2px; justify-items: start; }
+.rvs-reply b { font-size: 11.5px; }
+.rvs-input { font-family: inherit; width: 100%; box-sizing: border-box; resize: vertical; min-height: 44px; font-size: 16px; }
+.rvs-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.rvs-flag { font-size: 12px; font-weight: 700; background: #fdf3dc; color: #7a4b00; border-radius: 8px; padding: 4px 8px; justify-self: start; }
+.rvs-empty { padding: 18px; display: grid; gap: 6px; }
+.rvs-empty p { margin: 0; font-size: 14px; color: var(--muted); line-height: 1.5; }
+.rvs-fine { font-size: 12.5px; color: var(--muted); line-height: 1.5; }

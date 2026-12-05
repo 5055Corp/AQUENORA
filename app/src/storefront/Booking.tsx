@@ -36,7 +36,7 @@ const demoSlots = (date: string) => ['09:00', '10:30', '11:30', '13:00', '14:30'
 /** A faint wash of the store's brand colour, for selected cards. */
 const tint = (hex: string) => /^#[0-9a-f]{6}$/i.test(hex) ? hex + '14' : 'rgba(0,0,0,.04)';
 
-function useColours(d: StoreDesign) {
+export function useColours(d: StoreDesign) {
   return { bg: d.colors.background, ink: d.colors.text, card: d.colors.card, cardInk: cardTextOf(d), accent: d.colors.accent, onAccent: d.colors.accent_text, heading: STORE_FONTS[d.fonts.heading].family, body: STORE_FONTS[d.fonts.body].family };
 }
 
@@ -232,7 +232,7 @@ export function BookingFlow({ handle, shopName, design, fmt, onBack }: Props) {
   );
 }
 
-type Colours = ReturnType<typeof useColours>;
+export type Colours = ReturnType<typeof useColours>;
 
 /** "Contact to book" services (e.g. bridal): chat first, then the provider books it in. */
 function ContactToBook({ c, shop, service }: { c: Colours; shop: BookingPage['shop']; service: string }) {
@@ -252,7 +252,7 @@ function ContactToBook({ c, shop, service }: { c: Colours; shop: BookingPage['sh
   );
 }
 
-function Shell({ c, title, onBack, backLabel, children }: { c: Colours; title: string; onBack: () => void; backLabel?: string; children: React.ReactNode }) {
+export function Shell({ c, title, onBack, backLabel, children }: { c: Colours; title: string; onBack: () => void; backLabel?: string; children: React.ReactNode }) {
   useEffect(() => { window.scrollTo(0, 0); }, []);
   return (
     <div className="bf" style={{ background: c.bg, color: c.ink, fontFamily: c.body }}>

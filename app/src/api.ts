@@ -412,7 +412,7 @@ export function sellerIdFromToken(token: string): string {
 const PUBLISHABLE_KEY: string = import.meta.env.VITE_MEDUSA_PUBLISHABLE_KEY ?? '';
 
 export interface PublicStore {
-  store: Pick<ApiSeller, 'id' | 'name' | 'handle' | 'category' | 'country_code' | 'currency_code' | 'sells_abroad' | 'theme' | 'accent' | 'font' | 'announcement' | 'design' | 'collections'> & { show_badge?: boolean; pickup?: unknown; accepts_payments?: boolean; verified?: boolean; bookings?: boolean; shipping?: { ships_from: string | null; options: unknown[] } };
+  store: Pick<ApiSeller, 'id' | 'name' | 'handle' | 'category' | 'country_code' | 'currency_code' | 'sells_abroad' | 'theme' | 'accent' | 'font' | 'announcement' | 'design' | 'collections'> & { show_badge?: boolean; pickup?: unknown; accepts_payments?: boolean; verified?: boolean; bookings?: boolean; rating?: { average: number; count: number }; shipping?: { ships_from: string | null; options: unknown[] } };
   products: ApiProduct[];
 }
 
@@ -529,6 +529,35 @@ export const bookingApi = {
   /** Free times to move this booking to (its own length and team member). */
   moveSlots: (token: string, date: string) => storeGet<{ slots: string[] }>(`/store/bookings/${encodeURIComponent(token)}/slots?date=${date}`),
   calendarFile: (token: string) => `${storeApi()}/bookings/${encodeURIComponent(token)}/calendar`,
+};
+
+// ---- customer reviews ----
+export interface RatingSummary { average: number; count: number; /** How many of 5, 4, 3, 2, 1 stars. */ counts: [number, number, number, number, number] }
+export interface PublicReview {
+  id: string;
+  rating: number;
+  body: string | null;
+  name: string;
+  photo: string | null;
+  item_title: string;
+  source: 'order' | 'booking';
+  product_ids: string[];
+  service_id: string | null;
+  staff_name: string | null;
+  posted_at: string | null;
+  reply: string | null;
+  replied_at: string | null;
+}
+export interface SellerReview extends PublicReview { status: 'posted' | 'hidden'; report_status: 'none' | 'open' | 'kept'; report_reason: string | null; reported_at: string | null }
+export interface ReviewInvite {
+  review: { status: 'waiting' | 'asked' | 'posted'; source: 'order' | 'booking'; item_title: string; staff_name: string | null; suggested_name: string | null; posted: PublicReview | null };
+  shop: { name: string; handle: string; accent: Accent | null };
+}
+export const reviewApi = {
+  list: (handle: string) => storeGet<{ summary: RatingSummary; reviews: PublicReview[] }>(`/store/sellers/${encodeURIComponent(handle)}/reviews`),
+  invite: (token: string) => storeGet<ReviewInvite>(`/store/reviews/${encodeURIComponent(token)}`),
+  post: (token: string, body: { rating: number; body?: string; name: string; photo?: { mime_type: string; data: string } | null }) =>
+    storeSend<{ review: PublicReview }>(`/store/reviews/${encodeURIComponent(token)}`, 'POST', body),
 };
 
 export async function fetchTracking(token: string): Promise<TrackedOrder> {
@@ -716,6 +745,9 @@ export const api = {
   addService: (token: string, body: ServiceInput) => request<{ service: Service }>('/sellers/me/services', { token, body }),
   updateService: (token: string, id: string, body: ServiceInput) => request<{ service: Service }>(`/sellers/me/services/${encodeURIComponent(id)}`, { token, body }),
   deleteService: (token: string, id: string) => request<{ deleted: boolean }>(`/sellers/me/services/${encodeURIComponent(id)}`, { token, method: 'DELETE' }),
+  reviews: (token: string) => request<{ summary: RatingSummary; reviews: SellerReview[] }>('/sellers/me/reviews', { token }),
+  reviewAction: (token: string, id: string, body: { action: 'reply'; reply: string } | { action: 'report'; reason: string }) =>
+    request<{ review: SellerReview }>(`/sellers/me/reviews/${encodeURIComponent(id)}`, { token, body }),
   bookings: (token: string, from?: string, to?: string) =>
     request<{ bookings: SellerBooking[]; stats: { today: number; next_7_days: number; paid_online: number; tips: number; refunds_due: number }; timezone: string }>(
       `/sellers/me/bookings${from ? `?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to ?? '')}` : ''}`, { token }),

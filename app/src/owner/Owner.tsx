@@ -4,9 +4,9 @@ import { useCallback, useEffect, useState } from 'react';
 import { LIVE } from '../api';
 import {
   FULL_ADMIN_URL, ownerApi, ownerSignOut,
-  type Money, type Overview, type OwnerDispute, type OwnerReport, type OwnerSeller,
+  type Money, type Overview, type OwnerDispute, type OwnerReport, type OwnerReviewReport, type OwnerSeller,
 } from './ownerApi';
-import { DEMO_DISPUTES, DEMO_OVERVIEW, DEMO_REPORTS, DEMO_SELLERS } from './demo';
+import { DEMO_DISPUTES, DEMO_OVERVIEW, DEMO_REPORTS, DEMO_REVIEW_REPORTS, DEMO_SELLERS } from './demo';
 import './owner.css';
 
 const money = (m: Money) => {
@@ -123,7 +123,8 @@ function TodoTab({ say }: { say: (m: string) => void }) {
   const v = useLoad(() => ownerApi.verifications().then(r => r.sellers), DEMO_SELLERS.filter(s => s.verification_status === 'pending'), []);
   const d = useLoad(() => ownerApi.disputes().then(r => r.disputes), DEMO_DISPUTES, []);
   const r = useLoad(() => ownerApi.reports().then(x => x.reports), DEMO_REPORTS, []);
-  const none = v.data?.length === 0 && d.data?.length === 0 && r.data?.length === 0;
+  const rv = useLoad(() => ownerApi.reviewReports().then(x => x.reports), DEMO_REVIEW_REPORTS, []);
+  const none = v.data?.length === 0 && d.data?.length === 0 && r.data?.length === 0 && rv.data?.length === 0;
   return (
     <>
       {none && <div className="ow-empty">✓ Nothing waiting for you. Nice.</div>}
@@ -139,7 +140,11 @@ function TodoTab({ say }: { say: (m: string) => void }) {
       {r.data?.map(x => (
         <ReportItem key={x.report_id} r={x} done={msg => { say(msg); r.setData(list => list?.filter(y => y.report_id !== x.report_id) ?? null); }} />
       ))}
-      {[v.error, d.error, r.error].filter(Boolean).map(e => <div key={e} className="form-error">{e}</div>)}
+      {!!rv.data?.length && <h2 className="ow-h">Reported reviews</h2>}
+      {rv.data?.map(x => (
+        <ReviewReportItem key={x.id} r={x} done={msg => { say(msg); rv.setData(list => list?.filter(y => y.id !== x.id) ?? null); }} />
+      ))}
+      {[v.error, d.error, r.error, rv.error].filter(Boolean).map(e => <div key={e} className="form-error">{e}</div>)}
     </>
   );
 }
@@ -257,6 +262,31 @@ function ReportItem({ r, done }: { r: OwnerReport; done: (m: string) => void }) 
       <div className="ow-actions">
         <button type="button" className="btn-sm pickup-edit" onClick={() => act('dismiss')} disabled={busy}>It's fine</button>
         <button type="button" className="btn-dark btn-sm ow-danger" onClick={() => act('hide')} disabled={busy}>Hide product</button>
+      </div>
+    </article>
+  );
+}
+
+function ReviewReportItem({ r, done }: { r: OwnerReviewReport; done: (m: string) => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const act = async (action: 'hide' | 'keep') => {
+    setBusy(true);
+    try {
+      if (LIVE) await ownerApi.moderateReview(r.id, action);
+      done(action === 'hide' ? 'Review hidden' : 'Review kept');
+    } catch (e) { setError(errText(e)); setBusy(false); }
+  };
+  return (
+    <article className="ow-card ow-item">
+      <div className="ow-item-head"><b>{'★'.repeat(r.rating)}{'☆'.repeat(5 - r.rating)} · {r.name}</b><span className="ow-tag">{r.seller?.name ?? 'Shop'}</span></div>
+      <div className="ow-muted">{r.item_title}{r.seller ? ` · ${r.seller.handle}.aquenora.com` : ''}</div>
+      {r.body && <p className="ow-msg">“{r.body}”</p>}
+      {r.report_reason && <div className="ow-thread"><p className="ow-msg"><b>Shop says:</b> {r.report_reason}</p></div>}
+      {error && <div className="form-error">{error}</div>}
+      <div className="ow-actions">
+        <button type="button" className="btn-sm pickup-edit" onClick={() => act('keep')} disabled={busy}>Keep it</button>
+        <button type="button" className="btn-dark btn-sm ow-danger" onClick={() => act('hide')} disabled={busy}>Hide review</button>
       </div>
     </article>
   );
