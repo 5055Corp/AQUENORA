@@ -7,6 +7,9 @@ type Step = { label: string; detail: string };
 
 /** The steps an order goes through, and which one it's on. */
 function stepsOf(o: TrackedOrder['order'], shop: string): { steps: Step[]; at: number; headline: string } {
+  if (o.fulfillment === 'digital') {
+    return { steps: [{ label: 'Paid', detail: new Date(o.created_at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true }) }, { label: 'Ready to download', detail: 'Your files are below' }], at: 1, headline: 'Your downloads are ready' };
+  }
   const made = !!o.made_to_order_days;
   const paidOn = new Date(o.created_at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true });
   const ready = made ? new Date(new Date(o.created_at).getTime() + o.made_to_order_days! * 86400000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '';
@@ -35,6 +38,48 @@ const DEMO: TrackedOrder = {
   dispute: null,
 };
 
+const kb = (n: number) => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
+
+/** Digital products: the buyer's files (a few downloads each) and links. */
+function Downloads({ d, c }: { d: NonNullable<TrackedOrder['downloads']>; c: StoreDesign['colors'] }) {
+  const until = new Date(d.expires_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  return (
+    <section className="tr-items tr-dl" style={{ background: c.card }} aria-labelledby="tr-dl-h">
+      <h2 id="tr-dl-h" className="tr-dl-h">Your downloads</h2>
+      {d.files.map(f => (
+        <div key={f.id} className="tr-dl-row">
+          <span className="tr-dl-ic" aria-hidden="true">{(f.name.split('.').pop() ?? 'file').slice(0, 4).toUpperCase()}</span>
+          <span className="tr-dl-name"><b>{f.name}</b><small>{kb(f.size)} · {f.left} {f.left === 1 ? 'download' : 'downloads'} left</small></span>
+          {d.expired || f.left <= 0
+            ? <span className="tr-dl-off">{d.expired ? 'Expired' : 'Used up'}</span>
+            : <a className="tr-dl-go" href={f.url} style={{ background: c.accent, color: c.accent_text }} download>Download</a>}
+        </div>
+      ))}
+      {d.links.map((l, i) => (
+        <div key={i} className="tr-dl-row">
+          <span className="tr-dl-ic" aria-hidden="true">🔗</span>
+          <span className="tr-dl-name"><b>{l.item}</b><small>Your link from the shop</small></span>
+          <a className="tr-dl-go" href={l.url} target="_blank" rel="noopener noreferrer" style={{ background: c.accent, color: c.accent_text }}>Open</a>
+        </div>
+      ))}
+      {d.files.length > 0 && <p className="tr-dl-note">{d.expired ? 'These downloads have expired. Reply to your order email and the shop can help.' : `Each file can be downloaded 5 times, until ${until}. Save them on your phone or computer.`}</p>}
+    </section>
+  );
+}
+
+const DEMO_DIGITAL: TrackedOrder = {
+  order: { display_id: 1052, created_at: new Date().toISOString(), status: 'delivered', fulfillment: 'digital', currency_code: 'ngn', items: [{ title: 'Ankara Sewing Patterns – Volume 1', quantity: 1, unit_price: 7500, note: null }], total: 7500, shipping: null, made_to_order_days: null, place: null, pickup_address: null },
+  store: { name: '', handle: '', whatsapp: null },
+  dispute: null,
+  downloads: {
+    files: [
+      { id: 'a', name: 'Sewing-patterns-vol1.pdf', size: 18 * 1048576, mime: 'application/pdf', item: 'Ankara Sewing Patterns – Volume 1', left: 5, url: '#' },
+      { id: 'b', name: 'Printable-sizes-A4.zip', size: 42 * 1048576, mime: 'application/zip', item: 'Ankara Sewing Patterns – Volume 1', left: 5, url: '#' },
+    ],
+    links: [], expires_at: new Date(Date.now() + 30 * 86400000).toISOString(), expired: false,
+  },
+};
+
 /** "Track my order": opened from the link in the buyer's confirmation email (?track=...). */
 export function TrackOrder({ token, design: d, shopName, verified, fmt, onBack }: {
   token: string;
@@ -45,7 +90,7 @@ export function TrackOrder({ token, design: d, shopName, verified, fmt, onBack }
   onBack: () => void;
 }) {
   const [state, setState] = useState<{ kind: 'loading' } | { kind: 'ready'; data: TrackedOrder } | { kind: 'error'; message: string }>(() =>
-    LIVE ? { kind: 'loading' } : { kind: 'ready', data: DEMO },
+    LIVE ? { kind: 'loading' } : { kind: 'ready', data: token === 'demo-digital' ? DEMO_DIGITAL : DEMO },
   );
   useEffect(() => {
     if (!LIVE) return;
@@ -99,6 +144,7 @@ export function TrackOrder({ token, design: d, shopName, verified, fmt, onBack }
                 ))}
                 <div className="tr-total"><span>Paid</span><span>{fmt(o.total)}</span></div>
               </section>
+              {state.data.downloads && <Downloads d={state.data.downloads} c={c} />}
               <ProblemPanel token={token} initial={state.data.dispute} shop={shopName} accent={c.accent} accentText={c.accent_text} ink={c.text} card={c.card} money={fmt} />
               {wa && (
                 <a className="tr-wa" href={`https://wa.me/${wa}?text=${encodeURIComponent(`Hi ${shopName}, about my order #${o.display_id}`)}`} target="_blank" rel="noreferrer" style={{ color: c.text, borderColor: c.text + '33' }}>

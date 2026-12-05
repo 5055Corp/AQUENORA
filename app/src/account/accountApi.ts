@@ -1,3 +1,4 @@
+import { IOS_APP } from '../native';
 // One AQUENORA account (email + password) for shopping and for selling, plus the shopping
 // side's server calls (search, home, orders). The seller dashboard's own calls are in api.ts.
 import { api, API_URL, ApiError, LIVE } from '../api';
@@ -129,6 +130,8 @@ export interface MarketProduct {
   currency_code: string;
   image: string;
   photo_count: number;
+  /** A digital download (not shown in the iPhone app: Apple's in-app purchase rules). */
+  digital?: boolean;
 }
 export interface SearchResult {
   query: string;
@@ -154,14 +157,25 @@ export interface ShopperOrder {
 
 const EMPTY_HOME: ShopHome = { categories: [], featured: [], trending: [] };
 
-export const shopHome = (): Promise<ShopHome> => (LIVE ? call<ShopHome>('/store/marketplace/home') : Promise.resolve(EMPTY_HOME));
+// In the iPhone app, digital downloads aren't shown or sold: Apple requires its own in-app purchase
+// for digital goods bought inside an app. They're sold on shops' web pages instead.
+const noDigital = <T extends { digital?: boolean }>(list: T[]) => (IOS_APP ? list.filter(p => !p.digital) : list);
+
+export const shopHome = (): Promise<ShopHome> =>
+  LIVE
+    ? call<ShopHome>('/store/marketplace/home').then(h => ({ ...h, trending: noDigital(h.trending), categories: IOS_APP ? h.categories.filter(c => c.name !== 'Digital products') : h.categories }))
+    : Promise.resolve(EMPTY_HOME);
 
 export function shopSearch(q: string, category?: string): Promise<SearchResult> {
   if (!LIVE) return Promise.resolve({ query: q, total_products: 0, stores: [] });
   const p = new URLSearchParams();
   if (q) p.set('q', q);
   if (category) p.set('category', category);
-  return call<SearchResult>(`/store/marketplace?${p}`);
+  return call<SearchResult>(`/store/marketplace?${p}`).then(r => {
+    if (!IOS_APP) return r;
+    const stores = r.stores.map(s => ({ ...s, matches: noDigital(s.matches), match_count: s.match_count - (s.matches.length - noDigital(s.matches).length) })).filter(s => s.matches.length || !r.query);
+    return { ...r, stores, total_products: stores.reduce((a, s) => a + s.match_count, 0) };
+  });
 }
 
 export const myOrders = (token: string) => call<{ orders: ShopperOrder[] }>('/store/me/orders', { token });

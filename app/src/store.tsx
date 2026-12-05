@@ -41,7 +41,7 @@ async function dataUrlToFile(url: string): Promise<File> {
   return new File([blob], 'product.jpg', { type: blob.type || 'image/jpeg' });
 }
 
-const toProduct = (p: ApiProduct): Product => ({ id: p.id, name: p.title, price: p.price, stock: p.stock, cost: p.cost_price, images: p.images ?? [], description: p.description ?? null, options: p.options ?? null, madeToOrderDays: p.made_to_order_days ?? null, notePrompt: p.note_prompt ?? null, hiddenReason: p.hidden ? p.hidden_reason || 'It breaks AQUENORA rules.' : null, collections: p.collections ?? [] });
+const toProduct = (p: ApiProduct): Product => ({ id: p.id, name: p.title, price: p.price, stock: p.stock, cost: p.cost_price, images: p.images ?? [], description: p.description ?? null, options: p.options ?? null, madeToOrderDays: p.made_to_order_days ?? null, notePrompt: p.note_prompt ?? null, hiddenReason: p.hidden ? p.hidden_reason || 'It breaks AQUENORA rules.' : null, collections: p.collections ?? [], digital: p.digital && 'link' in p.digital ? p.digital : null });
 
 function fromSeller(se: ApiSeller): Partial<State> {
   return {
@@ -436,7 +436,7 @@ function useStoreValue(settings: Settings) {
   /** The product list with demo cost prices fixed in place, so later edits don't shift them. */
   const withCosts = () => products.map((p, i) => ({ ...p, cost: LIVE ? p.cost ?? null : demoCost(p, i) }));
 
-  const addProduct = async (images: string[] = [], extras: { options?: ProductOptions | null; madeToOrderDays?: number | null; notePrompt?: string } = {}) => {
+  const addProduct = async (images: string[] = [], extras: { options?: ProductOptions | null; madeToOrderDays?: number | null; notePrompt?: string; digital?: import('./api').Digital | null } = {}) => {
     const name = s.newName.trim();
     if (!name) return;
     const price = Number(s.newPrice) || 0;
@@ -444,7 +444,7 @@ function useStoreValue(settings: Settings) {
     const options = extras.options ?? null;
     if (!LIVE) {
       const stock = options?.stock_per_choice ? options.groups[0].choices.reduce((a, c) => a + (c.stock ?? 0), 0) : 1;
-      set({ products: [{ name, price, stock, cost, images, options, madeToOrderDays: extras.madeToOrderDays ?? null, notePrompt: extras.notePrompt || null }, ...withCosts()], newName: '', newPrice: '', newCost: '' });
+      set({ products: [{ name, price, stock, cost, images, options, madeToOrderDays: extras.madeToOrderDays ?? null, notePrompt: extras.notePrompt || null, digital: extras.digital ?? null }, ...withCosts()], newName: '', newPrice: '', newCost: '' });
       flash('Product added to your store');
       return true;
     }
@@ -459,6 +459,7 @@ function useStoreValue(settings: Settings) {
         ...(options ? { options } : {}),
         ...(extras.madeToOrderDays ? { made_to_order_days: extras.madeToOrderDays } : {}),
         ...(extras.notePrompt ? { note_prompt: extras.notePrompt } : {}),
+        ...(extras.digital ? { digital: extras.digital } : {}),
       });
       set(st => ({
         products: [toProduct(product), ...(st.products ?? [])],
@@ -514,7 +515,7 @@ function useStoreValue(settings: Settings) {
   };
 
   /** Saves changes to a product (name, price, stock, description, cost). Returns an error message, or '' when saved. */
-  const editProduct = async (index: number, changes: { name?: string; price?: number; stock?: number; description?: string; cost?: number | null; options?: ProductOptions | null; madeToOrderDays?: number | null; notePrompt?: string; collections?: string[] }): Promise<string> => {
+  const editProduct = async (index: number, changes: { name?: string; price?: number; stock?: number; description?: string; cost?: number | null; options?: ProductOptions | null; madeToOrderDays?: number | null; notePrompt?: string; collections?: string[]; digital?: import('./api').Digital | null }): Promise<string> => {
     const target = products[index];
     if (!target) return 'Product not found.';
     if (changes.name !== undefined && !changes.name.trim()) return 'Add a product name.';
@@ -542,6 +543,7 @@ function useStoreValue(settings: Settings) {
         ...(changes.madeToOrderDays !== undefined ? { made_to_order_days: changes.madeToOrderDays } : {}),
         ...(changes.notePrompt !== undefined ? { note_prompt: changes.notePrompt || null } : {}),
         ...(changes.collections !== undefined ? { collections: changes.collections } : {}),
+        ...(changes.digital !== undefined ? { digital: changes.digital } : {}),
       });
       set(st => ({ products: (st.products ?? []).map(p => (p.id === product.id ? toProduct(product) : p)) }));
       flash('Product saved');

@@ -4,7 +4,7 @@ import { createOrdersStep, createRemoteLinkStep, useQueryGraphStep } from "@medu
 import { resolvePlan, type PlanSeller } from "../lib/plans"
 import { SELLER_MODULE } from "../modules/seller"
 import { upsertMarketingContactStep } from "./steps/marketing-steps"
-import { madeToOrderDays, readOptions, totalStock } from "../lib/product-options"
+import { digitalOf, madeToOrderDays, readOptions, totalStock } from "../lib/product-options"
 
 export type CreateSellerOrderInput = {
   seller_id: string
@@ -15,7 +15,7 @@ export type CreateSellerOrderInput = {
   /** The buyer ticked "Send me news and offers from this shop" at checkout. */
   marketing_opt_in?: boolean
   /** "pickup" = the buyer collects from the seller's shop (only if the seller offers pickup). */
-  fulfillment?: "delivery" | "pickup"
+  fulfillment?: "delivery" | "pickup" | "digital"
   /** Buyer's phone and delivery address (delivery orders). */
   phone?: string
   address?: string
@@ -184,7 +184,7 @@ export const createSellerOrderWorkflow = createWorkflow(
                   first_name: first || undefined,
                   last_name: rest.join(" ") || undefined,
                   phone: input.phone,
-                  address_1: input.fulfillment === "pickup" ? undefined : input.address,
+                  address_1: input.fulfillment !== "delivery" && input.fulfillment ? undefined : input.address,
                   city: input.fulfillment === "pickup" ? undefined : input.city,
                   province: input.fulfillment === "pickup" ? undefined : input.region || undefined,
                   postal_code: input.fulfillment === "pickup" ? undefined : input.postal_code || undefined,
@@ -192,11 +192,12 @@ export const createSellerOrderWorkflow = createWorkflow(
                 }
               : undefined,
           metadata: {
-            seller_status: "new",
+            // Downloads only are delivered the moment they are paid.
+            seller_status: input.fulfillment === "digital" ? "delivered" : "new",
             international: !!input.international,
             marketing_opt_in: !!input.marketing_opt_in,
             commission_rate: commissionRate,
-            fulfillment: input.fulfillment === "pickup" ? "pickup" : "delivery",
+            fulfillment: input.fulfillment === "pickup" || input.fulfillment === "digital" ? input.fulfillment : "delivery",
             ...(input.shipping ? { shipping: input.shipping } : {}),
             ...(input.display_currency ? { display_currency: input.display_currency } : {}),
             ...(input.payment
@@ -223,6 +224,8 @@ export const createSellerOrderWorkflow = createWorkflow(
                 ...(i.options?.length ? { options: i.options } : {}),
                 ...(i.note ? { note: i.note } : {}),
                 ...(madeToOrderDays(p.metadata) ? { made_to_order_days: madeToOrderDays(p.metadata) } : {}),
+                // What the buyer gets, as it was when they paid (later edits by the seller don't change it).
+                ...(digitalOf(p.metadata) ? { digital: digitalOf(p.metadata) } : {}),
               },
             }
           }),

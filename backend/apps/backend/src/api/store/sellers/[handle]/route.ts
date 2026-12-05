@@ -90,7 +90,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
     products: newestFirst(
       (products ?? [])
         .filter(Boolean)
-        .map(toSellerProduct)
+        .map((p) => toSellerProduct(p))
         .filter((p) => p.status === "published" && !p.hidden)
     ),
   })

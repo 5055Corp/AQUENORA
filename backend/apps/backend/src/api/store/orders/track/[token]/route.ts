@@ -2,6 +2,7 @@ import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/utils"
 import { orderIdFromToken } from "../../../../../lib/order-tracking"
 import { disputeForOrder, disputeView } from "../../../../../lib/dispute-access"
+import { downloadUrl, orderDownloads } from "../../../../../lib/downloads"
 
 type Raw = {
   id: string
@@ -39,6 +40,8 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
   if (!o) throw notFound()
   const meta = o.metadata ?? {}
   const pickup = meta.fulfillment === "pickup"
+  const digitalOnly = meta.fulfillment === "digital"
+  const downloads = orderDownloads({ created_at: o.created_at, status: o.status, metadata: o.metadata, items: o.items })
   const items = (o.items ?? []).filter(Boolean).map((i) => ({
     title: i!.title,
     quantity: Number(i!.quantity) || 0,
@@ -54,7 +57,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
       display_id: o.display_id,
       created_at: o.created_at,
       status: o.status === "canceled" ? "canceled" : (meta.seller_status as string) ?? "new",
-      fulfillment: pickup ? "pickup" : "delivery",
+      fulfillment: pickup ? "pickup" : digitalOnly ? "digital" : "delivery",
       currency_code: o.currency_code,
       items,
       total: items.reduce((a, i) => a + i.quantity * i.unit_price, 0) + (Number(shipping?.price) || 0),
@@ -64,6 +67,8 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
       place: pickup ? null : [o.shipping_address?.city, o.shipping_address?.province].filter(Boolean).join(", ") || null,
       pickup_address: pickup ? [o.seller?.pickup?.address, o.seller?.pickup?.area].filter(Boolean).join(", ") || null : null,
     },
+    // Digital products: files to download (with how many downloads are left) and links.
+    downloads: downloads.files.length || downloads.links.length ? { ...downloads, files: downloads.files.map((f) => ({ ...f, url: downloadUrl(o.id, f.id) })) } : null,
     store: {
       name: o.seller?.name ?? "",
       handle: o.seller?.handle ?? "",

@@ -1101,3 +1101,23 @@ button.ob-photo { width: 100%; cursor: pointer; font: inherit; font-family: var(
 .rvs-empty { padding: 18px; display: grid; gap: 6px; }
 .rvs-empty p { margin: 0; font-size: 14px; color: var(--muted); line-height: 1.5; }
 .rvs-fine { font-size: 12.5px; color: var(--muted); line-height: 1.5; }
+
+/* Digital products */
+.dg-seg { display: flex; background: var(--chip); border-radius: 12px; padding: 4px; margin-bottom: 10px; }
+.dg-seg button { flex: 1; border: 0; background: transparent; border-radius: 9px; padding: 9px 6px; font: inherit; font-size: 13.5px; font-weight: 700; color: var(--muted-2); cursor: pointer; }
+.dg-seg button[aria-pressed="true"] { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.1); }
+.dg { display: grid; gap: 8px; margin-top: 6px; }
+.dg-label { font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; }
+.dg-file { display: flex; align-items: center; gap: 10px; border: 1.5px solid var(--field); border-radius: 12px; background: #fff; padding: 9px 12px; }
+.dg-ic { width: 36px; height: 36px; border-radius: 8px; background: #fde7e1; color: #b4411f; font-weight: 800; font-size: 10px; display: grid; place-items: center; flex: none; }
+.dg-name { display: grid; min-width: 0; flex: 1; font-size: 13.5px; }
+.dg-name b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dg-name small { color: var(--muted); font-size: 12px; }
+.dg-bar { display: block; height: 5px; background: var(--chip); border-radius: 4px; overflow: hidden; margin-top: 4px; }
+.dg-bar em { display: block; height: 100%; background: var(--accent); }
+.dg-x { background: none; border: 0; font-size: 16px; color: var(--muted); cursor: pointer; min-width: 32px; min-height: 32px; }
+.dg-add { border: 1.5px dashed var(--dash); border-radius: 12px; padding: 12px; text-align: center; font-size: 13.5px; font-weight: 700; color: var(--accent-ink); cursor: pointer; }
+.dg-add span { font-weight: 500; color: var(--muted); }
+.dg-linkbtn { justify-self: center; font-size: 13px; }
+.dg-note { background: var(--line-soft); border-radius: 10px; padding: 10px; font-size: 12.5px; color: var(--chip-ink); line-height: 1.45; }
+.prod-digital { font-size: 12px; font-weight: 700; color: #0f766e; }

@@ -15,6 +15,7 @@ import type { CheckoutBody } from "../api/sellers/validators"
 import { PRODUCT_FIELDS, toSellerProduct } from "../api/sellers/fields"
 import { SELLER_MODULE } from "../modules/seller"
 import type SellerModuleService from "../modules/seller/service"
+import { requestOrderReviewWorkflow } from "../workflows/reviews"
 import { createSellerOrderWorkflow } from "../workflows/create-seller-order"
 import { rewardReferralWorkflow } from "../workflows/referrals"
 import { pushToSeller } from "./push"
@@ -33,7 +34,7 @@ import {
 import { resolvePlan } from "./plans"
 import { WORLD_BY_CODE } from "./countries"
 import { homeCountry, optionsFor, type Shipping } from "../modules/seller/shipping"
-import { availableStock, madeToOrderDays, notePrompt, priceWithChoices } from "./product-options"
+import { availableStock, digitalOf, madeToOrderDays, notePrompt, priceWithChoices } from "./product-options"
 import { renderOrderConfirmation, ordersFrom } from "./order-email"
 import { trackToken, trackUrl } from "./order-tracking"
 import { supportEmail } from "./account-email"
@@ -62,7 +63,7 @@ type CheckoutData = {
   email: string
   name: string
   phone: string
-  fulfillment: "delivery" | "pickup"
+  fulfillment: "delivery" | "pickup" | "digital"
   address?: string
   city?: string
   region?: string
@@ -84,6 +85,8 @@ type CheckoutData = {
     note?: string
     /** Made to order: days to make it. */
     made_to_order_days?: number | null
+    /** A digital download (no delivery). */
+    digital?: boolean
   }[]
 }
 
@@ -225,14 +228,24 @@ export async function startCheckout(container: MedusaContainer, handle: string, 
       // Notes only for products that ask for them.
       ...(line.note && notePrompt(metadata) ? { note: line.note } : {}),
       ...(madeToOrderDays(metadata) ? { made_to_order_days: madeToOrderDays(metadata) } : {}),
+      ...(digitalOf(metadata) ? { digital: true } : {}),
     })
+  }
+  // A bag of downloads only needs no delivery; anything physical does.
+  const allDigital = items.every((i) => i.digital)
+  if (body.fulfillment === "digital" && !allDigital) {
+    throw new MedusaError(MedusaError.Types.INVALID_DATA, "Some things in your bag need delivery. Choose delivery or pickup.")
+  }
+  const fulfillment: CheckoutData["fulfillment"] = allDigital ? "digital" : body.fulfillment
+  if (fulfillment === "delivery" && (!body.address || !body.city || !body.country)) {
+    throw new MedusaError(MedusaError.Types.INVALID_DATA, "Enter your delivery address, city and country")
   }
 
   const itemsTotal = round2(items.reduce((a, i) => a + i.quantity * i.unit_price, 0))
   if (itemsTotal <= 0) {
     throw new MedusaError(MedusaError.Types.INVALID_DATA, "Your bag is empty.")
   }
-  const shipping = body.fulfillment === "delivery" ? chooseShipping(seller, body) : undefined
+  const shipping = fulfillment === "delivery" ? chooseShipping(seller, body) : undefined
   // The buyer pays for the items plus delivery; AQUENORA's commission is on the items only.
   const amount = round2(itemsTotal + (shipping?.price ?? 0))
   const plan = await resolvePlan(container, seller)
@@ -245,12 +258,12 @@ export async function startCheckout(container: MedusaContainer, handle: string, 
     email: body.email.toLowerCase(),
     name: body.name,
     phone: body.phone,
-    fulfillment: body.fulfillment,
-    address: body.fulfillment === "delivery" ? body.address : undefined,
-    city: body.fulfillment === "delivery" ? body.city : undefined,
-    region: body.fulfillment === "delivery" ? body.region : undefined,
-    postal_code: body.fulfillment === "delivery" ? body.postal_code : undefined,
-    country: body.fulfillment === "delivery" ? body.country : undefined,
+    fulfillment,
+    address: fulfillment === "delivery" ? body.address : undefined,
+    city: fulfillment === "delivery" ? body.city : undefined,
+    region: fulfillment === "delivery" ? body.region : undefined,
+    postal_code: fulfillment === "delivery" ? body.postal_code : undefined,
+    country: fulfillment === "delivery" ? body.country : undefined,
     shipping,
     display_currency: body.display_currency,
     marketing_opt_in: body.marketing_opt_in,
@@ -328,7 +341,7 @@ type CheckoutSummary = {
   seller_handle?: string
   amount: number
   currency_code: string
-  fulfillment: "delivery" | "pickup"
+  fulfillment: CheckoutData["fulfillment"]
   items: CheckoutData["items"]
   shipping?: CheckoutData["shipping"]
 }
@@ -423,6 +436,10 @@ async function confirmLocked(container: MedusaContainer, reference: string): Pro
     },
   })
   await sellers.updateCheckouts({ id: checkout.id, status: "paid", order_id: order.id })
+  // Downloads only: it's delivered the moment it's paid, so the buyer is asked for a review later.
+  if (data.fulfillment === "digital") {
+    await requestOrderReviewWorkflow(container).run({ input: { seller_id: seller.id, order_id: order.id, status: "delivered" } }).catch(() => undefined)
+  }
   await emailBuyer(container, { seller, data, order, currency: checkout.currency_code })
   // The seller's iPhone: "New order".
   await pushToSeller(container, seller.id, {
@@ -462,6 +479,8 @@ async function emailBuyer(
       pickup: input.data.fulfillment === "pickup",
       madeToOrderDays: days || null,
       trackUrl: trackUrl(input.seller.handle, input.order.id),
+      downloads: input.data.items.some((i) => i.digital),
+      digitalOnly: input.data.fulfillment === "digital",
     })
     await container.resolve(Modules.NOTIFICATION).createNotifications({
       to: input.data.email,

@@ -44,6 +44,10 @@ export const requestOrderReviewStep = createStep(
   }
 )
 
+export const requestOrderReviewWorkflow = createWorkflow("request-order-review", function (input: { seller_id: string; order_id: string; status: string }) {
+  return new WorkflowResponse(requestOrderReviewStep(input))
+})
+
 // ---------------- appointments that have ended: ask a few hours later ----------------
 
 type NewBookingReview = { seller_id: string; booking_id: string; item_title: string; service_id: string; staff_name: string | null; email: string; customer_name: string; ask_at: Date }

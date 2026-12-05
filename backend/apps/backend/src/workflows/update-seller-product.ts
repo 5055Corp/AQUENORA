@@ -20,6 +20,7 @@ export type UpdateSellerProductInput = {
   options?: ProductOptions | null
   made_to_order_days?: number | null
   note_prompt?: string | null
+  digital?: { files: { id: string; name: string; size: number; mime: string }[]; link?: string | null } | null
   collections?: string[]
 }
 

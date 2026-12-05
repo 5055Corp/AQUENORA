@@ -7,6 +7,8 @@ import { cleanSettings, OptionsEditor, optionsProblem, type OptionSettings } fro
 import { fromPrice, variesInPrice } from '../options';
 import { CollectionPicker, CollectionsCard } from './Collections';
 import { ImportProducts } from './ImportProducts';
+import { DigitalEditor, digitalProblem, sizeText } from './DigitalEditor';
+import type { Digital } from '../api';
 
 export function Products() {
   const { s, set, addProduct, setProductCost, setProductImages, products, fmt, country, h1Size, live } = useStore();
@@ -18,18 +20,24 @@ export function Products() {
   const [importing, setImporting] = useState(false);
   const [extras, setExtras] = useState<OptionSettings>(emptyExtras);
   const [addError, setAddError] = useState('');
+  // Physical item or digital download (files / a link the buyer gets after paying).
+  const [digital, setDigital] = useState<Digital | null>(null);
 
   const add = async (e?: FormEvent) => {
     e?.preventDefault();
     if (s.busy) return;
-    const problem = optionsProblem(cleanSettings(extras));
+    const problem = digital ? digitalProblem(digital) : optionsProblem(cleanSettings(extras));
     if (problem) return setAddError(problem);
     setAddError('');
     const clean = cleanSettings(extras);
-    if (await addProduct(newImages, { options: clean.options, madeToOrderDays: clean.madeToOrderDays, notePrompt: clean.notePrompt })) {
+    const ok = digital
+      ? await addProduct(newImages, { digital: { files: digital.files, link: digital.link?.trim() || null } })
+      : await addProduct(newImages, { options: clean.options, madeToOrderDays: clean.madeToOrderDays, notePrompt: clean.notePrompt });
+    if (ok) {
       setNewImages([]);
       setExtras(emptyExtras);
       setMore(false);
+      setDigital(null);
     }
   };
 
@@ -41,6 +49,10 @@ export function Products() {
       <h1 className="h1" style={{ fontSize: h1Size }}>Products</h1>
       <form className="card add" onSubmit={add}>
         <div className="add-title">Add a product</div>
+        <div className="dg-seg" role="group" aria-label="Kind of product">
+          <button type="button" aria-pressed={!digital} onClick={() => setDigital(null)}>Physical item</button>
+          <button type="button" aria-pressed={!!digital} onClick={() => setDigital(d => d ?? { files: [], link: null })}>Digital download</button>
+        </div>
         <div className="add-row">
           <input
             className="field"
@@ -72,10 +84,16 @@ export function Products() {
         </div>
         <div className="ctl-note">Cost = what one costs you to make or buy. It's only for your Financials page; customers never see it.</div>
         <PhotoStrip images={newImages} onChange={imgs => { setNewImages(imgs); return ''; }} busy={s.busy} />
-        <button type="button" className="link-btn add-more" aria-expanded={more} onClick={() => setMore(v => !v)}>
-          {more ? 'Hide sizes, colours and made to order' : '+ Sizes, lengths, colours, or made to order'}
-        </button>
-        {more && <OptionsEditor value={extras} onChange={setExtras} sym={sym} basePrice={Number(s.newPrice) || 0} />}
+        {digital ? (
+          <DigitalEditor value={digital} onChange={setDigital} />
+        ) : (
+          <>
+            <button type="button" className="link-btn add-more" aria-expanded={more} onClick={() => setMore(v => !v)}>
+              {more ? 'Hide sizes, colours and made to order' : '+ Sizes, lengths, colours, or made to order'}
+            </button>
+            {more && <OptionsEditor value={extras} onChange={setExtras} sym={sym} basePrice={Number(s.newPrice) || 0} />}
+          </>
+        )}
         {addError && <div className="form-error" role="alert">{addError}</div>}
       </form>
       <button type="button" className="link-btn add-many" onClick={() => setImporting(true)}>+ Add many at once (spreadsheet)</button>
@@ -137,9 +155,13 @@ function ProductRow({ product: p, cost, fmt, sym, onSaveCost, onSaveImages, onEd
       </button>
       <div className="prod-info">
         <div>{p.name}</div>
-        <div style={{ color: p.stock === 0 && !p.madeToOrderDays ? 'var(--alert)' : 'var(--muted)' }}>
-          {p.madeToOrderDays ? `Made to order · ${p.madeToOrderDays} days` : p.stock === 0 ? 'Sold out' : p.stock + ' in stock'}
-        </div>
+        {p.digital ? (
+          <div className="prod-digital">⚡ Digital download · {[p.digital.files.length ? `${p.digital.files.length} ${p.digital.files.length === 1 ? 'file' : 'files'} (${sizeText(p.digital.files.reduce((a, f) => a + f.size, 0))})` : '', p.digital.link ? 'link' : ''].filter(Boolean).join(' + ')}</div>
+        ) : (
+          <div style={{ color: p.stock === 0 && !p.madeToOrderDays ? 'var(--alert)' : 'var(--muted)' }}>
+            {p.madeToOrderDays ? `Made to order · ${p.madeToOrderDays} days` : p.stock === 0 ? 'Sold out' : p.stock + ' in stock'}
+          </div>
+        )}
         {waitingText(waiting) && <div className="prod-waiting">🔔 {waitingText(waiting)}. We'll email them when you restock.</div>}
         {p.hiddenReason && <div className="prod-hidden">Hidden by AQUENORA: {p.hiddenReason}</div>}
         {!!p.options?.groups.length && (
@@ -204,6 +226,7 @@ function EditProductSheet({ index, product: p, cost, sym, onClose }: {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [extras, setExtras] = useState<OptionSettings>({ options: p.options ?? null, madeToOrderDays: p.madeToOrderDays ?? null, notePrompt: p.notePrompt ?? '' });
   const [collections, setCollections] = useState<string[]>(p.collections ?? []);
+  const [digital, setDigital] = useState<Digital | null>(p.digital ?? null);
   const perChoice = !!extras.options?.stock_per_choice;
   const digits = (v: string) => v.replace(/[^0-9]/g, '');
 
@@ -211,11 +234,19 @@ function EditProductSheet({ index, product: p, cost, sym, onClose }: {
     e?.preventDefault();
     if (!name.trim()) return setError('Add a product name.');
     const clean = cleanSettings(extras);
-    const problem = optionsProblem(clean);
+    const problem = digital ? digitalProblem(digital) : optionsProblem(clean);
     if (problem) return setError(problem);
     setBusy(true);
     setError('');
-    const msg = await editProduct(index, {
+    const msg = digital ? await editProduct(index, {
+      name,
+      price: Number(price) || 0,
+      description,
+      cost: costValue.trim() === '' ? null : Number(costValue),
+      collections,
+      digital: { files: digital.files, link: digital.link?.trim() || null },
+    }) : await editProduct(index, {
+      ...(p.digital ? { digital: null } : {}),
       name,
       price: Number(price) || 0,
       // With stock per choice, the server adds the choices up.
@@ -261,17 +292,21 @@ function EditProductSheet({ index, product: p, cost, sym, onClose }: {
             <label className="ob-label">Product name
               <input className="field ob-input" value={name} maxLength={120} onChange={e => setName(e.target.value)} />
             </label>
+            <div className="dg-seg" role="group" aria-label="Kind of product">
+              <button type="button" aria-pressed={!digital} onClick={() => setDigital(null)}>Physical item</button>
+              <button type="button" aria-pressed={!!digital} onClick={() => setDigital(d => d ?? { files: [], link: null })}>Digital download</button>
+            </div>
             <div className="vf-two">
               <label className="ob-label">Price ({sym})
                 <input className="field ob-input" inputMode="numeric" value={price} onChange={e => setPrice(digits(e.target.value))} />
               </label>
               <label className="ob-label">In stock
-                {perChoice || extras.madeToOrderDays
-                  ? <input className="field ob-input" disabled value={perChoice ? 'per choice ↓' : 'made to order'} />
+                {digital || perChoice || extras.madeToOrderDays
+                  ? <input className="field ob-input" disabled value={digital ? 'no limit' : perChoice ? 'per choice ↓' : 'made to order'} />
                   : <input className="field ob-input" inputMode="numeric" value={stock} onChange={e => setStock(digits(e.target.value))} />}
               </label>
             </div>
-            {Number(stock) > 0 && !perChoice && !extras.madeToOrderDays && (
+            {!digital && Number(stock) > 0 && !perChoice && !extras.madeToOrderDays && (
               <button type="button" className="link-btn pe-soldout" onClick={() => setStock('0')}>Mark as sold out</button>
             )}
             <label className="ob-label"><span>Description <span className="pe-opt">(optional)</span></span>
@@ -282,7 +317,7 @@ function EditProductSheet({ index, product: p, cost, sym, onClose }: {
               <input className="field ob-input" inputMode="numeric" value={costValue} placeholder="What one costs you" onChange={e => setCostValue(digits(e.target.value))} />
             </label>
             <CollectionPicker value={collections} onChange={setCollections} />
-            <OptionsEditor value={extras} onChange={setExtras} sym={sym} basePrice={Number(price) || 0} />
+            {digital ? <DigitalEditor value={digital} onChange={setDigital} /> : <OptionsEditor value={extras} onChange={setExtras} sym={sym} basePrice={Number(price) || 0} />}
             <PhotoStrip images={p.images ?? []} onChange={imgs => setProductImages(index, imgs)} />
             {error && <div className="form-error" role="alert">{error}</div>}
             <div className="vf-actions pe-actions">

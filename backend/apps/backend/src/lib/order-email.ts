@@ -24,11 +24,16 @@ export function renderOrderConfirmation(input: {
   pickup: boolean
   madeToOrderDays: number | null
   trackUrl: string | null
+  /** Some items are downloads (got from the order page); digitalOnly: nothing to deliver. */
+  downloads?: boolean
+  digitalOnly?: boolean
 }) {
   const total = input.items.reduce((a, i) => a + i.quantity * i.unit_price, 0) + (input.shipping?.price ?? 0)
   const first = input.buyerName.trim().split(/\s+/)[0] || "there"
   const subject = `Order #${input.orderNo} confirmed · ${input.shopName}`
-  const next = input.madeToOrderDays
+  const next = input.digitalOnly
+    ? "Your downloads are ready now."
+    : input.madeToOrderDays
     ? `${input.shopName} is making your order now. It should be ready in about ${input.madeToOrderDays} ${input.madeToOrderDays === 1 ? "day" : "days"}.`
     : input.pickup
       ? `${input.shopName} will let you know when it's ready to pick up.`
@@ -42,7 +47,7 @@ ${lines.join("\n")}${input.shipping ? `\n${input.shipping.name}: ${money(input.s
 Total paid: ${money(total, input.currency)}
 
 ${next}
-${input.trackUrl ? `\nTrack your order: ${input.trackUrl}\n` : ""}
+${input.trackUrl ? (input.downloads ? `\nDownload your files: ${input.trackUrl}\n` : `\nTrack your order: ${input.trackUrl}\n`) : ""}
 Questions about your order? Reply to this email and the AQUENORA team will help.
 
 AQUENORA. Illuminating possibilities. Connecting the world.`
@@ -57,7 +62,7 @@ AQUENORA. Illuminating possibilities. Connecting the world.`
 <p style="font-size:15px;line-height:1.5;margin:0 0 16px;">Hi ${escape(first)}, thank you! Your payment went through. ${escape(next)}</p>
 <table style="width:100%;border-collapse:collapse;border-top:1px solid #eee;border-bottom:1px solid #eee;">${rows}${input.shipping ? `<tr><td style="padding:8px 0;font-size:14px;color:#6b645a;">${escape(input.shipping.name)}</td><td style="padding:8px 0;text-align:right;font-size:14px;color:#6b645a;">${money(input.shipping.price, input.currency)}</td></tr>` : ""}</table>
 <p style="font-size:16px;font-weight:700;text-align:right;margin:12px 0 20px;">Total paid: ${money(total, input.currency)}</p>
-${input.trackUrl ? `<p style="text-align:center;margin:0 0 18px;"><a href="${escape(input.trackUrl)}" style="display:inline-block;background:#5B21B6;color:#fff;text-decoration:none;font-weight:700;padding:13px 26px;border-radius:999px;">Track my order</a></p>` : ""}
+${input.trackUrl ? `<p style="text-align:center;margin:0 0 18px;"><a href="${escape(input.trackUrl)}" style="display:inline-block;background:#5B21B6;color:#fff;text-decoration:none;font-weight:700;padding:13px 26px;border-radius:999px;">${input.downloads ? "Download my files" : "Track my order"}</a></p>` : ""}
 <p style="font-size:13px;line-height:1.5;color:#6b645a;margin:0;">Questions about your order? Reply to this email and the AQUENORA team will help.</p>
 </div>
 <p style="text-align:center;font-size:11px;letter-spacing:3px;color:#7a7368;margin:16px 0 0;">AQUENORA</p>
