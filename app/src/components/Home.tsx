@@ -1,5 +1,6 @@
 import { HELP, PAYOUT_COUNTRIES, SERVICE_CATEGORY } from '../data';
-import { IOS_APP, SELL_PRO_HERE, shareStore } from '../native';
+import { IOS_APP, SELL_PRO_HERE, shareLink, shareStore } from '../native';
+import { bookingUrl } from './Business';
 import { useEffect, useState } from 'react';
 import { api, type VisitStats } from '../api';
 import { useStore } from '../store';
@@ -46,7 +47,17 @@ export function Home() {
       window.setTimeout(() => document.getElementById('get-paid')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
     }
     if (k === 'design') set({ tab: 'design' });
-    if (k === 'share') { set({ shared: true }); copyLink(); flash('Link copied. Paste it in your WhatsApp status'); }
+    if (k === 'share') { set({ shared: true }); copyMine(); flash('Link copied. Paste it in your WhatsApp status'); }
+  };
+
+  // Service providers share their booking link (the shop link is still shown under it).
+  const bookingsOn = !!s.bookings?.enabled;
+  const myLink = bookingsOn ? bookingUrl(storeUrl) : storeUrl;
+  const copyMine = () => (bookingsOn ? navigator.clipboard?.writeText(myLink).catch(() => {}) : copyLink());
+  const waMine = () => {
+    if (!bookingsOn) return shareWhatsApp();
+    const text = `Book an appointment with ${shopNameShown}: ${myLink}${myLink.includes('?') ? '&' : '?'}from=whatsapp`;
+    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
   };
 
   const salesUsd = s.orders.reduce((a, o) => a + o.usd, 0);
@@ -164,27 +175,28 @@ export function Home() {
       {visits && <VisitsCards visits={visits} ordersThisWeek={ordersThisWeek} />}
 
       <section className="share">
-        <div className="share-title">Your store link</div>
-        <div className="share-url">{storeUrl}</div>
+        <div className="share-title">{bookingsOn ? 'Your booking link' : 'Your store link'}</div>
+        <div className="share-url">{bookingsOn ? myLink.replace(/^https?:\/\//, '') : myLink}</div>
+        {bookingsOn && <div className="share-sub">Customers pick a service and time, and pay. Your shop: {storeUrl.replace(/^https?:\/\//, '')}</div>}
         <div className="share-btns">
           <button
             type="button"
             className="share-wa"
-            onClick={() => { set({ shared: true }); shareWhatsApp(); flash('Opening WhatsApp with your link…'); }}
+            onClick={() => { set({ shared: true }); waMine(); flash('Opening WhatsApp with your link…'); }}
           >
             Share on WhatsApp
           </button>
           {IOS_APP ? (
-            <button type="button" className="share-copy" onClick={() => { set({ shared: true }); shareStore(storeUrl, shopNameShown).catch(() => {}); }}>
+            <button type="button" className="share-copy" onClick={() => { set({ shared: true }); (bookingsOn ? shareLink(myLink, `Book an appointment with ${shopNameShown}`) : shareStore(storeUrl, shopNameShown)).catch(() => {}); }}>
               Share…
             </button>
           ) : (
-            <button type="button" className="share-copy" onClick={() => { set({ shared: true }); copyLink(); flash('Link copied'); }}>
+            <button type="button" className="share-copy" onClick={() => { set({ shared: true }); copyMine(); flash('Link copied'); }}>
               Copy link
             </button>
           )}
-          <a className="share-copy share-view" href={storeUrl} target="_blank" rel="noopener">
-            View my store
+          <a className="share-copy share-view" href={myLink} target="_blank" rel="noopener">
+            {bookingsOn ? 'View booking page' : 'View my store'}
           </a>
         </div>
       </section>
