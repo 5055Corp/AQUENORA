@@ -322,6 +322,8 @@ export type BookingRow = {
   refunded_at: Date | string | null
   cancelled_by: "customer" | "seller" | null
   rescheduled: number
+  /** A discount code used when booking ({ code, amount }); price is already after it. */
+  discount?: { code: string; amount: number } | null
   created_at?: Date | string
 }
 
@@ -346,6 +348,7 @@ export function customerView(b: BookingRow, shop: { name: string; handle: string
     customer_name: b.customer_name,
     currency_code: b.currency_code,
     price: Number(b.price),
+    discount: b.discount ?? null,
     paid: Number(b.paid),
     owed: owedOf(b),
     tips: Number(b.tips),
@@ -376,6 +379,7 @@ export function sellerView(b: BookingRow) {
     note: b.note,
     currency_code: b.currency_code,
     price: Number(b.price),
+    discount: b.discount ?? null,
     deposit: Number(b.deposit),
     paid: Number(b.paid),
     owed: owedOf(b),

@@ -245,7 +245,9 @@ export interface ApiOrder {
   address?: OrderAddress | null;
   display_currency?: string | null;
   items: { title: string; quantity: number; unit_price: number; options?: { name: string; value: string }[]; note?: string | null }[];
+  /** Items after any discount code. */
   total: number;
+  discount?: { code: string; amount: number } | null;
 }
 
 export type Period = '7d' | '30d' | 'all';
@@ -471,6 +473,7 @@ export interface TrackedOrder {
     currency_code: string;
     items: { title: string; quantity: number; unit_price: number; note: string | null }[];
     total: number;
+    discount?: { code: string; amount: number } | null;
     shipping: { name: string; price: number; days: string } | null;
     made_to_order_days: number | null;
     place: string | null;
@@ -534,6 +537,7 @@ export interface CustomerBooking {
   id: string; service_id?: string; service_name: string; staff_id?: string | null; staff_name?: string | null; duration_min: number; starts_at: string; ends_at: string;
   status: 'pending' | 'confirmed' | 'cancelled' | 'completed' | 'no_show'; customer_name: string; currency_code: string;
   price: number; paid: number; owed: number; tips: number; refund_due: number; refunded: boolean; can_change: boolean; cancel_hours: number; timezone: string;
+  discount?: { code: string; amount: number } | null;
   shop: { name: string; handle: string; address: string };
 }
 async function storeGet<T>(path: string): Promise<T> {
@@ -551,7 +555,7 @@ export const bookingApi = {
   page: (handle: string) => storeGet<BookingPage>(`/store/sellers/${encodeURIComponent(handle)}/booking`),
   slots: (handle: string, serviceId: string, date: string, addons: string[] = [], staff?: string | null) =>
     storeGet<{ slots: string[] }>(`/store/sellers/${encodeURIComponent(handle)}/booking/slots?service_id=${encodeURIComponent(serviceId)}&date=${date}${addons.length ? `&addons=${addons.map(encodeURIComponent).join(',')}` : ''}${staff ? `&staff=${encodeURIComponent(staff)}` : ''}`),
-  book: (handle: string, body: { service_id: string; starts_at: string; name: string; email: string; phone: string; note?: string; pay: PayChoice; return_url: string; marketing_opt_in?: boolean; addon_ids?: string[]; staff_id?: string | null }) =>
+  book: (handle: string, body: { service_id: string; starts_at: string; name: string; email: string; phone: string; note?: string; pay: PayChoice; return_url: string; marketing_opt_in?: boolean; addon_ids?: string[]; staff_id?: string | null; discount_code?: string }) =>
     storeSend<{ booking: CustomerBooking; token: string; payment_url: string | null }>(`/store/sellers/${encodeURIComponent(handle)}/booking`, 'POST', body),
   verify: (reference: string) => storeSend<{ status: 'paid' | 'pending' | 'failed'; kind: string; booking: CustomerBooking; token: string }>('/store/booking-payments/verify', 'POST', { reference }),
   get: (token: string) => storeGet<{ booking: CustomerBooking; online: boolean; fee_percent: number }>(`/store/bookings/${encodeURIComponent(token)}`),
@@ -589,6 +593,38 @@ export const reviewApi = {
   invite: (token: string) => storeGet<ReviewInvite>(`/store/reviews/${encodeURIComponent(token)}`),
   post: (token: string, body: { rating: number; body?: string; name: string; photo?: { mime_type: string; data: string } | null }) =>
     storeSend<{ review: PublicReview }>(`/store/reviews/${encodeURIComponent(token)}`, 'POST', body),
+};
+
+// ---- discount codes ----
+export interface DiscountInput {
+  code: string;
+  kind: 'percent' | 'amount';
+  value: number;
+  applies_to: 'all' | 'chosen';
+  item_ids?: string[] | null;
+  ends_at?: string | null;
+  min_order?: number | null;
+  once_per_customer?: boolean;
+  max_uses?: number | null;
+  active?: boolean;
+}
+export interface Discount extends Required<Omit<DiscountInput, 'item_ids' | 'ends_at' | 'min_order' | 'max_uses'>> {
+  id: string;
+  item_ids: string[];
+  ends_at: string | null;
+  min_order: number | null;
+  max_uses: number | null;
+  status: 'active' | 'paused' | 'ended' | 'used_up';
+  uses: number;
+  sales: number;
+  created_at: string | null;
+}
+/** A code applied at checkout or on the booking page. */
+export interface AppliedDiscount { code: string; amount: number; kind?: 'percent' | 'amount'; value?: number }
+export const discountApi = {
+  /** "Apply": the money off this bag (items) or booking (service_id + addon_ids), or an error saying why not. */
+  preview: (handle: string, body: { code: string; email?: string; items?: { product_id: string; quantity: number; choices?: string[] }[]; service_id?: string; addon_ids?: string[] }) =>
+    storeSend<{ discount: AppliedDiscount }>(`/store/sellers/${encodeURIComponent(handle)}/discount`, 'POST', body),
 };
 
 export async function fetchTracking(token: string): Promise<TrackedOrder> {
@@ -630,6 +666,8 @@ export interface CheckoutRequest {
   shipping_option_id?: string;
   display_currency?: string;
   marketing_opt_in: boolean;
+  /** A shop discount code (checked again by the server). */
+  discount_code?: string;
   return_url: string;
   items: { product_id: string; quantity: number; choices?: string[]; note?: string }[];
 }
@@ -637,7 +675,7 @@ export interface CheckoutRequest {
 export interface CheckoutLine { product_id: string; title: string; quantity: number; unit_price: number }
 
 export type PaymentResult =
-  | { status: 'paid'; order: { id: string; display_id: number }; checkout: { amount: number; currency_code: string; fulfillment: 'delivery' | 'pickup' | 'digital'; items: CheckoutLine[]; shipping?: OrderShipping | null }; track_token?: string }
+  | { status: 'paid'; order: { id: string; display_id: number }; checkout: { amount: number; currency_code: string; fulfillment: 'delivery' | 'pickup' | 'digital'; items: CheckoutLine[]; shipping?: OrderShipping | null; discount?: AppliedDiscount | null }; track_token?: string }
   | { status: 'pending' | 'failed'; message: string; checkout: { amount: number; fulfillment: 'delivery' | 'pickup' | 'digital'; items: CheckoutLine[] } | null };
 
 /** POSTs to a public /store route; errors carry the backend's message (e.g. "Only 2 left of Kimono."). */
@@ -777,6 +815,10 @@ export const api = {
   updateService: (token: string, id: string, body: ServiceInput) => request<{ service: Service }>(`/sellers/me/services/${encodeURIComponent(id)}`, { token, body }),
   deleteService: (token: string, id: string) => request<{ deleted: boolean }>(`/sellers/me/services/${encodeURIComponent(id)}`, { token, method: 'DELETE' }),
   reviews: (token: string) => request<{ summary: RatingSummary; reviews: SellerReview[] }>('/sellers/me/reviews', { token }),
+  discounts: (token: string) => request<{ discounts: Discount[] }>('/sellers/me/discounts', { token }),
+  addDiscount: (token: string, body: DiscountInput) => request<{ discount: Discount }>('/sellers/me/discounts', { token, body }),
+  updateDiscount: (token: string, id: string, body: Partial<DiscountInput>) => request<{ discount: Discount }>(`/sellers/me/discounts/${encodeURIComponent(id)}`, { token, body }),
+  deleteDiscount: (token: string, id: string) => request<{ deleted: boolean }>(`/sellers/me/discounts/${encodeURIComponent(id)}`, { token, method: 'DELETE' }),
   reviewAction: (token: string, id: string, body: { action: 'reply'; reply: string } | { action: 'report'; reason: string }) =>
     request<{ review: SellerReview }>(`/sellers/me/reviews/${encodeURIComponent(id)}`, { token, body }),
   bookings: (token: string, from?: string, to?: string) =>

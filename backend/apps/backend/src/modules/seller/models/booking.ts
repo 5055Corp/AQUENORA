@@ -37,6 +37,8 @@ const Booking = model.define("booking", {
   rescheduled: model.number().default(0),
   /** Added by the seller (walk-in or phone), not booked by the customer online: never asked for a review. */
   manual: model.boolean().default(false),
+  /** A discount code used when booking: { code, amount } (price is already after it). */
+  discount: model.json().nullable(),
 })
 
 export default Booking

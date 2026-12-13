@@ -106,6 +106,8 @@ export interface Order {
   fulfillment?: 'delivery' | 'pickup';
   /** Delivery details (live orders and the demo's international order). */
   shipping?: OrderShipping | null;
+  /** A discount code the buyer used (amount is already off the total). */
+  discount?: { code: string; amount: number } | null;
   phone?: string | null;
   address?: OrderAddress | null;
   email?: string | null;

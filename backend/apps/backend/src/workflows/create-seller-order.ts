@@ -28,6 +28,8 @@ export type CreateSellerOrderInput = {
   shipping?: { id: string; carrier: string; name: string; price: number; days: string }
   /** Currency the buyer saw prices in. */
   display_currency?: string
+  /** A shop discount code: money off the items. */
+  discount?: { code: string; amount: number }
   /** Set when Paystack took the payment: the real fees are recorded on the order. */
   payment?: {
     reference: string
@@ -200,6 +202,7 @@ export const createSellerOrderWorkflow = createWorkflow(
             fulfillment: input.fulfillment === "pickup" || input.fulfillment === "digital" ? input.fulfillment : "delivery",
             ...(input.shipping ? { shipping: input.shipping } : {}),
             ...(input.display_currency ? { display_currency: input.display_currency } : {}),
+            ...(input.discount ? { discount: input.discount } : {}),
             ...(input.payment
               ? {
                   paystack_reference: input.payment.reference,

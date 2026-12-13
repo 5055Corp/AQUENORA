@@ -28,6 +28,7 @@ const toOrder = (o: ApiOrder): Order => ({
   created_at: o.created_at,
   fulfillment: o.fulfillment === 'pickup' ? 'pickup' : 'delivery',
   shipping: o.shipping ?? null,
+  discount: o.discount ?? null,
   phone: o.phone ?? null,
   address: o.address ?? null,
   email: o.email,

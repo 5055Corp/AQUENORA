@@ -1,7 +1,8 @@
 // The customer side of bookings: book (service → day → time → details → pay), and their own booking page
 // (from the email link): pay the rest, tip, change, cancel, add to calendar.
 import { useEffect, useMemo, useState } from 'react';
-import { bookingApi, LIVE, type BookingPage, type CustomerBooking, type PayChoice } from '../api';
+import { bookingApi, LIVE, type BookingPage, type CustomerBooking, type PayChoice, type AppliedDiscount } from '../api';
+import { checkCode, DiscountBox, forgetCode } from './Discount';
 import { cardTextOf, STORE_FONTS, type StoreDesign } from '../design';
 
 type Props = { handle: string; shopName: string; design: StoreDesign; fmt: (n: number) => string; onBack: () => void };
@@ -56,6 +57,7 @@ export function BookingFlow({ handle, shopName, design, fmt, onBack }: Props) {
   const [done, setDone] = useState<CustomerBooking | null>(null);
   const [extras, setExtras] = useState<string[]>([]);
   const [person, setPerson] = useState('');
+  const [discount, setDiscount] = useState<AppliedDiscount | null>(null);
 
   useEffect(() => {
     if (LIVE) bookingApi.page(handle).then(setPage).catch(e => setError(e instanceof Error ? e.message : 'Could not load.'));
@@ -63,7 +65,7 @@ export function BookingFlow({ handle, shopName, design, fmt, onBack }: Props) {
   const svc = page?.services.find(s => s.id === svcId) ?? page?.services[0];
   const contact = svc?.payment === 'contact';
   useEffect(() => { if (svc && svc.pay_choices.length && !svc.pay_choices.includes(pay)) setPay(svc.pay_choices[0]); }, [svc, pay]);
-  useEffect(() => { setExtras([]); setPerson(''); }, [svc?.id]);
+  useEffect(() => { setExtras([]); setPerson(''); setDiscount(null); }, [svc?.id]);
   // Team members who do this service (salons with more than one stylist).
   const team = (page?.staff ?? []).filter(m => svc && (!m.service_ids || m.service_ids.includes(svc.id)));
   const extrasKey = extras.join(',');
@@ -81,7 +83,11 @@ export function BookingFlow({ handle, shopName, design, fmt, onBack }: Props) {
 
   // Add-ons: more money and more time.
   const chosen = (svc.addons ?? []).filter(a => extras.includes(a.id));
-  const total = round2(svc.price + chosen.reduce((t, a) => t + a.price, 0));
+  const listTotal = round2(svc.price + chosen.reduce((t, a) => t + a.price, 0));
+  // A discount code comes off the price; the deposit is never more than the price after it (the server works it out the same way).
+  const off = discount ? Math.min(discount.amount, listTotal) : 0;
+  const total = round2(listTotal - off);
+  const checkBooking = (code: string) => checkCode(handle, code, { service_id: svc.id, ...(extras.length ? { addon_ids: extras } : {}) }, listTotal, fmt);
   const duration = svc.duration_min + chosen.reduce((t, a) => t + a.duration_min, 0);
   const deposit = svc.payment === 'full' ? total : svc.payment === 'deposit' ? round2(Math.min(total, svc.deposit_type === 'percent' ? total * svc.deposit_value / 100 : svc.deposit_value)) : 0;
   const fullName = [svc.name, ...chosen.map(a => a.name)].join(' + ');
@@ -101,10 +107,11 @@ export function BookingFlow({ handle, shopName, design, fmt, onBack }: Props) {
     try {
       if (!LIVE) {
         const paid = payNow;
-        setDone({ id: 'demo', service_name: fullName, staff_name: personName ?? team[0]?.name ?? null, duration_min: duration, starts_at: slot, ends_at: new Date(new Date(slot).getTime() + duration * 60000).toISOString(), status: 'confirmed', customer_name: who.name, currency_code: 'ngn', price: total, paid, owed: total - paid, tips: 0, refund_due: 0, refunded: false, can_change: true, cancel_hours: page.shop.cancel_hours, timezone: tz, shop: { name: shopName, handle, address: page.shop.address } });
+        setDone({ id: 'demo', service_name: fullName, staff_name: personName ?? team[0]?.name ?? null, duration_min: duration, starts_at: slot, ends_at: new Date(new Date(slot).getTime() + duration * 60000).toISOString(), status: 'confirmed', customer_name: who.name, currency_code: 'ngn', price: total, discount, paid, owed: total - paid, tips: 0, refund_due: 0, refunded: false, can_change: true, cancel_hours: page.shop.cancel_hours, timezone: tz, shop: { name: shopName, handle, address: page.shop.address } });
         return;
       }
-      const r = await bookingApi.book(handle, { service_id: svc.id, starts_at: slot, name: who.name.trim(), email: who.email.trim(), phone: who.phone.trim(), note: who.note.trim() || undefined, pay, return_url: window.location.href.split('?')[0], marketing_opt_in: who.news, ...(extras.length ? { addon_ids: extras } : {}), ...(person ? { staff_id: person } : {}) });
+      const r = await bookingApi.book(handle, { service_id: svc.id, starts_at: slot, name: who.name.trim(), email: who.email.trim(), phone: who.phone.trim(), note: who.note.trim() || undefined, pay, return_url: window.location.href.split('?')[0], marketing_opt_in: who.news, ...(extras.length ? { addon_ids: extras } : {}), ...(person ? { staff_id: person } : {}), ...(discount ? { discount_code: discount.code } : {}) });
+      forgetCode(handle);
       if (r.payment_url) window.location.href = r.payment_url;
       else setDone(r.booking);
     } catch (e) {
@@ -136,14 +143,14 @@ export function BookingFlow({ handle, shopName, design, fmt, onBack }: Props) {
                 const on = extras.includes(a.id);
                 return (
                   <button type="button" key={a.id} role="checkbox" aria-checked={on} className={'bf-opt bf-addon' + (on ? ' on' : '')} style={on ? { borderColor: c.accent, background: tint(c.accent) } : undefined}
-                    onClick={() => setExtras(on ? extras.filter(x => x !== a.id) : [...extras, a.id])}>
+                    onClick={() => { setExtras(on ? extras.filter(x => x !== a.id) : [...extras, a.id]); setDiscount(null); }}>
                     <span className="bf-box" style={on ? { background: c.accent, borderColor: c.accent, color: c.onAccent } : undefined} aria-hidden="true">{on ? '✓' : ''}</span>
                     <span className="bf-grow"><b>{a.name}</b>{a.duration_min > 0 && <small>+{mins(a.duration_min)}</small>}</span>
                     <b>+{fmt(a.price)}</b>
                   </button>
                 );
               })}
-              <p className="bf-total">Total <b>{fmt(total)}</b> · {mins(duration)}</p>
+              <p className="bf-total">Total <b>{fmt(listTotal)}</b> · {mins(duration)}</p>
             </>
           )}
           {pickPerson && (
@@ -191,10 +198,12 @@ export function BookingFlow({ handle, shopName, design, fmt, onBack }: Props) {
           <div className="bf-sum">
             <div><span>{svc.name}</span><b>{fmt(svc.price)}</b></div>
             {chosen.map(a => <div key={a.id}><span>+ {a.name}</span><span>{fmt(a.price)}</span></div>)}
-            {chosen.length > 0 && <div className="tot"><span>Total</span><b>{fmt(total)}</b></div>}
+            {off > 0 && <div className="sp-total-off"><span>Discount ({discount!.code})</span><span>−{fmt(off)}</span></div>}
+            {(chosen.length > 0 || off > 0) && <div className="tot"><span>Total</span><b>{fmt(total)}</b></div>}
             <div className="mute"><span>{longDate(slot, tz)}, {hm(slot, tz)} · {mins(duration)}{personName ? ` · with ${personName}` : ''}</span></div>
             {page.shop.address && <div className="mute"><span>{page.shop.address}</span></div>}
           </div>
+          <DiscountBox handle={handle} applied={discount} onApplied={setDiscount} check={checkBooking} ink={c.cardInk} accent={c.accent} accentText={c.onAccent} fmt={fmt} />
           {svc.pay_choices.length > 1 && (
             <>
               <div className="bf-step">How would you like to pay?</div>
@@ -338,6 +347,7 @@ export function ManageBooking({ token, reference, design, fmt, onBack }: { token
       {b.staff_name && <p className="bf-with">with {b.staff_name}</p>}
       <p className="bf-mute">{longDate(b.starts_at, b.timezone)} · {hm(b.starts_at, b.timezone)} – {hm(b.ends_at, b.timezone)}{b.shop.address ? ` · ${b.shop.address}` : ''}</p>
       <div className="bf-sum">
+        {b.discount && <div className="sp-total-off"><span>Discount ({b.discount.code})</span><span>−{fmt(b.discount.amount)}</span></div>}
         <div><span>Total</span><span>{fmt(b.price)}</span></div>
         <div><span>Paid</span><span>{fmt(b.paid)}</span></div>
         {b.status !== 'cancelled' && <div className="tot"><span>Left to pay</span><b>{fmt(b.owed)}</b></div>}

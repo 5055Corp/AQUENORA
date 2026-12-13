@@ -62,6 +62,8 @@ export type FinanceOrder = {
   payment_fee?: number | null
   /** AQUENORA's commission (fraction) on the seller's plan when the order was placed. */
   commission_rate?: number | null
+  /** Money off from a discount code (comes off the items' revenue). */
+  discount?: number | null
   items: FinanceItem[]
 }
 
@@ -138,6 +140,14 @@ export function summarizeSeller(
       orderCost += cost
       totals.items_sold += qty
       lines.push({ key: item.product_id ?? item.title, product_id: item.product_id, title: item.title, quantity: qty, revenue, cost })
+    }
+
+    // A discount code lowers what was really earned; share it across the lines by revenue.
+    const itemsRevenue = orderRevenue
+    const off = Math.min(Math.max(0, order.discount ?? 0), itemsRevenue)
+    if (off > 0) {
+      for (const line of lines) line.revenue -= itemsRevenue > 0 ? (off * line.revenue) / itemsRevenue : 0
+      orderRevenue -= off
     }
 
     const paymentFee = order.payment_fee ?? estimatePaymentFee(country, orderRevenue, order.international)
@@ -221,6 +231,7 @@ export function toFinanceOrder(raw: unknown): FinanceOrder {
     international: o.metadata?.international === true,
     payment_fee: num(o.metadata?.payment_fee),
     commission_rate: num(o.metadata?.commission_rate),
+    discount: num((o.metadata?.discount as { amount?: unknown } | undefined)?.amount),
     items: (o.items ?? []).filter(Boolean).map((i) => ({
       product_id: i!.product_id ?? null,
       title: i!.title,

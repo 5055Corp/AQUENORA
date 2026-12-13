@@ -26,6 +26,9 @@ import {
   SellerReviewActionSchema,
   ModerateReviewSchema,
   CheckoutSchema,
+  CreateDiscountSchema,
+  UpdateDiscountSchema,
+  PreviewDiscountSchema,
   SetPayoutSchema,
   VerifyPaymentSchema,
   MarkPaidSchema,
@@ -260,6 +263,27 @@ export default defineMiddlewares({
       matcher: "/sellers/me/digital-files",
       bodyParser: false,
       middlewares: [sellerAuth],
+    },
+    // ---- discount codes ----
+    {
+      methods: ["POST"],
+      matcher: "/sellers/me/discounts",
+      middlewares: [sellerAuth, validateAndTransformBody(CreateDiscountSchema)],
+    },
+    {
+      methods: ["POST"],
+      matcher: "/sellers/me/discounts/:id",
+      middlewares: [sellerAuth, validateAndTransformBody(UpdateDiscountSchema)],
+    },
+    {
+      methods: ["DELETE"],
+      matcher: "/sellers/me/discounts/:id",
+      middlewares: [sellerAuth],
+    },
+    {
+      methods: ["POST"],
+      matcher: "/store/sellers/:handle/discount",
+      middlewares: [validateAndTransformBody(PreviewDiscountSchema)],
     },
     // ---- customer reviews ----
     {

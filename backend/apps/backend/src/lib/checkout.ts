@@ -38,6 +38,7 @@ import { availableStock, digitalOf, madeToOrderDays, notePrompt, priceWithChoice
 import { renderOrderConfirmation, ordersFrom } from "./order-email"
 import { trackToken, trackUrl } from "./order-tracking"
 import { supportEmail } from "./account-email"
+import { applyDiscount, recordDiscountUse, type AppliedDiscount } from "./discounts"
 
 type CheckoutSeller = {
   id: string
@@ -72,6 +73,8 @@ type CheckoutData = {
   shipping?: { id: string; carrier: string; name: string; price: number; days: string }
   display_currency?: string
   marketing_opt_in: boolean
+  /** A discount code used: money off the items (the amount already takes it off). */
+  discount?: AppliedDiscount
   items: {
     product_id: string
     title: string
@@ -184,6 +187,90 @@ export async function startCheckout(container: MedusaContainer, handle: string, 
     throw new MedusaError(MedusaError.Types.INVALID_DATA, "Invalid return address.")
   }
 
+  const items = priceBag(seller, body.items)
+  // A bag of downloads only needs no delivery; anything physical does.
+  const allDigital = items.every((i) => i.digital)
+  if (body.fulfillment === "digital" && !allDigital) {
+    throw new MedusaError(MedusaError.Types.INVALID_DATA, "Some things in your bag need delivery. Choose delivery or pickup.")
+  }
+  const fulfillment: CheckoutData["fulfillment"] = allDigital ? "digital" : body.fulfillment
+  if (fulfillment === "delivery" && (!body.address || !body.city || !body.country)) {
+    throw new MedusaError(MedusaError.Types.INVALID_DATA, "Enter your delivery address, city and country")
+  }
+
+  const itemsTotal = round2(items.reduce((a, i) => a + i.quantity * i.unit_price, 0))
+  if (itemsTotal <= 0) {
+    throw new MedusaError(MedusaError.Types.INVALID_DATA, "Your bag is empty.")
+  }
+  // A discount code comes off the items (never delivery), checked again here with the buyer's email.
+  const discount = body.discount_code?.trim()
+    ? (await applyDiscount(container, { seller_id: seller.id, code: body.discount_code, email: body.email, lines: discountLines(items), currency: seller.currency_code })).applied
+    : undefined
+  const itemsPaid = round2(itemsTotal - (discount?.amount ?? 0))
+  if (itemsPaid <= 0) {
+    throw new MedusaError(MedusaError.Types.INVALID_DATA, "This code can't make your order free. Please contact the shop.")
+  }
+  const shipping = fulfillment === "delivery" ? chooseShipping(seller, body) : undefined
+  // The buyer pays for the items (after any discount) plus delivery; AQUENORA's commission is on the items only.
+  const amount = round2(itemsPaid + (shipping?.price ?? 0))
+  const plan = await resolvePlan(container, seller)
+  const rate = plan.commission_percent / 100
+  const platformFee = round2(itemsPaid * rate)
+  const currency = PAYSTACK_CURRENCY[seller.country_code]!
+  const reference = newReference()
+
+  const data: CheckoutData = {
+    email: body.email.toLowerCase(),
+    name: body.name,
+    phone: body.phone,
+    fulfillment,
+    address: fulfillment === "delivery" ? body.address : undefined,
+    city: fulfillment === "delivery" ? body.city : undefined,
+    region: fulfillment === "delivery" ? body.region : undefined,
+    postal_code: fulfillment === "delivery" ? body.postal_code : undefined,
+    country: fulfillment === "delivery" ? body.country : undefined,
+    shipping,
+    display_currency: body.display_currency,
+    marketing_opt_in: body.marketing_opt_in,
+    ...(discount ? { discount } : {}),
+    items,
+  }
+  const sellers = container.resolve<SellerModuleService>(SELLER_MODULE)
+  await sellers.createCheckouts({
+    reference,
+    seller_id: seller.id,
+    currency_code: seller.currency_code,
+    amount,
+    platform_fee: platformFee,
+    commission_rate: rate,
+    data,
+  })
+
+  const callback = new URL(body.return_url)
+  callback.searchParams.set("reference", reference)
+  const page = await initializeTransaction({
+    email: data.email,
+    amount: toSubunit(amount),
+    currency,
+    reference,
+    callback_url: callback.toString(),
+    subaccount: seller.paystack_subaccount_code!,
+    transaction_charge: toSubunit(platformFee),
+    metadata: {
+      seller: seller.handle,
+      fulfillment: data.fulfillment,
+      // Shown on the Paystack dashboard.
+      custom_fields: [
+        { display_name: "Shop", variable_name: "shop", value: seller.name },
+        { display_name: "Items", variable_name: "items", value: items.map((i) => `${i.title} x${i.quantity}`).join(", ") },
+      ],
+    },
+  })
+  return { reference, authorization_url: page.authorization_url, amount, currency_code: seller.currency_code }
+}
+
+/** The bag priced from the seller's own products, with stock checked. */
+function priceBag(seller: CheckoutSeller, bodyItems: { product_id: string; quantity: number; choices?: string[]; note?: string }[]): CheckoutData["items"] {
   // Prices and stock come from the server, never from the buyer's browser.
   const products = new Map((seller.products ?? []).filter(Boolean).map((p) => {
     const sp = toSellerProduct(p)
@@ -191,7 +278,7 @@ export async function startCheckout(container: MedusaContainer, handle: string, 
   }))
   // Same product with the same choices and note = one line.
   const lines = new Map<string, { product_id: string; quantity: number; choices?: string[]; note?: string }>()
-  for (const i of body.items) {
+  for (const i of bodyItems) {
     const note = i.note?.trim() || undefined
     const key = JSON.stringify([i.product_id, (i.choices ?? []).map((c) => c.trim().toLowerCase()), note ?? ""])
     const line = lines.get(key)
@@ -231,76 +318,19 @@ export async function startCheckout(container: MedusaContainer, handle: string, 
       ...(digitalOf(metadata) ? { digital: true } : {}),
     })
   }
-  // A bag of downloads only needs no delivery; anything physical does.
-  const allDigital = items.every((i) => i.digital)
-  if (body.fulfillment === "digital" && !allDigital) {
-    throw new MedusaError(MedusaError.Types.INVALID_DATA, "Some things in your bag need delivery. Choose delivery or pickup.")
-  }
-  const fulfillment: CheckoutData["fulfillment"] = allDigital ? "digital" : body.fulfillment
-  if (fulfillment === "delivery" && (!body.address || !body.city || !body.country)) {
-    throw new MedusaError(MedusaError.Types.INVALID_DATA, "Enter your delivery address, city and country")
-  }
+  return items
+}
 
-  const itemsTotal = round2(items.reduce((a, i) => a + i.quantity * i.unit_price, 0))
-  if (itemsTotal <= 0) {
-    throw new MedusaError(MedusaError.Types.INVALID_DATA, "Your bag is empty.")
-  }
-  const shipping = fulfillment === "delivery" ? chooseShipping(seller, body) : undefined
-  // The buyer pays for the items plus delivery; AQUENORA's commission is on the items only.
-  const amount = round2(itemsTotal + (shipping?.price ?? 0))
-  const plan = await resolvePlan(container, seller)
-  const rate = plan.commission_percent / 100
-  const platformFee = round2(itemsTotal * rate)
-  const currency = PAYSTACK_CURRENCY[seller.country_code]!
-  const reference = newReference()
+/** Lines for a discount code: one per product (so "chosen products" codes match). */
+const discountLines = (items: CheckoutData["items"]) => items.map((i) => ({ id: i.product_id, total: round2(i.quantity * i.unit_price) }))
 
-  const data: CheckoutData = {
-    email: body.email.toLowerCase(),
-    name: body.name,
-    phone: body.phone,
-    fulfillment,
-    address: fulfillment === "delivery" ? body.address : undefined,
-    city: fulfillment === "delivery" ? body.city : undefined,
-    region: fulfillment === "delivery" ? body.region : undefined,
-    postal_code: fulfillment === "delivery" ? body.postal_code : undefined,
-    country: fulfillment === "delivery" ? body.country : undefined,
-    shipping,
-    display_currency: body.display_currency,
-    marketing_opt_in: body.marketing_opt_in,
-    items,
-  }
-  const sellers = container.resolve<SellerModuleService>(SELLER_MODULE)
-  await sellers.createCheckouts({
-    reference,
-    seller_id: seller.id,
-    currency_code: seller.currency_code,
-    amount,
-    platform_fee: platformFee,
-    commission_rate: rate,
-    data,
-  })
-
-  const callback = new URL(body.return_url)
-  callback.searchParams.set("reference", reference)
-  const page = await initializeTransaction({
-    email: data.email,
-    amount: toSubunit(amount),
-    currency,
-    reference,
-    callback_url: callback.toString(),
-    subaccount: seller.paystack_subaccount_code!,
-    transaction_charge: toSubunit(platformFee),
-    metadata: {
-      seller: seller.handle,
-      fulfillment: data.fulfillment,
-      // Shown on the Paystack dashboard.
-      custom_fields: [
-        { display_name: "Shop", variable_name: "shop", value: seller.name },
-        { display_name: "Items", variable_name: "items", value: items.map((i) => `${i.title} x${i.quantity}`).join(", ") },
-      ],
-    },
-  })
-  return { reference, authorization_url: page.authorization_url, amount, currency_code: seller.currency_code }
+/** "Apply" on the checkout page: the money off for this bag, or why the code doesn't work. */
+export async function previewBagDiscount(container: MedusaContainer, handle: string, input: { code: string; email?: string; items: { product_id: string; quantity: number; choices?: string[] }[] }) {
+  const seller = await sellerByHandle(container, handle)
+  if (seller.suspended_at) throw new MedusaError(MedusaError.Types.NOT_FOUND, `No store at ${handle}`)
+  const items = priceBag(seller, input.items)
+  const { discount, applied } = await applyDiscount(container, { seller_id: seller.id, code: input.code, email: input.email, lines: discountLines(items), currency: seller.currency_code })
+  return { code: applied.code, amount: applied.amount, kind: discount.kind, value: Number(discount.value), currency_code: seller.currency_code }
 }
 
 /**
@@ -344,6 +374,7 @@ type CheckoutSummary = {
   fulfillment: CheckoutData["fulfillment"]
   items: CheckoutData["items"]
   shipping?: CheckoutData["shipping"]
+  discount?: AppliedDiscount
 }
 
 /**
@@ -370,6 +401,7 @@ async function confirmLocked(container: MedusaContainer, reference: string): Pro
     fulfillment: data.fulfillment,
     items: data.items,
     shipping: data.shipping,
+    ...(data.discount ? { discount: data.discount } : {}),
   }
 
   if (checkout.status === "paid" && checkout.order_id) {
@@ -417,6 +449,7 @@ async function confirmLocked(container: MedusaContainer, reference: string): Pro
       international,
       marketing_opt_in: data.marketing_opt_in,
       fulfillment: data.fulfillment,
+      discount: data.discount,
       items: data.items.map((i) => ({
         product_id: i.product_id,
         quantity: i.quantity,
@@ -436,6 +469,10 @@ async function confirmLocked(container: MedusaContainer, reference: string): Pro
     },
   })
   await sellers.updateCheckouts({ id: checkout.id, status: "paid", order_id: order.id })
+  if (data.discount) {
+    const sales = round2(data.items.reduce((a, i) => a + i.quantity * i.unit_price, 0) - data.discount.amount)
+    await recordDiscountUse(container, { seller_id: seller.id, code: data.discount.code, amount: data.discount.amount, sales, email: data.email, source: "order", source_id: order.id }).catch(() => undefined)
+  }
   // Downloads only: it's delivered the moment it's paid, so the buyer is asked for a review later.
   if (data.fulfillment === "digital") {
     await requestOrderReviewWorkflow(container).run({ input: { seller_id: seller.id, order_id: order.id, status: "delivered" } }).catch(() => undefined)
@@ -476,6 +513,7 @@ async function emailBuyer(
       currency: input.currency,
       items: input.data.items,
       shipping: input.data.shipping ?? null,
+      discount: input.data.discount ?? null,
       pickup: input.data.fulfillment === "pickup",
       madeToOrderDays: days || null,
       trackUrl: trackUrl(input.seller.handle, input.order.id),

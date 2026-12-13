@@ -21,6 +21,8 @@ export function renderOrderConfirmation(input: {
   currency: string
   items: { title: string; quantity: number; unit_price: number; note?: string }[]
   shipping?: { name: string; price: number; days?: string } | null
+  /** A discount code used. */
+  discount?: { code: string; amount: number } | null
   pickup: boolean
   madeToOrderDays: number | null
   trackUrl: string | null
@@ -28,7 +30,7 @@ export function renderOrderConfirmation(input: {
   downloads?: boolean
   digitalOnly?: boolean
 }) {
-  const total = input.items.reduce((a, i) => a + i.quantity * i.unit_price, 0) + (input.shipping?.price ?? 0)
+  const total = input.items.reduce((a, i) => a + i.quantity * i.unit_price, 0) - (input.discount?.amount ?? 0) + (input.shipping?.price ?? 0)
   const first = input.buyerName.trim().split(/\s+/)[0] || "there"
   const subject = `Order #${input.orderNo} confirmed · ${input.shopName}`
   const next = input.digitalOnly
@@ -43,7 +45,7 @@ export function renderOrderConfirmation(input: {
 
 Thank you! ${input.shopName} has your order #${input.orderNo} and your payment went through.
 
-${lines.join("\n")}${input.shipping ? `\n${input.shipping.name}: ${money(input.shipping.price, input.currency)}` : ""}
+${lines.join("\n")}${input.discount ? `\nDiscount (${input.discount.code}): -${money(input.discount.amount, input.currency)}` : ""}${input.shipping ? `\n${input.shipping.name}: ${money(input.shipping.price, input.currency)}` : ""}
 Total paid: ${money(total, input.currency)}
 
 ${next}
@@ -60,7 +62,7 @@ AQUENORA. Illuminating possibilities. Connecting the world.`
 <div style="background:#fff;border-radius:0 0 16px 16px;padding:24px;">
 <h1 style="font-size:21px;margin:0 0 8px;">Order #${input.orderNo} confirmed ✓</h1>
 <p style="font-size:15px;line-height:1.5;margin:0 0 16px;">Hi ${escape(first)}, thank you! Your payment went through. ${escape(next)}</p>
-<table style="width:100%;border-collapse:collapse;border-top:1px solid #eee;border-bottom:1px solid #eee;">${rows}${input.shipping ? `<tr><td style="padding:8px 0;font-size:14px;color:#6b645a;">${escape(input.shipping.name)}</td><td style="padding:8px 0;text-align:right;font-size:14px;color:#6b645a;">${money(input.shipping.price, input.currency)}</td></tr>` : ""}</table>
+<table style="width:100%;border-collapse:collapse;border-top:1px solid #eee;border-bottom:1px solid #eee;">${rows}${input.discount ? `<tr><td style="padding:8px 0;font-size:14px;color:#1d6b3a;">Discount (${escape(input.discount.code)})</td><td style="padding:8px 0;text-align:right;font-size:14px;color:#1d6b3a;">-${money(input.discount.amount, input.currency)}</td></tr>` : ""}${input.shipping ? `<tr><td style="padding:8px 0;font-size:14px;color:#6b645a;">${escape(input.shipping.name)}</td><td style="padding:8px 0;text-align:right;font-size:14px;color:#6b645a;">${money(input.shipping.price, input.currency)}</td></tr>` : ""}</table>
 <p style="font-size:16px;font-weight:700;text-align:right;margin:12px 0 20px;">Total paid: ${money(total, input.currency)}</p>
 ${input.trackUrl ? `<p style="text-align:center;margin:0 0 18px;"><a href="${escape(input.trackUrl)}" style="display:inline-block;background:#5B21B6;color:#fff;text-decoration:none;font-weight:700;padding:13px 26px;border-radius:999px;">${input.downloads ? "Download my files" : "Track my order"}</a></p>` : ""}
 <p style="font-size:13px;line-height:1.5;color:#6b645a;margin:0;">Questions about your order? Reply to this email and the AQUENORA team will help.</p>
