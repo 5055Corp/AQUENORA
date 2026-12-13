@@ -1,9 +1,10 @@
 // Buyer checkout with Paystack split payments.
 //
 //   1. startCheckout: checks the bag against the seller's products and stock, saves a "pending"
-//      checkout, and asks Paystack for a payment page. The payment is split by Paystack:
-//      seller's subaccount gets the sale minus AQUENORA's commission (transaction_charge) and minus
-//      Paystack's fee (bearer: subaccount).
+//      checkout, and asks Paystack for a payment page. AQUENORA's service fee is added on top for the
+//      buyer (items after any discount x the shop's plan rate) and goes to AQUENORA (transaction_charge);
+//      the seller's subaccount gets the full price of the items plus delivery, minus Paystack's fee
+//      (bearer: subaccount).
 //   2. The buyer pays on Paystack's page and comes back to the store (callback_url ?reference=...).
 //   3. confirmPayment runs from the return page (POST /store/payments/verify) and from Paystack's
 //      webhook (POST /paystack/webhook), whichever is first. It asks Paystack whether the payment
@@ -75,6 +76,8 @@ type CheckoutData = {
   marketing_opt_in: boolean
   /** A discount code used: money off the items (the amount already takes it off). */
   discount?: AppliedDiscount
+  /** AQUENORA's service fee the buyer paid on top (older checkouts: none, it came out of the seller's share). */
+  service_fee?: number
   items: {
     product_id: string
     title: string
@@ -211,11 +214,12 @@ export async function startCheckout(container: MedusaContainer, handle: string, 
     throw new MedusaError(MedusaError.Types.INVALID_DATA, "This code can't make your order free. Please contact the shop.")
   }
   const shipping = fulfillment === "delivery" ? chooseShipping(seller, body) : undefined
-  // The buyer pays for the items (after any discount) plus delivery; AQUENORA's commission is on the items only.
-  const amount = round2(itemsPaid + (shipping?.price ?? 0))
+  // The buyer pays for the items (after any discount), delivery, and AQUENORA's service fee on top.
+  // The fee is on the items only (never delivery), so the shop gets its full price.
   const plan = await resolvePlan(container, seller)
   const rate = plan.commission_percent / 100
   const platformFee = round2(itemsPaid * rate)
+  const amount = round2(itemsPaid + (shipping?.price ?? 0) + platformFee)
   const currency = PAYSTACK_CURRENCY[seller.country_code]!
   const reference = newReference()
 
@@ -233,6 +237,7 @@ export async function startCheckout(container: MedusaContainer, handle: string, 
     display_currency: body.display_currency,
     marketing_opt_in: body.marketing_opt_in,
     ...(discount ? { discount } : {}),
+    service_fee: platformFee,
     items,
   }
   const sellers = container.resolve<SellerModuleService>(SELLER_MODULE)
@@ -375,6 +380,7 @@ type CheckoutSummary = {
   items: CheckoutData["items"]
   shipping?: CheckoutData["shipping"]
   discount?: AppliedDiscount
+  service_fee?: number
 }
 
 /**
@@ -402,6 +408,7 @@ async function confirmLocked(container: MedusaContainer, reference: string): Pro
     items: data.items,
     shipping: data.shipping,
     ...(data.discount ? { discount: data.discount } : {}),
+    ...(data.service_fee ? { service_fee: data.service_fee } : {}),
   }
 
   if (checkout.status === "paid" && checkout.order_id) {
@@ -465,6 +472,7 @@ async function confirmLocked(container: MedusaContainer, reference: string): Pro
         fee: tx.fees == null ? null : fromSubunit(tx.fees),
         platform_fee: Number(checkout.platform_fee),
         commission_rate: checkout.commission_rate,
+        fee_on_top: data.service_fee != null,
       },
     },
   })
@@ -514,6 +522,7 @@ async function emailBuyer(
       items: input.data.items,
       shipping: input.data.shipping ?? null,
       discount: input.data.discount ?? null,
+      serviceFee: input.data.service_fee ?? null,
       pickup: input.data.fulfillment === "pickup",
       madeToOrderDays: days || null,
       trackUrl: trackUrl(input.seller.handle, input.order.id),

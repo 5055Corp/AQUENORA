@@ -110,10 +110,11 @@ medusaIntegrationTestRunner({
 
       // Checkout: the server works the discount out again; AQUENORA's commission is on what was paid.
       const started = (await api.post(`/store/sellers/${handle}/checkout`, buyer(bag, { discount_code: "detty10" }), store)).data
-      expect(started.amount).toBe(47700)
+      // Items after the discount, plus AQUENORA's 3% fee on top for the buyer (on what they pay for the items).
+      expect(started.amount).toBe(49131)
       const tx = paystack.transactions.get(started.reference)!
-      expect(tx.amount).toBe(4770000)
-      expect(tx.body.transaction_charge).toBe(Math.round(47700 * 0.03 * 100))
+      expect(tx.amount).toBe(4913100)
+      expect(tx.body.transaction_charge).toBe(143100)
       const paid = (await api.post("/store/payments/verify", { reference: started.reference }, store)).data
       expect(paid.checkout.discount).toEqual({ code: "DETTY10", amount: 5300 })
 
@@ -121,7 +122,7 @@ medusaIntegrationTestRunner({
       expect(order).toMatchObject({ total: 47700, discount: { code: "DETTY10", amount: 5300 } })
       const mails = (await getContainer().resolve(Modules.NOTIFICATION).listNotifications({ template: "aquenora-order-confirmed" })) as unknown as { data: { text: string } }[]
       expect(mails[0].data.text).toContain("Discount (DETTY10)")
-      expect((await api.get(`/store/orders/track/${paid.track_token}`, store)).data.order).toMatchObject({ total: 47700, discount: { code: "DETTY10", amount: 5300 } })
+      expect((await api.get(`/store/orders/track/${paid.track_token}`, store)).data.order).toMatchObject({ total: 49131, service_fee: 1431, discount: { code: "DETTY10", amount: 5300 } })
       const finance = (await api.get("/sellers/me/finance?period=all", { headers })).data
       expect(finance.totals.revenue).toBe(47700)
 
@@ -133,10 +134,10 @@ medusaIntegrationTestRunner({
       expect(await why({ code: "DETTY10", items: bag })).toBe("DETTY10 isn't valid right now.")
 
       const w = (await api.post(`/store/sellers/${handle}/checkout`, buyer(bag, { discount_code: "WELCOME2K" }), store)).data
-      expect(w.amount).toBe(51000)
+      expect(w.amount).toBe(52530)
       await api.post("/store/payments/verify", { reference: w.reference }, store)
       expect((await err(api.post(`/store/sellers/${handle}/checkout`, buyer(bag, { discount_code: "WELCOME2K" }), store))).data.message).toBe("You've already used this code.")
-      expect((await api.post(`/store/sellers/${handle}/checkout`, buyer(bag, { discount_code: "WELCOME2K", email: "chioma@example.com" }), store)).data.amount).toBe(51000)
+      expect((await api.post(`/store/sellers/${handle}/checkout`, buyer(bag, { discount_code: "WELCOME2K", email: "chioma@example.com" }), store)).data.amount).toBe(52530)
 
       // Delete; other shops can't touch codes.
       await api.delete(`/sellers/me/discounts/${detty.id}`, { headers })

@@ -105,7 +105,7 @@ medusaIntegrationTestRunner({
       // A gown can't be "digital"; a downloads-only bag needs no address.
       expect((await err(api.post(`/store/sellers/${handle}/checkout`, buyer([{ product_id: gown.id, quantity: 1 }]), store))).status).toBe(400)
       const started = (await api.post(`/store/sellers/${handle}/checkout`, buyer([{ product_id: patterns.id, quantity: 1 }]), store)).data
-      expect(paystack.transactions.get(started.reference)!.amount).toBe(750000)
+      expect(paystack.transactions.get(started.reference)!.amount).toBe(772500)
       const paid = (await api.post("/store/payments/verify", { reference: started.reference }, store)).data
       expect(paid.status).toBe("paid")
 

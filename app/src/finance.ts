@@ -50,7 +50,8 @@ export function summarize(sales: DemoSale[], country: CountryId, currency: strin
     const revenue = s.items.reduce((a, i) => a + i.quantity * i.unit_price, 0);
     const cost = s.items.reduce((a, i) => a + i.quantity * (i.cost_price ?? 0), 0);
     const fee = estimatePaymentFee(country, revenue, s.international);
-    const platform = Math.round(revenue * commission * 100) / 100;
+    // AQUENORA's service fee is paid by the buyer on top, so it isn't a cost for the seller.
+    const platform = 0 * commission;
     const profit = revenue - cost - fee - platform;
     t.revenue += revenue;
     t.cost_of_goods += cost;

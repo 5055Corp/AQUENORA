@@ -21,7 +21,7 @@ const EXAMPLE_USD = 20;
 
 /**
  * "Get paid": the seller's bank account. Paystack pays each sale straight into it, after taking
- * its own fee and AQUENORA's commission.
+ * its own fee. AQUENORA's service fee is paid by the buyer on top, so it isn't taken from the sale.
  */
 export function PayoutSettings({ id }: { id?: string }) {
   const { s, live, savePayout, planInfo, country, fmt, fromUsd } = useStore();
@@ -70,12 +70,12 @@ export function PayoutSettings({ id }: { id?: string }) {
     if (!msg) { setEditing(false); setAccount(''); }
   };
 
-  // How one sale is split: AQUENORA's commission, Paystack's fee, and what the seller gets.
+  // How one sale works: the buyer pays AQUENORA's service fee on top; the seller gets the price minus Paystack's fee.
   const pct = planInfo?.plan.commission_percent ?? 3;
   const sale = Math.round(fromUsd(EXAMPLE_USD) / 100) * 100 || EXAMPLE_USD;
   const ours = Math.round(sale * pct) / 100;
   const paystackFee = estimatePaymentFee(country.id, sale);
-  const yours = sale - ours - paystackFee;
+  const yours = sale - paystackFee;
 
   return (
     <section id={id} className="card payout-card" aria-labelledby="payout-title">
@@ -128,7 +128,7 @@ export function PayoutSettings({ id }: { id?: string }) {
 
       <dl className="split" aria-label={`How a ${fmt(sale)} sale is split`}>
         <div className="split-head">On a {fmt(sale)} sale</div>
-        <div><dt>AQUENORA ({pct}%)</dt><dd>{fmt(ours)}</dd></div>
+        <div><dt>Service fee ({pct}%), paid by your customer on top</dt><dd>{fmt(ours)}</dd></div>
         <div><dt>Paystack fee (about)</dt><dd>{fmt(paystackFee)}</dd></div>
         <div className="split-you"><dt>Paid to you</dt><dd>{fmt(yours)}</dd></div>
       </dl>
