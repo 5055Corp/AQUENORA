@@ -59,7 +59,8 @@ export function AccountLogin({ startSeller, onShopper, onSeller, onBack, initial
       }
     } catch (err) {
       // AQUENORA's own admin login opens the owner area instead (nothing to see for anyone else).
-      if (!signup && (await tryOwnerSignIn(em, password))) return openOwnerArea();
+      // The admin email is checked exactly as typed (and in lower case), the same way the web admin does.
+      if (!signup && (await tryOwnerSignIn(email.trim(), password))) return openOwnerArea();
       setError(err instanceof Error ? err.message : 'Something went wrong. Please try again.');
       setBusy(false);
     }
