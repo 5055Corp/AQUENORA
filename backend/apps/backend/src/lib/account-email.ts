@@ -10,8 +10,12 @@ export function appUrl(): string {
   return (process.env.APP_URL || "http://localhost:5173").replace(/\/+$/, "")
 }
 
-export function resetPasswordLink(email: string, token: string): string {
-  const u = new URL(`${appUrl()}/reset-password`)
+export function resetPasswordLink(email: string, token: string, actorType?: string): string {
+  // AQUENORA's admin login resets on the web admin (<backend>/app/reset-password); everyone else in the app.
+  const base = actorType === "user"
+    ? `${(process.env.MEDUSA_BACKEND_URL || "http://localhost:9000").replace(/\/+$/, "")}/app`
+    : appUrl()
+  const u = new URL(`${base}/reset-password`)
   u.searchParams.set("token", token)
   u.searchParams.set("email", email)
   return u.toString()

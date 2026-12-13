@@ -5,13 +5,13 @@ import { renderPasswordResetEmail, resetPasswordLink } from "../lib/account-emai
 /** Emails a password-reset link (one AQUENORA login is shared by shopping and selling). */
 export const sendPasswordResetWorkflow = createWorkflow(
   "send-password-reset",
-  function (input: { email: string; token: string }) {
+  function (input: { email: string; token: string; actor_type?: string }) {
     const notifications = transform({ input }, ({ input }) => [
       {
         to: input.email,
         channel: "email",
         template: "aquenora-password-reset",
-        data: renderPasswordResetEmail(resetPasswordLink(input.email, input.token)),
+        data: renderPasswordResetEmail(resetPasswordLink(input.email, input.token, input.actor_type)),
       },
     ])
     sendNotificationsStep(notifications)

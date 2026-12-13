@@ -31,8 +31,11 @@ async function call<T>(path: string, init: { method?: string; body?: unknown } =
 export async function ownerSignIn(email: string, password: string): Promise<void> {
   // Demo app: owner@aquenora.demo opens the sample owner area (previews only).
   if (!LIVE) { if (email !== 'owner@aquenora.demo') throw new OwnerError(401, 'Not an admin'); saveToken('demo'); return; }
-  const res = await fetch(`${API_URL}/auth/user/emailpass`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, password }) })
+  // The admin login keeps the email's capital letters, so try it as typed, then in lower case.
+  const attempt = (em: string) => fetch(`${API_URL}/auth/user/emailpass`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: em, password }) })
     .catch(() => { throw new OwnerError(0, "Can't reach AQUENORA. Check your connection."); });
+  let res = await attempt(email);
+  if (res.status === 401 && email !== email.toLowerCase()) res = await attempt(email.toLowerCase());
   const data = await res.json().catch(() => ({}));
   if (!res.ok || !data.token) throw new OwnerError(res.status, res.status === 401 ? "That email and password don't match an AQUENORA admin." : 'Could not sign in. Please try again.');
   saveToken(data.token);
