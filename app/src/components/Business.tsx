@@ -8,8 +8,9 @@ import { InviteCard } from './InviteCard';
 import { BookingEmailEditor, ServicesAndHours } from './BusinessBookings';
 import { Team, WorkingHours } from './BusinessTeam';
 import { Reviews } from './BusinessReviews';
+import { Discounts } from './BusinessDiscounts';
 
-type View = 'hub' | 'blasts' | 'auto' | 'share' | 'services' | 'hours' | 'team' | 'invite' | 'reviews';
+type View = 'hub' | 'blasts' | 'auto' | 'share' | 'services' | 'hours' | 'team' | 'invite' | 'reviews' | 'discounts';
 
 /** The booking page: <shop>/book, or ?shop=x&book=1 before the shop has its own address. */
 export const bookingUrl = (storeUrl: string) => (storeUrl.includes('?') ? `${storeUrl}&book=1` : `${storeUrl.replace(/\/$/, '')}/book`);
@@ -29,6 +30,7 @@ export const ICON: Record<string, ReactNode> = {
   design: <><rect x="3" y="3" width="18" height="18" rx="2" /><path d="M3 9h18M9 9v12" /></>,
   share: <><circle cx="18" cy="5" r="2.5" /><circle cx="6" cy="12" r="2.5" /><circle cx="18" cy="19" r="2.5" /><path d="M8.2 10.8l7.6-4.4M8.2 13.2l7.6 4.4" /></>,
   star: <><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z" /></>,
+  tag: <><path d="M3.5 12.2V4.5a1 1 0 011-1h7.7l8.3 8.3a1.5 1.5 0 010 2.1l-6.2 6.2a1.5 1.5 0 01-2.1 0z" /><circle cx="8" cy="8" r="1.4" /></>,
   gift: <><rect x="3" y="8" width="18" height="13" rx="2" /><path d="M12 8v13M3 12h18M12 8S10.5 3 8 3.8 8.5 8 12 8zm0 0s1.5-5 4-4.2S15.5 8 12 8z" /></>,
 };
 export const Icon = ({ k, size = 22 }: { k: string; size?: number }) => (
@@ -63,6 +65,7 @@ export function Business() {
   if (view === 'hours') return <>{back}<WorkingHours /></>;
   if (view === 'team') return <>{back}<Team /></>;
   if (view === 'reviews') return <>{back}<Reviews /></>;
+  if (view === 'discounts') return <Discounts onBack={() => setView('hub')} />;
   if (view === 'share') return <>{back}<ShareStore /></>;
   if (view === 'invite') return <>{back}<h1 className="h1" style={{ fontSize: h1Size }}>Invite a seller</h1><InviteCard /></>;
 
@@ -110,6 +113,7 @@ export function Business() {
         <Row icon="mega" title="Email blasts" sub={allowance ? `${allowance.used_this_month} of ${allowance.free_per_month} free emails used this month` : 'Templates and repeating emails'} onClick={() => setView('blasts')}>
           {allowance && <span className="biz-meter"><i style={{ width: `${Math.min(100, used * 100)}%` }} /></span>}
         </Row>
+        <Row icon="tag" title="Discount codes" sub="Codes for sales, festive seasons and first orders" onClick={() => setView('discounts')} />
         {bookingsOn && <Row icon="mail" title="Booking emails" sub="The 'Appointment booked' email, in your words" onClick={() => setView('auto')} />}
       </div>
 

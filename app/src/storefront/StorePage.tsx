@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { IOS_APP } from '../native';
 import { DEMO_REVIEWS, ReviewInvitePage, ShopReviews, Stars, summarize } from './Reviews';
-import { ApiError, reviewApi, type PublicReview, isOwnDomain, fetchHandleForDomain, fetchPublicStore, LIVE, RESERVED_SUBDOMAINS, startCheckout, STORE_DOMAIN, verifyPayment, type PaymentResult } from '../api';
+import { ApiError, reviewApi, type PublicReview, isOwnDomain, fetchHandleForDomain, fetchPublicStore, LIVE, RESERVED_SUBDOMAINS, startCheckout, STORE_DOMAIN, verifyPayment, type PaymentResult, type AppliedDiscount } from '../api';
+import { checkCode, DiscountBox, forgetCode } from './Discount';
 import { COUNTRIES } from '../data';
 import * as persist from '../persist';
 import { ACCENT_KEYS, demoProducts, initialState, usdConverter } from '../state';
@@ -296,7 +297,7 @@ function checkBuyer(b: Buyer, pickup: boolean): Partial<Record<keyof Buyer, stri
 /** What happened to a payment, after Paystack sent the buyer back (?reference=...). */
 type Paid =
   | { kind: 'checking' }
-  | { kind: 'paid'; orderNo: number | string; total: number; pickup: boolean; digital?: boolean; downloads?: boolean; items: { title: string; quantity: number }[]; shipping?: { name: string; price: number } | null; trackToken?: string }
+  | { kind: 'paid'; orderNo: number | string; total: number; pickup: boolean; digital?: boolean; downloads?: boolean; items: { title: string; quantity: number }[]; shipping?: { name: string; price: number } | null; discount?: AppliedDiscount | null; trackToken?: string }
   | { kind: 'pending' | 'failed' | 'error'; message: string; reference: string };
 
 function useWidth() {
@@ -534,8 +535,9 @@ export function Store({ data, embedded }: { data: StoreData; embedded?: Embedded
     verifyPayment(reference)
       .then((r: PaymentResult) => {
         if (r.status === 'paid') {
-          setPaid({ kind: 'paid', orderNo: r.order.display_id, total: r.checkout.amount, pickup: r.checkout.fulfillment === 'pickup', digital: r.checkout.fulfillment === 'digital', downloads: r.checkout.fulfillment === 'digital' || r.checkout.items.some(i => (i as { digital?: boolean }).digital), items: r.checkout.items, shipping: r.checkout.shipping ?? null, trackToken: r.track_token });
+          setPaid({ kind: 'paid', orderNo: r.order.display_id, total: r.checkout.amount, pickup: r.checkout.fulfillment === 'pickup', digital: r.checkout.fulfillment === 'digital', downloads: r.checkout.fulfillment === 'digital' || r.checkout.items.some(i => (i as { digital?: boolean }).digital), items: r.checkout.items, shipping: r.checkout.shipping ?? null, discount: r.checkout.discount ?? null, trackToken: r.track_token });
           setBag({});
+          forgetCode(data.handle);
           const url = new URL(window.location.href);
           url.searchParams.delete('reference');
           url.searchParams.delete('trxref');
@@ -604,6 +606,18 @@ export function Store({ data, embedded }: { data: StoreData; embedded?: Embedded
   });
   const count = lines.reduce((a, l) => a + l.qty, 0);
   const subtotal = lines.reduce((a, l) => a + l.qty * l.price, 0);
+  // A discount code: checked when applied, again whenever the bag changes, and by the server when paying.
+  const [discount, setDiscount] = useState<AppliedDiscount | null>(null);
+  const bagItems = lines.map(l => ({ product_id: l.item.key, quantity: l.qty, ...(l.choices.length ? { choices: l.choices } : {}) }));
+  const bagSig = JSON.stringify(bagItems);
+  const checkBag = (code: string) => checkCode(data.handle, code, { items: bagItems }, subtotal, fmt);
+  useEffect(() => {
+    if (!discount) return;
+    if (!lines.length) { setDiscount(null); return; }
+    checkBag(discount.code).then(setDiscount).catch(e => { setDiscount(null); setNote(e instanceof Error ? e.message : 'Your code was removed.'); });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bagSig]);
+  const off = discount ? Math.min(discount.amount, subtotal) : 0;
   function closeBag() {
     setOpen(false);
     setStage('bag');
@@ -619,7 +633,7 @@ export function Store({ data, embedded }: { data: StoreData; embedded?: Embedded
   const blocked = delivering && !!buyer.country && (abroad && !data.sellsAbroad ? 'abroad-off' : !arranged && shipOptions.length === 0 ? 'no-option' : '');
   const chosen = shipOptions.find(o => o.id === shipId) ?? (shipOptions.length === 1 ? shipOptions[0] : undefined);
   const shippingPrice = delivering ? chosen?.price ?? 0 : 0;
-  const total = subtotal + shippingPrice;
+  const total = subtotal - off + shippingPrice;
   const countryLabel = WORLD_BY_CODE.get(buyer.country)?.name ?? 'your country';
   const errors = checkBuyer(buyer, how !== 'delivery');
   const editBuyer = (patch: Partial<Buyer>) => {
@@ -644,8 +658,10 @@ export function Store({ data, embedded }: { data: StoreData; embedded?: Embedded
     if (!LIVE) {
       // Demo: no real payment. Show what the buyer would see afterwards.
       window.setTimeout(() => {
-        setPaid({ kind: 'paid', orderNo: 1044, total, pickup: how === 'pickup', digital: how === 'digital', downloads: lines.some(l => l.digital), items: lines.map(l => ({ title: l.label, quantity: l.qty })), shipping: chosen ? { name: chosen.name, price: chosen.price } : null, trackToken: lines.some(l => l.digital) ? 'demo-digital' : 'demo' });
+        setPaid({ kind: 'paid', orderNo: 1044, total, pickup: how === 'pickup', digital: how === 'digital', downloads: lines.some(l => l.digital), items: lines.map(l => ({ title: l.label, quantity: l.qty })), shipping: chosen ? { name: chosen.name, price: chosen.price } : null, discount, trackToken: lines.some(l => l.digital) ? 'demo-digital' : 'demo' });
         setBag({});
+        setDiscount(null);
+        forgetCode(data.handle);
         setOpen(false);
         setPaying(false);
       }, 600);
@@ -674,6 +690,7 @@ export function Store({ data, embedded }: { data: StoreData; embedded?: Embedded
           : {}),
         ...(foreign ? { display_currency: showCur } : {}),
         marketing_opt_in: buyer.optIn,
+        ...(discount ? { discount_code: discount.code } : {}),
         return_url: back.toString(),
         items: lines.map(l => ({
           product_id: l.item.key,
@@ -806,6 +823,7 @@ export function Store({ data, embedded }: { data: StoreData; embedded?: Embedded
                 <ul className="sp-receipt-items">
                   {paid.items.map((i, n) => <li key={n}>{i.title}{i.quantity > 1 ? ` ×${i.quantity}` : ''}</li>)}
                 </ul>
+                {paid.discount && <div className="sp-total sp-total-sub sp-total-off"><span>Discount ({paid.discount.code})</span><span>−{fmt(paid.discount.amount)}</span></div>}
                 {paid.shipping && <div className="sp-total sp-total-sub"><span>{paid.shipping.name}</span><span>{fmt(paid.shipping.price)}</span></div>}
                 <div className="sp-total"><span>Paid</span><span>{fmt(paid.total)}</span></div>
                 {paid.digital ? (
@@ -910,6 +928,15 @@ export function Store({ data, embedded }: { data: StoreData; embedded?: Embedded
               <span>Subtotal</span>
               <span>{show(subtotal)}</span>
             </div>
+            {lines.length > 0 && data.acceptsPayments && (
+              <DiscountBox handle={data.handle} applied={discount} onApplied={setDiscount} check={checkBag} ink={cardInk} accent={d.colors.accent} accentText={d.colors.accent_text} fmt={show} />
+            )}
+            {off > 0 && (
+              <div className="sp-total sp-total-sub sp-total-off">
+                <span>Discount ({discount!.code})</span>
+                <span>−{show(off)}</span>
+              </div>
+            )}
             {stage === 'details' && delivering && chosen && (
               <div className="sp-total sp-total-sub">
                 <span>Delivery: {chosen.name}</span>

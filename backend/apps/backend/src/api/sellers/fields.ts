@@ -90,6 +90,8 @@ export function toSellerOrder(raw: unknown) {
     note: typeof i!.metadata?.note === "string" ? i!.metadata.note : null,
   }))
   const name = [o.shipping_address?.first_name, o.shipping_address?.last_name].filter(Boolean).join(" ")
+  const d = o.metadata?.discount as { code?: unknown; amount?: unknown } | undefined
+  const discount = d && typeof d.code === "string" && Number(d.amount) > 0 ? { code: d.code, amount: Number(d.amount) } : null
   return {
     id: o.id,
     display_id: o.display_id,
@@ -103,8 +105,9 @@ export function toSellerOrder(raw: unknown) {
     international: o.metadata?.international === true,
     fulfillment: o.metadata?.fulfillment === "pickup" ? "pickup" : "delivery",
     items,
-    // Items only; shipping is shown separately.
-    total: items.reduce((a, i) => a + i.quantity * i.unit_price, 0),
+    // Items only (after any discount code); shipping is shown separately.
+    total: items.reduce((a, i) => a + i.quantity * i.unit_price, 0) - (discount?.amount ?? 0),
+    discount,
     shipping: shippingOf(o.metadata),
     phone: o.shipping_address?.phone ?? null,
     address: o.shipping_address?.address_1

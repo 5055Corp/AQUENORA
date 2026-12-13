@@ -1123,3 +1123,23 @@ button.ob-photo { width: 100%; cursor: pointer; font: inherit; font-family: var(
 .prod-digital { font-size: 12px; font-weight: 700; color: #0f766e; }
 
 .share-sub { font-size: 12.5px; opacity: .7; margin: -4px 0 10px; line-height: 1.45; }
+
+/* ---- Business → Discount codes ---- */
+.dsc-new { margin: 4px 0 14px; }
+.dsc-card { display: flex; flex-direction: column; align-items: stretch; width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; padding: 14px 16px; margin-bottom: 10px; }
+.dsc-card.dsc-off { opacity: .72; }
+.dsc-top { display: flex; justify-content: space-between; align-items: center; }
+.dsc-code, .field.dsc-input { font-family: ui-monospace, Menlo, monospace; font-weight: 800; letter-spacing: 1px; }
+.dsc-code { font-size: 17px; }
+.dsc-badge { font-size: 11px; font-weight: 700; border-radius: 7px; padding: 3px 7px; background: #efe8dc; color: #6b645a; }
+.dsc-badge.dsc-active { background: #dcf2e3; color: #1d6b3a; }
+.dsc-what { display: block; font-size: 14px; margin-top: 4px; }
+.dsc-meta { display: block; font-size: 12px; color: var(--muted, #6b645a); margin-top: 2px; }
+.dsc-seg { display: flex; background: #efe8dc; border-radius: 12px; padding: 4px; margin-bottom: 10px; }
+.dsc-seg button { flex: 1; border: 0; background: none; font: inherit; font-size: 13px; font-weight: 700; padding: 9px 0; border-radius: 9px; color: #5b554c; cursor: pointer; }
+.dsc-seg button.on { background: #fff; color: var(--ink, #1c1a17); box-shadow: 0 1px 3px rgba(0,0,0,.1); }
+.dsc-items { display: flex; flex-direction: column; gap: 2px; max-height: 240px; overflow-y: auto; margin-bottom: 10px; border: 1.5px solid var(--field); border-radius: 12px; padding: 6px 10px; background: #fff; }
+.dsc-item { display: flex; gap: 10px; align-items: center; font-size: 14px; padding: 7px 0; }
+.dsc-item input { width: 18px; height: 18px; accent-color: #1c1a17; }
+.dsc-share { display: flex; flex-direction: column; gap: 6px; margin-top: 14px; padding-top: 12px; border-top: 1px solid #f0ebe3; font-size: 12px; color: var(--muted, #6b645a); }
+.order-code { color: #1d6b3a; font-weight: 600; }

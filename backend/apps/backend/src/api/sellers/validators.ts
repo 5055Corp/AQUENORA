@@ -192,6 +192,8 @@ export const CheckoutSchema = z
     /** The currency prices were shown in (for the seller's information; payment is in the seller's currency). */
     display_currency: z.string().trim().toUpperCase().regex(/^[A-Z]{3}$/).optional(),
     marketing_opt_in: z.boolean().default(false),
+    /** A shop discount code (checked again on the server). */
+    discount_code: z.string().trim().max(40).optional(),
     /** Where Paystack sends the buyer back to (the store page). Only http(s). */
     return_url: z.string().url().max(500).refine((u) => /^https?:\/\//.test(u), "Invalid return address"),
     items: z
@@ -443,6 +445,8 @@ export const StartBookingSchema = z
     addon_ids: z.array(z.string().max(40)).max(15).optional(),
     /** A chosen team member; leave out for "anyone available". */
     staff_id: z.string().max(40).nullable().optional(),
+    /** A shop discount code. */
+    discount_code: z.string().trim().max(40).optional(),
   })
   .strict()
 export type StartBookingBody = z.infer<typeof StartBookingSchema>
@@ -524,3 +528,42 @@ export type SellerReviewActionBody = z.infer<typeof SellerReviewActionSchema>
 
 export const ModerateReviewSchema = z.object({ action: z.enum(["hide", "keep"]) }).strict()
 export type ModerateReviewBody = z.infer<typeof ModerateReviewSchema>
+
+// ---- discount codes ----
+const discountFields = {
+  code: z.string().trim().transform((c) => c.toUpperCase().replace(/\s+/g, "")).pipe(z.string().regex(/^[A-Z0-9_-]{3,20}$/, "Use 3 to 20 letters or numbers, no spaces")),
+  kind: z.enum(["percent", "amount"]),
+  value: z.number().positive("Enter how much off").max(1_000_000_000),
+  applies_to: z.enum(["all", "chosen"]).default("all"),
+  item_ids: z.array(z.string().max(100)).max(500).nullable().optional(),
+  ends_at: z.string().datetime({ offset: true }).nullable().optional(),
+  min_order: z.number().min(0).max(1_000_000_000).nullable().optional(),
+  once_per_customer: z.boolean().optional(),
+  max_uses: z.number().int().min(1).max(1_000_000).nullable().optional(),
+  active: z.boolean().optional(),
+}
+const percentMax = (d: { kind?: string; value?: number }) => d.kind !== "percent" || d.value === undefined || d.value <= 100
+export const CreateDiscountSchema = z
+  .object(discountFields)
+  .strict()
+  .refine(percentMax, { message: "A discount can't be more than 100%", path: ["value"] })
+  .refine((d) => d.applies_to !== "chosen" || !!d.item_ids?.length, { message: "Choose at least one product or service", path: ["item_ids"] })
+export type CreateDiscountBody = z.infer<typeof CreateDiscountSchema>
+export const UpdateDiscountSchema = z
+  .object(discountFields)
+  .partial()
+  .strict()
+  .refine(percentMax, { message: "A discount can't be more than 100%", path: ["value"] })
+export type UpdateDiscountBody = z.infer<typeof UpdateDiscountSchema>
+
+/** "Apply" at checkout or on the booking page: the bag, or the service and add-ons. */
+export const PreviewDiscountSchema = z
+  .object({
+    code: z.string().trim().min(1, "Enter a code").max(40),
+    email: z.string().trim().email().max(200).optional(),
+    items: z.array(z.object({ product_id: z.string().min(1).max(100), quantity: z.number().int().min(1).max(100), choices: z.array(z.string().trim().max(40)).max(7).optional() }).strict()).max(50).optional(),
+    service_id: z.string().max(60).optional(),
+    addon_ids: z.array(z.string().max(40)).max(15).optional(),
+  })
+  .strict()
+export type PreviewDiscountBody = z.infer<typeof PreviewDiscountSchema>

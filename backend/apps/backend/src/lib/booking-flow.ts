@@ -13,6 +13,7 @@ import {
 import { paymentsBlocker } from "./checkout"
 import { money } from "./order-email"
 import { initializeTransaction, newBookingReference, PAYSTACK_CURRENCY, paystackEnabled, toSubunit, verifyTransaction } from "./paystack"
+import { applyDiscount, recordDiscountUse, type AppliedDiscount } from "./discounts"
 import { pushToSeller } from "./push"
 import { BILLING_MODULE } from "../modules/billing"
 import type BillingModuleService from "../modules/billing/service"
@@ -132,6 +133,11 @@ async function send(c: MedusaContainer, mails: Mail[], template: string) {
 }
 
 async function announceConfirmed(c: MedusaContainer, b: BookingRow, seller: BookingSeller, settings: BookingSettings) {
+  // A discount code counts as used once the booking is confirmed.
+  const d = b.discount as AppliedDiscount | null | undefined
+  if (d?.code) {
+    await recordDiscountUse(c, { seller_id: seller.id, code: d.code, amount: d.amount, sales: Number(b.price), email: b.email, source: "booking", source_id: b.id }).catch(() => undefined)
+  }
   await send(c, [bookingConfirmedEmail(b, seller, settings, seller.booking_email), sellerBookingEmail(seller.email, b, seller, settings, "new")], "aquenora-booking")
   const when = formatWhen(new Date(b.starts_at), settings.timezone)
   await pushToSeller(c, seller.id, { title: `New booking: ${b.service_name}`, body: `${b.customer_name}, ${when.date} at ${when.time}`, tab: "bookings" })
@@ -164,6 +170,8 @@ export type StartBookingInput = {
   addon_ids?: string[]
   /** A chosen team member; empty for "anyone available". */
   staff_id?: string | null
+  /** A shop discount code. */
+  discount_code?: string
 }
 
 /** Creates the booking. Paying online: a Paystack page for the deposit or full price + AQUENORA's fee. */
@@ -186,8 +194,14 @@ export async function startBooking(c: MedusaContainer, handle: string, input: St
     if (!free.has(start.toISOString())) throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "Sorry, that time was just taken. Please pick another.")
     const staff = free.get(start.toISOString()) ?? null
 
-    const price = Number(svc.price)
-    const payNow = input.pay === "full" ? price : input.pay === "deposit" ? depositFor(svc) : 0
+    // A discount code lowers the price; the deposit is never more than the price after it.
+    const discount = input.discount_code?.trim()
+      ? (await applyDiscount(c, { seller_id: seller.id, code: input.discount_code, email: input.email, lines: [{ id: svc.id, total: Number(svc.price) }], currency: seller.currency_code })).applied
+      : null
+    const price = round2(Number(svc.price) - (discount?.amount ?? 0))
+    if (discount && price <= 0) throw new MedusaError(MedusaError.Types.INVALID_DATA, "This code can't make your booking free. Please contact the shop.")
+    const deposit = depositFor({ ...svc, price })
+    const payNow = input.pay === "full" ? price : input.pay === "deposit" ? deposit : 0
     const booking = (await sellers.createBookings({
       seller_id: seller.id,
       service_id: svc.id,
@@ -205,7 +219,8 @@ export async function startBooking(c: MedusaContainer, handle: string, input: St
       note: input.note?.trim() || null,
       currency_code: seller.currency_code,
       price,
-      deposit: depositFor(svc),
+      deposit,
+      discount,
       paid: 0,
       tips: 0,
       refund_due: 0,
@@ -219,6 +234,14 @@ export async function startBooking(c: MedusaContainer, handle: string, input: St
     const payment_url = await startPayment(c, seller, booking, "booking", payNow, input.return_url)
     return { booking: customerView(booking, seller, settings), token: bookingToken(booking.id), payment_url }
   }, { timeout: 30 })
+}
+
+/** "Apply" on the booking page: the money off this service (with add-ons), or why the code doesn't work. */
+export async function previewBookingDiscount(c: MedusaContainer, handle: string, input: { code: string; email?: string; service_id: string; addon_ids?: string[] }) {
+  const { seller } = await bookingSeller(c, handle)
+  const svc = withAddons(await activeService(c, seller.id, input.service_id), input.addon_ids)
+  const { discount, applied } = await applyDiscount(c, { seller_id: seller.id, code: input.code, email: input.email, lines: [{ id: svc.id, total: Number(svc.price) }], currency: seller.currency_code })
+  return { code: applied.code, amount: applied.amount, kind: discount.kind, value: Number(discount.value), currency_code: seller.currency_code }
 }
 
 /** A Paystack page for one booking payment. AQUENORA's fee is added on top (none for tips). */
