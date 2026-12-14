@@ -1173,3 +1173,21 @@ button.ob-photo { width: 100%; cursor: pointer; font: inherit; font-family: var(
 .set-loc-edit .city { margin-top: 4px; }
 .set-loc-edit .ob-actions { justify-content: flex-end; margin-top: 10px; }
 .set-loc-edit { text-align: left; font-weight: 400; }
+
+/* Where you ship */
+.wys-check { margin-top: 12px; }
+.wys-input { font: inherit; font-size: 15px; font-weight: 400; padding: 12px 14px; border-radius: 10px; width: 100%; box-sizing: border-box; }
+.wys-answer { margin: 8px 0 0; font-size: 14px; line-height: 1.45; padding: 10px 12px; border-radius: 10px; }
+.wys-answer.yes { background: #e7f4ea; color: #1d6b3a; }
+.wys-answer.no { background: #fbeceb; color: #9b2c22; }
+.wys-list { margin-top: 12px; display: flex; flex-direction: column; gap: 8px; }
+.wys-home { font-weight: 700; font-size: 14.5px; padding: 6px 0; }
+.wys-home small { font-weight: 400; color: var(--muted); }
+.wys-cont { border: 1px solid var(--line-soft, #e6e1d8); border-radius: 12px; padding: 4px 12px; }
+.wys-cont summary { cursor: pointer; padding: 10px 0; display: flex; justify-content: space-between; align-items: center; min-height: 28px; }
+.wys-cont summary small { color: var(--muted); font-size: 13px; }
+.wys-cont ul { list-style: none; margin: 0 0 8px; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 2px 10px; }
+.wys-cont li label { display: flex; align-items: center; gap: 8px; font-size: 14px; min-height: 36px; cursor: pointer; }
+.wys-cont li input { width: 18px; height: 18px; accent-color: var(--ink); flex: none; }
+.wys-all { font-size: 13px; margin-bottom: 6px; }
+.wys-actions { justify-content: flex-end; margin-top: 12px; }

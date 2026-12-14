@@ -41,6 +41,8 @@ export interface ShipFrom {
 export interface Shipping {
   from: ShipFrom | null;
   options: ShippingOption[];
+  /** Countries the seller doesn't deliver to, even though an option covers their continent. */
+  excluded?: string[];
 }
 
 /** Ready-made names for common services; the seller can change them. */
@@ -81,7 +83,8 @@ export function normalizeShipping(raw: unknown): Shipping {
       continents,
     }];
   });
-  return { from, options };
+  const excluded = (Array.isArray(r.excluded) ? r.excluded : []).filter((c): c is string => typeof c === 'string' && WORLD_BY_CODE.has(c));
+  return { from, options, ...(excluded.length ? { excluded } : {}) };
 }
 
 /** Country the seller ships from: their business country, or (sellers abroad) their ship-from address. */
@@ -91,6 +94,7 @@ export function homeCountry(sellerCountry: string, shipping: Shipping): string |
 
 /** Delivery options a buyer in `country` can choose. */
 export function optionsFor(shipping: Shipping, home: string | null, country: string): ShippingOption[] {
+  if (shipping.excluded?.includes(country)) return [];
   const continent = WORLD_BY_CODE.get(country)?.continent;
   return shipping.options.filter(o =>
     o.zone === 'domestic' ? country === home : country !== home && !!continent && o.continents.includes(continent),

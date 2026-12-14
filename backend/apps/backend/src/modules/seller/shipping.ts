@@ -44,6 +44,8 @@ export const ShippingSchema = z
       .strict()
       .nullable(),
     options: z.array(ShippingOption).max(20),
+    // Countries the seller doesn't deliver to, even though an option covers their continent.
+    excluded: z.array(country).max(250).optional(),
   })
   .strict()
   .refine((s) => new Set(s.options.map((o) => o.id)).size === s.options.length, "Each delivery option needs its own id")
@@ -59,6 +61,7 @@ export function homeCountry(seller: { country_code: string; shipping?: Shipping 
 /** Delivery options a buyer in `country` can choose. */
 export function optionsFor(seller: { country_code: string; shipping?: Shipping | null }, country: string): ShippingOptionT[] {
   const home = homeCountry(seller)
+  if (seller.shipping?.excluded?.includes(country)) return []
   const continent = WORLD_BY_CODE.get(country)?.continent
   return (seller.shipping?.options ?? []).filter((o) =>
     o.zone === "domestic" ? country === home : country !== home && !!continent && o.continents.includes(continent)
