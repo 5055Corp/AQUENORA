@@ -1229,3 +1229,12 @@ button.ob-photo { width: 100%; cursor: pointer; font: inherit; font-family: var(
 .help-card-text { display: flex; flex-direction: column; gap: 4px; font-size: 14px; line-height: 1.45; }
 .help-card-text b { font-size: 15.5px; }
 .help-card a { text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
+/* Size guide editor */
+.sg-templates, .sg-unit { margin-bottom: 12px; }
+.sg-wrap { overflow-x: auto; margin: 0 -2px; }
+.sg-table { border-collapse: collapse; min-width: 100%; }
+.sg-table th, .sg-table td { padding: 2px; }
+.sg-table input { width: 66px; min-width: 0; padding: 8px 6px; font: inherit; font-size: 14px; border-radius: 8px; text-align: center; box-sizing: border-box; }
+.sg-table th input { font-weight: 700; background: var(--bg, #f6f3ee); }
+.sg-x { background: none; border: 0; font-size: 20px; color: var(--muted); cursor: pointer; padding: 4px 6px; }
+.sg-adds { display: flex; gap: 16px; margin: 8px 0 4px; }

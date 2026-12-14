@@ -90,6 +90,11 @@ medusaIntegrationTestRunner({
       await shop.product("Indigo kimono")
       expect((await api.post("/sellers/me", { city: "  Ibadan " }, { headers: shop.headers })).data.seller.city).toBe("Ibadan")
       expect((await api.get("/store/sellers/adirehouse", opts)).data.store.city).toBe("Ibadan")
+      // Size guide: a small table, shown on the store.
+      const guide = { unit: "cm", columns: ["Size", "Bust"], rows: [["S", "84"], ["M", "90"]], note: "Measure at the fullest part." }
+      expect((await api.post("/sellers/me", { size_guide: guide }, { headers: shop.headers })).data.seller.size_guide).toEqual(guide)
+      expect((await api.get("/store/sellers/adirehouse", opts)).data.store.size_guide).toEqual(guide)
+      expect(await api.post("/sellers/me", { size_guide: { ...guide, rows: [["S"]] } }, { headers: shop.headers }).then(() => 200, (e) => e.response.status)).toBe(400)
       const salon = await seller("glow@example.com", "Glow by Ada", "Services & bookings")
       await salon.canPay()
       const sellers = getContainer().resolve("seller") as { updateSellers: (d: unknown) => Promise<unknown>; createBookingServices: (d: unknown) => Promise<unknown> }

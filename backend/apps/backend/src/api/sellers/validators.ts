@@ -16,6 +16,18 @@ const handle = z
   .max(40)
   .regex(/^[a-zA-Z0-9-]+$/, "Use letters and numbers only")
 
+const cell = z.string().max(24).transform((s) => s.replace(/[\u0000-\u001f\u007f]/g, " ").trim())
+/** A size guide: a small table (e.g. Size | Bust | Waist | Hips) in cm or inches. */
+export const SizeGuideSchema = z
+  .object({
+    unit: z.enum(["cm", "in"]),
+    columns: z.array(cell).min(2).max(8),
+    rows: z.array(z.array(cell)).min(1).max(24),
+    note: z.string().max(300).transform((s) => s.trim()),
+  })
+  .strict()
+  .refine((g) => g.rows.every((r) => r.length === g.columns.length), "Each row needs a value for every column")
+
 /** City or town ("Ibadan"); empty means not set. */
 const city = z
   .string()
@@ -42,6 +54,7 @@ export const UpdateSellerSchema = z
     category: z.string().trim().min(1).max(60),
     country_code: z.enum(SELLER_COUNTRIES),
     city: city.nullable(),
+    size_guide: SizeGuideSchema.nullable(),
     sells_abroad: z.boolean(),
     theme: z.enum(["harmattan", "lagos", "savanna"]),
     accent: z.enum(["terracotta", "leaf", "indigo", "hibiscus"]),

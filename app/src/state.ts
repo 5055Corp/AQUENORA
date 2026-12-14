@@ -48,6 +48,8 @@ export interface State {
   design: unknown;
   /** In-store pickup settings (see pickup.ts). null = never set up. */
   pickup: unknown;
+  /** Size guide table (see sizeGuide.ts). null = none. */
+  sizeGuide: unknown;
   /** Ship-from address and delivery options (see shipping.ts). null = never set up. */
   shipping: unknown;
   /** Bank account sales are paid into (live: from the backend; demo: pretend). */
@@ -146,6 +148,7 @@ export function initialState(settings: Settings): State {
     campaigns: [],
     design: null,
     pickup: null,
+    sizeGuide: null,
     shipping: null,
     payout: null,
     plan: null,

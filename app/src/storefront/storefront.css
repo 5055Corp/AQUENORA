@@ -367,3 +367,14 @@
 .bf-svc-rating { color: #b7791f; font-weight: 700; }
 .sf-top { display: inline-block; margin-left: 6px; font-size: 12.5px; font-weight: 800; padding: 4px 10px; border-radius: 999px; background: #fff4d6; color: #8a5a00; }
 .sf-top { display: inline-block; margin-left: 6px; font-size: 12.5px; font-weight: 800; padding: 4px 10px; border-radius: 999px; background: #fff4d6; color: #8a5a00; }
+/* Size guide on the product sheet */
+.pp-guide-btn { margin-left: 10px; background: none; border: 0; padding: 0; font: inherit; font-size: 13px; font-weight: 700; text-decoration: underline; cursor: pointer; }
+.pp-guide { border: 1px solid rgba(0,0,0,.15); border-radius: 12px; padding: 10px 12px; margin: 6px 0 10px; background: rgba(255,255,255,.6); }
+.pp-guide-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.pp-guide-head small { font-weight: 400; opacity: .7; }
+.pp-guide-head button { background: none; border: 0; font-size: 22px; cursor: pointer; color: inherit; line-height: 1; }
+.pp-guide-wrap { overflow-x: auto; }
+.pp-guide table { border-collapse: collapse; width: 100%; font-size: 13px; }
+.pp-guide th, .pp-guide td { padding: 6px 8px; text-align: center; border-bottom: 1px solid rgba(0,0,0,.08); white-space: nowrap; }
+.pp-guide th { font-weight: 700; }
+.pp-guide p { font-size: 12.5px; margin: 8px 0 0; opacity: .8; }
