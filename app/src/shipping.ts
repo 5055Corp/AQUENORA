@@ -45,6 +45,8 @@ export interface Shipping {
   excluded?: string[];
   /** How the printable shipping form looks (Business → Shipping forms). */
   form?: ShippingForm;
+  /** Same-day cut-off ("14:00", shop's clock): later orders are prepared the next day. */
+  cutoff?: string | null;
 }
 
 export type FormLayout = 'dhl' | 'fedex' | 'ups' | 'gig' | 'plain';
@@ -131,7 +133,7 @@ export function normalizeShipping(raw: unknown): Shipping {
     }];
   });
   const excluded = (Array.isArray(r.excluded) ? r.excluded : []).filter((c): c is string => typeof c === 'string' && WORLD_BY_CODE.has(c));
-  return { from, options, ...(excluded.length ? { excluded } : {}), ...(r.form ? { form: normalizeForm(r.form) } : {}) };
+  return { from, options, ...(excluded.length ? { excluded } : {}), ...(r.form ? { form: normalizeForm(r.form) } : {}), ...(typeof r.cutoff === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(r.cutoff) ? { cutoff: r.cutoff } : {}) };
 }
 
 /** Country the seller ships from: their business country, or (sellers abroad) their ship-from address. */
@@ -146,4 +148,16 @@ export function optionsFor(shipping: Shipping, home: string | null, country: str
   return shipping.options.filter(o =>
     o.zone === 'domestic' ? country === home : country !== home && !!continent && o.continents.includes(continent),
   );
+}
+
+/** "Order in the next 1h 20m for same-day" / "Orders now are prepared tomorrow", from the shop's clock. */
+export function cutoffText(cutoff: string, now: string): { sameDay: boolean; text: string } {
+  const mins = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+  const left = mins(cutoff) - mins(now);
+  const at = (() => { const [h, m] = cutoff.split(':').map(Number); const hr = h % 12 === 0 ? 12 : h % 12; return `${hr}${m ? ':' + String(m).padStart(2, '0') : ''}${h >= 12 ? 'pm' : 'am'}`; })();
+  if (left > 0) {
+    const h = Math.floor(left / 60), m = left % 60;
+    return { sameDay: true, text: `Order by ${at} for same-day (${h ? `${h}h ` : ''}${m}m left)` };
+  }
+  return { sameDay: false, text: `Same-day orders close at ${at}. Orders now are prepared tomorrow.` };
 }

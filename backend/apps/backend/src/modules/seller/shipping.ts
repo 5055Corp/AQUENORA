@@ -46,6 +46,8 @@ export const ShippingSchema = z
     options: z.array(ShippingOption).max(20),
     // Countries the seller doesn't deliver to, even though an option covers their continent.
     excluded: z.array(country).max(250).optional(),
+    // Same-day cut-off (food and fresh goods): orders after this time (shop's clock) are prepared the next day.
+    cutoff: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Times look like 14:00").nullable().optional(),
     // How the printable shipping form looks (Business → Shipping forms).
     form: z
       .object({
