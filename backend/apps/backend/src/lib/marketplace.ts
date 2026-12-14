@@ -1,4 +1,5 @@
 import { productCategory } from "./categories"
+import { topSellerIds } from "./top-seller"
 import type { MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { paymentsBlocker } from "./checkout"
@@ -70,6 +71,8 @@ export type MarketStore = {
   city: string | null
   /** Takes bookings (Services & bookings). */
   bookings: boolean
+  /** Top Seller badge (see top-seller.ts). */
+  top_seller: boolean
   currency_code: string
   sells_abroad: boolean
   theme: string
@@ -125,6 +128,7 @@ export async function listedStores(container: MedusaContainer): Promise<Listed[]
   const bookable = new Set(
     ((await container.resolve<SellerModuleService>(SELLER_MODULE).listBookingServices({ active: true }, { select: ["seller_id"] })) as unknown as { seller_id: string }[]).map((x) => x.seller_id)
   )
+  const top = await topSellerIds(container)
   const out: Listed[] = []
   for (const raw of data as unknown as RawSeller[]) {
     if (raw.marketplace_listed === false) continue
@@ -151,6 +155,7 @@ export async function listedStores(container: MedusaContainer): Promise<Listed[]
         design: raw.design ?? null,
         product_count: products.length,
         bookings: takesBookings,
+        top_seller: top.has(raw.id),
       },
       products,
     })

@@ -1,4 +1,5 @@
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
+import { isTopSeller, resetTopSellers } from "../../src/lib/top-seller"
 import { Modules } from "@medusajs/framework/utils"
 
 jest.setTimeout(120 * 1000)
@@ -35,6 +36,24 @@ medusaIntegrationTestRunner({
       const key = await getContainer().resolve(Modules.API_KEY).createApiKeys({ title: "t", type: "publishable", created_by: "t" })
       return { headers: { "x-publishable-api-key": key.token } }
     }
+
+    it("Top Seller: verified, 10+ sales or bookings in 90 days, 4.5+ stars once there are 3 reviews", async () => {
+      const base = { verified: true, suspended: false, sales: 12, ratings: [5, 5, 4], escalated: false }
+      expect(isTopSeller(base)).toBe(true)
+      expect(isTopSeller({ ...base, verified: false })).toBe(false)
+      expect(isTopSeller({ ...base, sales: 9 })).toBe(false)
+      expect(isTopSeller({ ...base, ratings: [5, 4, 3, 4] })).toBe(false)
+      expect(isTopSeller({ ...base, ratings: [3, 3] })).toBe(true)
+      expect(isTopSeller({ ...base, escalated: true })).toBe(false)
+      expect(isTopSeller({ ...base, suspended: true })).toBe(false)
+      const opts = await store()
+      const shop = await seller("adire@example.com", "Adire House")
+      await shop.canPay()
+      await shop.product("Indigo kimono")
+      resetTopSellers()
+      expect((await api.get("/store/sellers/adirehouse", opts)).data.store.top_seller).toBe(false)
+      expect((await api.get("/store/marketplace?category=Fashion%20%26%20clothing", opts)).data.stores[0].top_seller).toBe(false)
+    })
 
     it("products in other categories: a grocery store's bedsheets show under Home → Bedding", async () => {
       const opts = await store()

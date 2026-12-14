@@ -84,6 +84,8 @@ export interface StoreData {
   rating: { average: number; count: number };
   /** "Ibadan, Nigeria" ('' when the seller hasn't added a city). */
   location: string;
+  /** Top Seller badge. */
+  topSeller: boolean;
 }
 
 type Load =
@@ -129,6 +131,7 @@ function demoStore(): StoreData {
     bookings: !!s.bookings?.enabled,
     rating: { average: summarize(DEMO_REVIEWS).average, count: DEMO_REVIEWS.length },
     location: s.city ? placeText(s.city, country.id === 'DI' ? '' : country.name) : '',
+    topSeller: true,
   };
 }
 
@@ -170,6 +173,7 @@ export async function liveStore(handle: string): Promise<StoreData> {
     verified: store.verified === true,
     bookings: store.bookings === true,
     rating: store.rating ?? { average: 0, count: 0 },
+    topSeller: store.top_seller === true,
     location: store.city ? placeText(store.city, store.country_code === 'DI' ? '' : liveCountryName(store.country_code)) : '',
     collections: store.collections ?? [],
     shipping: normalizeShipping({ from: null, options: store.shipping?.options ?? [], excluded: store.shipping?.excluded ?? [], cutoff: store.shipping?.cutoff ?? null }),
@@ -750,6 +754,7 @@ export function Store({ data, embedded }: { data: StoreData; embedded?: Embedded
         verified={data.verified}
         rating={data.rating}
         location={data.location}
+        topSeller={data.topSeller}
         ratingFor={productRating}
         onRating={() => document.getElementById('reviews')?.scrollIntoView({ behavior: 'smooth' })}
         toolbar={data.items.length > 1 || data.bookings ? (

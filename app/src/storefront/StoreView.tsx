@@ -49,6 +49,8 @@ interface Props {
   onRating?: () => void;
   /** "Ibadan, Nigeria": where the seller is. */
   location?: string;
+  /** Top Seller badge. */
+  topSeller?: boolean;
   /** Each product's star rating from reviews (by item key). */
   ratingFor?: (key: string) => { average: number; count: number } | null;
 }
@@ -64,7 +66,7 @@ function mix(a: string, b: string, t: number) {
  * The store as buyers see it. The theme editor's preview and the public store page both draw
  * with this, so the preview always matches the real thing.
  */
-export function StoreView({ name, design: d, items, fmt, variant, narrow, bagCount = 0, onAdd, onOpenBag, onOpen, maxWidth, verified, toolbar, rating, onRating, ratingFor, location }: Props) {
+export function StoreView({ name, design: d, items, fmt, variant, narrow, bagCount = 0, onAdd, onOpenBag, onOpen, maxWidth, verified, toolbar, rating, onRating, ratingFor, location, topSeller }: Props) {
   const page = variant === 'page';
   const { background: bg, text, accent, accent_text: onAccent, card } = d.colors;
   const cardText = cardTextOf(d);
@@ -103,6 +105,9 @@ export function StoreView({ name, design: d, items, fmt, variant, narrow, bagCou
             <span className="sf-verified" title="AQUENORA checked this seller's ID or business registration">
               ✓ Verified seller
             </span>
+          )}
+          {topSeller && (
+            <span className="sf-top" title="Verified, lots of happy customers in the last 90 days">🏆 Top Seller</span>
           )}
           {!!rating?.count && (
             <button type="button" className="sf-rating" onClick={onRating}>
