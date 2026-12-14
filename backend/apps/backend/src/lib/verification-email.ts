@@ -41,3 +41,19 @@ ${body}
 <p style="font-size:13px;line-height:1.5;color:#6b645a;margin:0;">${celebrate ? "We're cheering for you. " : ""}Questions? Reply to this email or write to <a href="mailto:${escape(supportEmail())}" style="color:#5B21B6;">${escape(supportEmail())}</a>.</p>
 </div></div></body></html>`
 }
+
+/** Where "a business sent in verification" alerts go: ADMIN_ALERT_EMAIL, else the support inbox. */
+export const adminAlertEmail = () => process.env.ADMIN_ALERT_EMAIL || supportEmail()
+
+/** The email AQUENORA's admin gets when a business sends in (or re-sends) its verification. */
+export function renderVerificationAlert(input: { shopName: string; handle: string; email: string; type?: string; businessName?: string; again?: boolean }) {
+  const kind = input.type === "registered" ? `Registered business${input.businessName ? ` (${input.businessName})` : ""}` : "Individual seller"
+  const subject = `${input.again ? "Sent again" : "New verification"}: ${input.shopName}`
+  const link = appUrl()
+  const lines = [`${input.shopName} ${input.again ? "fixed and re-sent" : "sent in"} its verification.`, kind, `Store: ${input.handle}.aquenora.com`, `Email: ${input.email}`]
+  const text = `${lines.join("\n")}\n\nReview it on the owner page (log in at ${link} with the admin login) → To do.\n\nAQUENORA`
+  const body = `<p style="font-size:15px;line-height:1.5;margin:0 0 12px;"><b>${escape(input.shopName)}</b> ${input.again ? "fixed and re-sent" : "sent in"} its verification.</p>
+<p style="font-size:14px;line-height:1.6;margin:0 0 18px;color:#4a443c;">${escape(kind)}<br>Store: ${escape(input.handle)}.aquenora.com<br>Email: ${escape(input.email)}</p>
+<p style="font-size:13px;color:#6b645a;margin:0 0 18px;">Log in with the admin login, then open <b>To do</b> to check the documents.</p>`
+  return { subject, text, html: wrap("A business sent in verification", body, link, "Open the owner page") }
+}

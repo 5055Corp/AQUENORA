@@ -1,7 +1,8 @@
-import { MedusaError } from "@medusajs/framework/utils"
+import { MedusaError, Modules } from "@medusajs/framework/utils"
 import { createStep, createWorkflow, StepResponse, transform, WorkflowResponse } from "@medusajs/framework/workflows-sdk"
 import { sendNotificationsStep } from "@medusajs/medusa/core-flows"
-import { renderVerificationEmail } from "../lib/verification-email"
+import { pushToOwners } from "../lib/push"
+import { adminAlertEmail, renderVerificationAlert, renderVerificationEmail } from "../lib/verification-email"
 import { SELLER_MODULE } from "../modules/seller"
 import type SellerModuleService from "../modules/seller/service"
 import type { SubmitVerificationBody } from "../api/sellers/validators"
@@ -12,6 +13,7 @@ const saveVerificationStep = createStep(
   async (input: { seller_id: string; body: SubmitVerificationBody }, { container }) => {
     const sellers: SellerModuleService = container.resolve(SELLER_MODULE)
     const seller = await sellers.retrieveSeller(input.seller_id)
+    const again = seller.verification_status === "rejected"
     if (seller.verification_status === "verified") {
       throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "Your store is already verified.")
     }
@@ -24,6 +26,14 @@ const saveVerificationStep = createStep(
       verification_status: "pending",
       verification: { ...details, submitted_at: new Date().toISOString(), reviewed_at: null, reject_reason: null },
     })
+    // Tell AQUENORA's admin there's something to check. A failed email never fails the seller's submission.
+    try {
+      const mail = renderVerificationAlert({ shopName: seller.name, handle: seller.handle, email: seller.email, type: details.type, businessName: details.business_name, again })
+      await container.resolve(Modules.NOTIFICATION).createNotifications({ to: adminAlertEmail(), channel: "email", template: "aquenora-verification-alert", data: { ...mail, reply_to: seller.email } })
+    } catch (e) {
+      container.resolve("logger").warn(`Verification alert email failed: ${(e as Error).message}`)
+    }
+    await pushToOwners(container, { title: again ? "Verification sent again" : "New verification", body: `${seller.name} sent in its verification. Tap to review.`, tab: "todo" })
     return new StepResponse(true)
   }
 )
