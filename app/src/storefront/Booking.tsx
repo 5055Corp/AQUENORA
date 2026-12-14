@@ -43,9 +43,9 @@ export function useColours(d: StoreDesign) {
 }
 
 const DEMO_BOOKING_REVIEWS: PublicReview[] = [
-  { id: 'br1', rating: 5, body: 'Best silk press I have had in Lagos. On time and so gentle.', name: 'Chioma E.', photo: null, item_title: 'Silk press', source: 'booking', product_ids: null, service_id: 'd1', staff_name: 'Tolu', posted_at: new Date(Date.now() - 3 * 86400000).toISOString(), reply: 'Thank you Chioma! See you next time 💛', replied_at: new Date().toISOString() },
-  { id: 'br2', rating: 5, body: 'My braids are neat and light. Ada is a star.', name: 'Bisi A.', photo: null, item_title: 'Knotless braids', source: 'booking', product_ids: null, service_id: 'd2', staff_name: 'Ada', posted_at: new Date(Date.now() - 9 * 86400000).toISOString(), reply: null, replied_at: null },
-  { id: 'br3', rating: 4, body: 'Lovely result, I waited 15 minutes past my time.', name: 'Funmi O.', photo: null, item_title: 'Silk press', source: 'booking', product_ids: null, service_id: 'd1', staff_name: 'Tolu', posted_at: new Date(Date.now() - 20 * 86400000).toISOString(), reply: null, replied_at: null },
+  { id: 'br1', rating: 5, body: 'Best silk press I have had in Lagos. On time and so gentle.', name: 'Chioma E.', photo: null, item_title: 'Silk press', source: 'booking', product_ids: [], service_id: 'd1', staff_name: 'Tolu', posted_at: new Date(Date.now() - 3 * 86400000).toISOString(), reply: 'Thank you Chioma! See you next time 💛', replied_at: new Date().toISOString() },
+  { id: 'br2', rating: 5, body: 'My braids are neat and light. Ada is a star.', name: 'Bisi A.', photo: null, item_title: 'Knotless braids', source: 'booking', product_ids: [], service_id: 'd2', staff_name: 'Ada', posted_at: new Date(Date.now() - 9 * 86400000).toISOString(), reply: null, replied_at: null },
+  { id: 'br3', rating: 4, body: 'Lovely result, I waited 15 minutes past my time.', name: 'Funmi O.', photo: null, item_title: 'Silk press', source: 'booking', product_ids: [], service_id: 'd1', staff_name: 'Tolu', posted_at: new Date(Date.now() - 20 * 86400000).toISOString(), reply: null, replied_at: null },
 ];
 
 export function BookingFlow({ handle, shopName, design, fmt, onBack }: Props) {
