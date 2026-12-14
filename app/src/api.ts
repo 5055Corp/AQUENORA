@@ -57,6 +57,9 @@ export interface VerificationBody {
   documents: { kind: 'cac' | 'id' | 'selfie'; mime_type: string; data: string }[];
 }
 
+/** Invites: who joined, how many have a live shop, and free months earned (one for every 3 live). */
+export interface Referrals { link: string; joined: number; rewarded: number; live?: number; next_in?: number; per_month?: number; months?: number }
+
 export interface ApiSeller {
   id: string;
   email: string;
@@ -754,7 +757,7 @@ export const api = {
   savePushToken: (token: string, push: string) => request<{ saved: boolean }>('/sellers/me/push-token', { token, body: { token: push } }),
   forgetPushToken: (token: string, push: string) => request<{ saved: boolean }>('/sellers/me/push-token', { token, method: 'DELETE', body: { token: push } }),
   /** The seller's invite link and how many friends joined / made a first sale. */
-  referrals: (token: string) => request<{ link: string; joined: number; rewarded: number }>('/sellers/me/referrals', { token }),
+  referrals: (token: string) => request<Referrals>('/sellers/me/referrals', { token }),
   createSeller: (token: string, body: { name: string; category: string; country_code: CountryId; city?: string; sells_abroad: boolean; referral?: string }) =>
     request<{ seller: ApiSeller }>('/sellers', { body, token }),
   me: (token: string) => request<{ seller: ApiSeller }>('/sellers/me', { token }),

@@ -2,6 +2,7 @@ import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 import { Modules } from "@medusajs/framework/utils"
 import { dueStep, sendNudges } from "../../src/lib/seller-nudges"
 import { sendHelpMessage } from "../../src/lib/help-message"
+import { sendOffer } from "../../src/lib/seller-offers"
 
 jest.setTimeout(120 * 1000)
 const password = "supersecret123"
@@ -90,6 +91,21 @@ medusaIntegrationTestRunner({
       expect((list[0].data as { html: string }).html).toContain("Build my store for me")
       expect(await sendHelpMessage(getContainer(), "all")).toEqual({ sent: 1, skipped: 1, matched: 2 })
       expect(await sendHelpMessage(getContainer(), "all", Date.now() + 4 * DAY)).toEqual({ sent: 2, skipped: 0, matched: 2 })
+    })
+
+    it("offers by email: invite 3 friends (everyone), try Pro (live, verified, never tried); 14 days apart", async () => {
+      await shop("empty@example.com", "Mama Put Kitchen")
+      const full = await shop("full@example.com", "Adire House")
+      await api.post("/sellers/me/products", { title: "Wrap", price: 5000 }, { headers: full.headers })
+      const sellerModule = getContainer().resolve("seller") as { updateSellers: (d: unknown) => Promise<unknown> }
+      await sellerModule.updateSellers({ id: full.seller.id, verification_status: "verified" })
+      expect(await sendOffer(getContainer(), "referral")).toEqual({ sent: 2, skipped: 0, matched: 2 })
+      expect(await sendOffer(getContainer(), "pro")).toEqual({ sent: 1, skipped: 0, matched: 1 })
+      expect(await sendOffer(getContainer(), "pro")).toEqual({ sent: 0, skipped: 1, matched: 1 })
+      const pro = await getContainer().resolve(Modules.NOTIFICATION).listNotifications({ template: "aquenora-offer-pro" })
+      expect(pro.map((n) => [n.to, (n.data as { subject: string }).subject])).toEqual([["full@example.com", "Try AQUENORA Pro free for 14 days"]])
+      const ref = await getContainer().resolve(Modules.NOTIFICATION).listNotifications({ template: "aquenora-offer-referral" })
+      expect((ref[0].data as { html: string }).html).toContain("?ref=")
     })
 
     it("service providers with no services get an 'add your first service' reminder", async () => {

@@ -2,6 +2,7 @@
 // Opens when AQUENORA's admin email and password are used on the normal login screen.
 import { useCallback, useEffect, useState } from 'react';
 import { LIVE } from '../api';
+import { IOS_APP } from '../native';
 import {
   FULL_ADMIN_URL, ownerApi, ownerSignOut,
   type Money, type Overview, type Visits, type OwnerDispute, type OwnerReport, type OwnerReviewReport, type OwnerSeller, type SellerFilter,
@@ -100,6 +101,7 @@ function OverviewTab({ onTodo, say }: { onTodo: () => void; say: (m: string) => 
           <VisitsCard />
           <RemindCard say={say} />
           <HelpCard say={say} />
+          <OffersCard say={say} />
           {!!o.signups?.length && <Signups days={o.signups} />}
           {!!o.recent_orders?.length && (
             <section className="ow-card">
@@ -232,6 +234,46 @@ function VisitsCard() {
           </ul>
         </>
       )}
+    </section>
+  );
+}
+
+/** Email offers to sellers. The iPhone app can't say "Pro" (App Store rule), so it says "paid plan" there. */
+function OffersCard({ say }: { say: (m: string) => void }) {
+  const [sure, setSure] = useState<'referral' | 'pro' | null>(null);
+  const [busy, setBusy] = useState(false);
+  const plan = IOS_APP ? 'the paid plan' : 'Pro';
+  const send = async (offer: 'referral' | 'pro') => {
+    setBusy(true);
+    try {
+      const r = LIVE ? await ownerApi.sendOffer(offer) : { sent: offer === 'pro' ? 12 : 58, skipped: 0, matched: 0 };
+      say(r.sent ? `Emailed ${r.sent} ${r.sent === 1 ? 'seller' : 'sellers'}${r.skipped ? ` (${r.skipped} got it in the last 14 days)` : ''}` : r.matched ? 'They all got it in the last 14 days' : 'No sellers to send it to yet');
+    } catch (e) { say(errText(e)); }
+    setBusy(false);
+    setSure(null);
+  };
+  const offers: { k: 'referral' | 'pro'; title: string; who: string }[] = [
+    { k: 'referral', title: `“Invite 3 friends, everyone gets a free month of ${plan}”`, who: 'Every seller, with their own invite link. Friends get their month when their shop goes live; the inviter at every 3 live friends.' },
+    { k: 'pro', title: `“Try ${plan} free”`, who: `Live, verified shops that aren't on ${plan} and haven't tried it.` },
+  ];
+  return (
+    <section className="ow-card">
+      <h3>Offers to sellers</h3>
+      <p className="ow-muted">Sent by email only. Each seller gets each offer at most once every 14 days.</p>
+      {offers.map(o => (
+        <div key={o.k} className="ow-offer">
+          <b>{o.title}</b>
+          <small>{o.who}</small>
+          {sure === o.k ? (
+            <div className="ow-actions">
+              <button type="button" className="btn-dark btn-sm" disabled={busy} onClick={() => send(o.k)}>{busy ? 'Sending…' : 'Yes, email them'}</button>
+              <button type="button" className="btn-sm" onClick={() => setSure(null)}>Cancel</button>
+            </div>
+          ) : (
+            <button type="button" className="btn-dark btn-sm" onClick={() => setSure(o.k)}>Send offer</button>
+          )}
+        </div>
+      ))}
     </section>
   );
 }

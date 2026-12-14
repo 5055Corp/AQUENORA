@@ -83,6 +83,8 @@ const Seller = model.define("seller", {
   // The seller who invited this one (their id), and when both got their free Pro month.
   referred_by: model.text().nullable(),
   referral_rewarded_at: model.dateTime().nullable(),
+  // Free Pro months given to this seller as an inviter (one for every 3 invited shops that went live).
+  referral_bonus_months: model.number().default(0),
   // ---- own domain (Pro) ----
   custom_domain: model.text().nullable(),
   domain_verified_at: model.dateTime().nullable(),

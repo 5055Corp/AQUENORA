@@ -18,7 +18,7 @@ import { SELLER_MODULE } from "../modules/seller"
 import type SellerModuleService from "../modules/seller/service"
 import { requestOrderReviewWorkflow } from "../workflows/reviews"
 import { createSellerOrderWorkflow } from "../workflows/create-seller-order"
-import { rewardReferralWorkflow } from "../workflows/referrals"
+import { settleReferrals } from "./referrals"
 import { pushToSeller } from "./push"
 import { money } from "./order-email"
 import {
@@ -493,7 +493,7 @@ async function confirmLocked(container: MedusaContainer, reference: string): Pro
     tab: "orders",
   })
   // Invited sellers: their first sale gives them and their inviter a free Pro month (once).
-  await rewardReferralWorkflow(container).run({ input: { seller_id: seller.id } }).catch(() => undefined)
+  await settleReferrals(container).catch(() => undefined)
   return { status: "paid", order: { id: order.id, display_id: order.display_id }, checkout: summary, track_token: trackToken(order.id) }
 }
 

@@ -2,6 +2,7 @@ import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { SELLER_MODULE } from "../../../../modules/seller"
 import type SellerModuleService from "../../../../modules/seller/service"
 import { pushToSeller } from "../../../../lib/push"
+import { settleReferrals } from "../../../../lib/referrals"
 import { reviewSellerVerificationWorkflow } from "../../../../workflows/seller-verification"
 import type { ReviewVerificationBody } from "../../../sellers/validators"
 
@@ -20,5 +21,7 @@ export async function POST(req: MedusaRequest<ReviewVerificationBody>, res: Medu
   await pushToSeller(req.scope, req.params.id, result.approved
     ? { title: "Congratulations, you're verified 🎉", body: "Your store can now take payments. Share your link and start selling!", tab: "home" }
     : { title: "Your verification needs a fix", body: "Open the app to see what to change and send it again.", tab: "settings" })
+  // An invited shop that's now verified may be live: give referral rewards that are due.
+  if (result.approved) await settleReferrals(req.scope).catch(() => undefined)
   res.json({ approved: result.approved })
 }

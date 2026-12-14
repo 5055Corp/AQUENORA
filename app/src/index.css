@@ -1238,3 +1238,8 @@ button.ob-photo { width: 100%; cursor: pointer; font: inherit; font-family: var(
 .sg-table th input { font-weight: 700; background: var(--bg, #f6f3ee); }
 .sg-x { background: none; border: 0; font-size: 20px; color: var(--muted); cursor: pointer; padding: 4px 6px; }
 .sg-adds { display: flex; gap: 16px; margin: 8px 0 4px; }
+.invite-progress { display: flex; align-items: center; gap: 8px; margin: 10px 0 12px; flex-wrap: wrap; }
+.invite-progress span { width: 30px; height: 30px; border-radius: 999px; border: 2px dashed var(--dash, #d8d2c6); display: grid; place-items: center; font-weight: 800; font-size: 13px; color: var(--muted); }
+.invite-progress span.on { border: 2px solid #1d6b3a; background: #e7f4ea; color: #1d6b3a; }
+.invite-progress small { color: var(--muted); font-size: 13px; }
+.invite-compact .invite-why { margin-bottom: 0; }

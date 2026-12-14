@@ -97,3 +97,6 @@
 .ow-legend b { display: inline-block; width: 10px; height: 10px; border-radius: 2px; }
 .ow-legend b + b, .ow-legend b:nth-of-type(2) { margin-left: 8px; }
 .ow-sub { font-size: 13px; margin: 14px 0 8px; color: #6d6580; font-weight: 700; }
+.ow-offer { display: flex; flex-direction: column; gap: 6px; padding: 12px 0; border-top: 1px solid #eee8f8; }
+.ow-offer small { color: #6d6580; font-size: 12.5px; line-height: 1.4; }
+.ow-offer > button, .ow-offer .ow-actions { align-self: flex-start; }
