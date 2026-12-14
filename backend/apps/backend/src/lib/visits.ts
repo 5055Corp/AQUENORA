@@ -8,6 +8,9 @@ export type VisitSource = (typeof VISIT_SOURCES)[number]
 
 export const dayOf = (d: Date) => d.toISOString().slice(0, 10)
 
+/** Visits to AQUENORA shopping's home page are counted under this id (not a store). */
+export const SHOP_HOME = "aquenora_shop"
+
 /** Adds one visit to today's count for this store and source. */
 export async function recordVisit(container: MedusaContainer, sellerId: string, source: VisitSource) {
   const pg = container.resolve(ContainerRegistrationKeys.PG_CONNECTION)

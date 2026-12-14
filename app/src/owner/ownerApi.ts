@@ -57,6 +57,14 @@ export interface Overview {
   top_stores: { id: string; name: string; handle: string; sales: Money; orders: number }[];
   needs_you: { verifications: number; disputes: number; escalated: number; reported_products: number };
 }
+/** Visits across AQUENORA (only counts). */
+export interface Visits {
+  days: string[];
+  stores: { by_day: number[]; total: number };
+  shop_home: { by_day: number[]; total: number };
+  sources: { name: string; count: number }[];
+  top_stores: { name: string; handle: string; visits: number }[];
+}
 export type SellerFilter = 'all' | 'new' | 'unverified' | 'pending' | 'empty' | 'pro' | 'paused';
 export interface OwnerSeller { id: string; name: string; handle: string; email: string; country_code: string; verification_status: string; suspended_at: string | null; suspend_reason?: string | null; pro_paid_until?: string | null; created_at: string; category?: string;
   city?: string | null; whatsapp?: string | null; products?: number; services?: boolean; bookings?: boolean; orders?: number; last_order_at?: string | null; empty?: boolean; verification?: { type?: string; business_name?: string; cac_number?: string; id_type?: string; socials?: Record<string, string> } | null }
@@ -79,6 +87,7 @@ export const ownerApi = {
   sellers: (q: string, filter: SellerFilter = 'all') => call<{ total?: number; sellers: OwnerSeller[] }>(`/admin/sellers?q=${encodeURIComponent(q)}&filter=${filter}`),
   /** "We're here to help" email + notification to a group of sellers. */
   helpMessage: (audience: 'all' | 'empty' | 'unverified' | 'new') => call<{ sent: number; skipped: number; matched: number }>('/admin/help-message', { body: { audience } }),
+  visits: (days = 14) => call<Visits>(`/admin/visits?days=${days}`),
   remindOne: (id: string) => call<{ sent: number; due: boolean }>(`/admin/nudges/${encodeURIComponent(id)}`, { body: {} }),
   /** The seller list as a spreadsheet (CSV file). */
   async exportSellers(filter: SellerFilter): Promise<Blob> {
