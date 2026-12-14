@@ -123,5 +123,33 @@ medusaIntegrationTestRunner({
       await sellers.updateSellers({ id: salon.seller.id, verification_status: "verified" })
       expect(await sendNudges(getContainer(), "now", Date.now() + 30 * 3600000)).toEqual({ sent: 0, empty: 0 })
     })
+
+    it("News for sellers: the rate card news goes to service providers only, once each", async () => {
+      const salon = await shop("salon@example.com", "Glow by Ada")
+      const photo = await shop("photo@example.com", "Lens by Temi")
+      await shop("goods@example.com", "Adire House")
+      const sellerModule = getContainer().resolve("seller") as { updateSellers: (d: unknown) => Promise<unknown> }
+      await sellerModule.updateSellers({ id: salon.seller.id, booking_settings: { enabled: true } })
+      await sellerModule.updateSellers({ id: photo.seller.id, category: "Services & bookings" })
+
+      const adminReg = await api.post("/auth/user/emailpass/register", { email: "owner2@aquenora.com", password })
+      const { createUserAccountWorkflow } = await import("@medusajs/medusa/core-flows")
+      const authIdentityId = JSON.parse(Buffer.from(adminReg.data.token.split(".")[1], "base64").toString()).auth_identity_id
+      await createUserAccountWorkflow(getContainer()).run({ input: { authIdentityId, userData: { email: "owner2@aquenora.com" } } })
+      const admin = { authorization: `Bearer ${(await api.post("/auth/user/emailpass", { email: "owner2@aquenora.com", password })).data.token}` }
+
+      expect(await api.get("/admin/news").then(() => 200, (e) => e.response.status)).toBe(401)
+      const [card] = (await api.get("/admin/news", { headers: admin })).data.news
+      expect(card).toMatchObject({ id: "rate-card", eligible: 2, sent: 0, waiting: 2 })
+      const news = async () => (await getContainer().resolve(Modules.NOTIFICATION).listNotifications({ template: "aquenora-news" })).map((n) => n.to).sort()
+
+      expect((await api.post("/admin/news", { id: "rate-card", test: true }, { headers: admin })).data).toMatchObject({ sent: 1, test: true })
+      expect(await news()).toEqual([process.env.ADMIN_ALERT_EMAIL || process.env.SUPPORT_EMAIL || "support@aquenora.com"])
+      expect((await api.post("/admin/news", { id: "rate-card" }, { headers: admin })).data).toMatchObject({ sent: 2, skipped: 0, matched: 2 })
+      expect((await news()).filter((t) => t !== (process.env.ADMIN_ALERT_EMAIL || process.env.SUPPORT_EMAIL || "support@aquenora.com"))).toEqual(["photo@example.com", "salon@example.com"])
+      expect((await api.post("/admin/news", { id: "rate-card" }, { headers: admin })).data).toMatchObject({ sent: 0, skipped: 2 })
+      expect((await api.get("/admin/news", { headers: admin })).data.news[0]).toMatchObject({ sent: 2, waiting: 0 })
+      expect(await api.post("/admin/news", { id: "nope" }, { headers: admin }).then(() => 200, (e) => e.response.status)).toBe(404)
+    })
   },
 })
