@@ -35,7 +35,7 @@ export function OwnerArea({ onSignedOut }: { onSignedOut: () => void }) {
         ))}
       </nav>
       <main className="ow-body">
-        {tab === 'overview' && <OverviewTab onTodo={() => setTab('todo')} />}
+        {tab === 'overview' && <OverviewTab onTodo={() => setTab('todo')} say={say} />}
         {tab === 'todo' && <TodoTab say={say} />}
         {tab === 'sellers' && <SellersTab say={say} />}
         <button type="button" className="ow-signout" onClick={() => { ownerSignOut(); onSignedOut(); }}>Sign out</button>
@@ -58,7 +58,7 @@ function useLoad<T>(load: () => Promise<T>, demo: T, deps: unknown[]) {
   return { data, error, reload, setData };
 }
 
-function OverviewTab({ onTodo }: { onTodo: () => void }) {
+function OverviewTab({ onTodo, say }: { onTodo: () => void; say: (m: string) => void }) {
   const [period, setPeriod] = useState<Overview['period']>('month');
   const { data: o, error } = useLoad(() => ownerApi.overview(period), DEMO_OVERVIEW, [period]);
   const waiting = o ? o.needs_you.verifications + o.needs_you.escalated + o.needs_you.reported_products : 0;
@@ -94,6 +94,7 @@ function OverviewTab({ onTodo }: { onTodo: () => void }) {
               <span><b>{o.sellers.suspended}</b>paused</span>
             </div>
           </section>
+          <RemindCard say={say} />
           <section className="ow-card">
             <h3>Top stores</h3>
             {o.top_stores.length === 0 && <p className="ow-muted">No sales in this period yet.</p>}
@@ -106,6 +107,49 @@ function OverviewTab({ onTodo }: { onTodo: () => void }) {
         </>
       )}
     </>
+  );
+}
+
+/** Shops with no products and service providers with no services: reminded on day 1, 3 and 7; this reminds them all now. */
+function RemindCard({ say }: { say: (m: string) => void }) {
+  const { data, error, setData } = useLoad(() => ownerApi.nudges(), { empty: 9, products: 4, services: 2, verify: 3, last_sent_at: null }, []);
+  const [busy, setBusy] = useState(false);
+  const [sure, setSure] = useState(false);
+  const send = async () => {
+    setBusy(true);
+    try {
+      const r = LIVE ? await ownerApi.remindAll() : { sent: data?.empty ?? 0, empty: data?.empty ?? 0 };
+      setData(d => d && { ...d, last_sent_at: new Date().toISOString() });
+      const skipped = r.empty - r.sent;
+      say(r.sent ? `Reminder sent to ${r.sent} ${r.sent === 1 ? 'seller' : 'sellers'}${skipped ? ` (${skipped} already reminded today)` : ''}` : 'Everyone was already reminded today');
+    } catch (e) { say(errText(e)); }
+    setBusy(false);
+    setSure(false);
+  };
+  const last = data?.last_sent_at ? new Date(data.last_sent_at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : null;
+  return (
+    <section className="ow-card">
+      <h3>Sellers to nudge</h3>
+      {error && <div className="form-error">{error}</div>}
+      {data && (
+        <>
+          <div className="ow-row-stats ow-3">
+            <span><b>{data.products}</b>{data.products === 1 ? 'shop' : 'shops'} with no products</span>
+            <span><b>{data.services}</b>service {data.services === 1 ? 'provider' : 'providers'} with no services</span>
+            <span><b>{data.verify}</b>not verified yet</span>
+          </div>
+          <p className="ow-muted">They're emailed (and notified on their phone) on day 1, 3 and 7 after signing up: "Add your first product", "Add your first service" or "Verify your business". Sellers waiting for your check aren't reminded.{last ? ` Last reminder: ${last}.` : ''}</p>
+          {data.empty > 0 && (sure ? (
+            <div className="ow-actions">
+              <button type="button" className="btn-dark btn-sm" disabled={busy} onClick={send}>{busy ? 'Sending…' : `Yes, email ${data.empty} ${data.empty === 1 ? 'seller' : 'sellers'}`}</button>
+              <button type="button" className="btn-sm" onClick={() => setSure(false)}>Cancel</button>
+            </div>
+          ) : (
+            <button type="button" className="btn-dark btn-sm" onClick={() => setSure(true)}>Remind all now</button>
+          ))}
+        </>
+      )}
+    </section>
   );
 }
 

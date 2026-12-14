@@ -1,0 +1,87 @@
+import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
+import { Modules } from "@medusajs/framework/utils"
+import { dueStep, sendNudges } from "../../src/lib/seller-nudges"
+
+jest.setTimeout(120 * 1000)
+const password = "supersecret123"
+const DAY = 86400000
+
+medusaIntegrationTestRunner({
+  testSuite: ({ api, getContainer }) => {
+    async function shop(email: string, name: string) {
+      const reg = await api.post("/auth/seller/emailpass/register", { email, password })
+      const seller = (await api.post("/sellers", { name }, { headers: { authorization: `Bearer ${reg.data.token}` } })).data.seller
+      const headers = { authorization: `Bearer ${(await api.post("/auth/seller/emailpass", { email, password })).data.token}` }
+      return { seller, headers }
+    }
+    const emails = async () => {
+      const list = await getContainer().resolve(Modules.NOTIFICATION).listNotifications({ template: "aquenora-add-products" })
+      return list.map((n) => ({ to: n.to, subject: (n.data as { subject: string }).subject }))
+    }
+
+    it("which reminder is due: day 1, 3, 7, once each, never twice in a day", () => {
+      const now = Date.parse("2027-01-10T09:00:00Z")
+      const made = (days: number) => new Date(now - days * DAY)
+      expect(dueStep({ created_at: made(0.5), nudges: null }, "schedule", now)).toBeNull()
+      expect(dueStep({ created_at: made(1.2), nudges: null }, "schedule", now)).toBe("day1")
+      expect(dueStep({ created_at: made(8), nudges: null }, "schedule", now)).toBe("day7")
+      expect(dueStep({ created_at: made(3.1), nudges: { sent: [{ step: "day1", at: made(2).toISOString() }] } }, "schedule", now)).toBe("day3")
+      expect(dueStep({ created_at: made(3.1), nudges: { sent: [{ step: "day3", at: made(1).toISOString() }] } }, "schedule", now)).toBeNull()
+      expect(dueStep({ created_at: made(5), nudges: { sent: [{ step: "manual", at: made(0.2).toISOString() }] } }, "now", now)).toBeNull()
+      expect(dueStep({ created_at: made(5), nudges: null }, "now", now)).toBe("manual")
+      expect(dueStep({ created_at: made(0.01), nudges: null }, "now", now)).toBeNull()
+    })
+
+    it("'Remind all now' emails only empty shops, once a day; owner login needed", async () => {
+      const empty = await shop("empty@example.com", "Mama Put Kitchen")
+      const full = await shop("full@example.com", "Adire House")
+      await api.post("/sellers/me/products", { title: "Wrap", price: 5000 }, { headers: full.headers })
+      const sellerModule = getContainer().resolve("seller") as { updateSellers: (d: unknown) => Promise<unknown> }
+      await sellerModule.updateSellers({ id: full.seller.id, verification_status: "verified" })
+
+      const adminReg = await api.post("/auth/user/emailpass/register", { email: "owner@aquenora.com", password })
+      const { createUserAccountWorkflow } = await import("@medusajs/medusa/core-flows")
+      const authIdentityId = JSON.parse(Buffer.from(adminReg.data.token.split(".")[1], "base64").toString()).auth_identity_id
+      await createUserAccountWorkflow(getContainer()).run({ input: { authIdentityId, userData: { email: "owner@aquenora.com" } } })
+      const admin = { authorization: `Bearer ${(await api.post("/auth/user/emailpass", { email: "owner@aquenora.com", password })).data.token}` }
+
+      expect(await api.get("/admin/nudges").then(() => 200, (e) => e.response.status)).toBe(401)
+      expect((await api.get("/admin/nudges", { headers: admin })).data).toEqual({ empty: 1, products: 1, services: 0, verify: 0, last_sent_at: null })
+
+      // Shops younger than an hour aren't reminded yet.
+      expect((await api.post("/admin/nudges", {}, { headers: admin })).data).toEqual({ sent: 0, empty: 1 })
+      const later = Date.now() + 2 * 3600000
+      expect(await sendNudges(getContainer(), "now", later)).toEqual({ sent: 1, empty: 1 })
+      expect(await sendNudges(getContainer(), "now", later + 3600000)).toEqual({ sent: 0, empty: 1 })
+      expect(await emails()).toEqual([{ to: "empty@example.com", subject: "Add your first product to Mama Put Kitchen 🛍️" }])
+      expect((await api.get("/admin/nudges", { headers: admin })).data.last_sent_at).toBeTruthy()
+
+      // The daily job: day 3 is due two days later; a product stops the reminders.
+      expect(await sendNudges(getContainer(), "schedule", Date.now() + 3.2 * DAY)).toEqual({ sent: 1, empty: 1 })
+      expect((await emails())[1]).toEqual({ to: "empty@example.com", subject: "Customers can't buy from Mama Put Kitchen yet" })
+      // A product: no more "add products" reminders. Not verified yet: the "verify" reminder instead.
+      await api.post("/sellers/me/products", { title: "Jollof", price: 3000 }, { headers: empty.headers })
+      expect(await sendNudges(getContainer(), "schedule", Date.now() + 8 * DAY)).toEqual({ sent: 1, empty: 1 })
+      expect((await emails())[2]).toEqual({ to: "empty@example.com", subject: "Mama Put Kitchen still can't take payments" })
+      // Sent for verification: no more reminders while AQUENORA checks.
+      await sellerModule.updateSellers({ id: empty.seller.id, verification_status: "pending" })
+      expect(await sendNudges(getContainer(), "now", Date.now() + 10 * DAY)).toEqual({ sent: 0, empty: 0 })
+    })
+
+    it("service providers with no services get an 'add your first service' reminder", async () => {
+      const salon = await shop("salon@example.com", "Glow by Ada")
+      const sellers = getContainer().resolve("seller") as {
+        updateSellers: (d: unknown) => Promise<unknown>
+        createBookingServices: (d: unknown) => Promise<unknown>
+      }
+      // Bookings on, products but no services: still reminded, about services.
+      await api.post("/sellers/me/products", { title: "Hair oil", price: 4000 }, { headers: salon.headers })
+      await sellers.updateSellers({ id: salon.seller.id, booking_settings: { enabled: true } })
+      expect(await sendNudges(getContainer(), "now", Date.now() + 2 * 3600000)).toEqual({ sent: 1, empty: 1 })
+      expect(await emails()).toEqual([{ to: "salon@example.com", subject: "Add your first service to Glow by Ada 📅" }])
+      await sellers.createBookingServices({ seller_id: salon.seller.id, name: "Braids", duration_min: 180, price: 30000 })
+      await sellers.updateSellers({ id: salon.seller.id, verification_status: "verified" })
+      expect(await sendNudges(getContainer(), "now", Date.now() + 30 * 3600000)).toEqual({ sent: 0, empty: 0 })
+    })
+  },
+})

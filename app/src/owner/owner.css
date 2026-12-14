@@ -68,3 +68,4 @@
 .ow-signin { display: grid; gap: 10px; }
 .ow-signin .field { border-radius: 12px; padding: 12px; font: inherit; }
 .ow-wide { min-height: 48px; border-radius: 999px; }
+.ow-row-stats.ow-3 { grid-template-columns: repeat(3, 1fr); gap: 6px; }

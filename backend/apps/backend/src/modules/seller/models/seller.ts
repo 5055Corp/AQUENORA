@@ -29,6 +29,8 @@ const Seller = model.define("seller", {
   design: model.json().nullable(),
   // In-store pickup: address, area, opening hours per day, instructions (see pickup.ts).
   pickup: model.json().nullable(),
+  // "Add your first product" reminders sent while the shop is empty: { sent: [{ step, at }] }.
+  nudges: model.json().nullable(),
   // Ship-from address and delivery options (DHL, FedEx, UPS... with the seller's flat rates); see shipping.ts.
   shipping: model.json().nullable(),
   onboarding_completed: model.boolean().default(false),
