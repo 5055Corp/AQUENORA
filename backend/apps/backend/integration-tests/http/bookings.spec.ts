@@ -237,6 +237,22 @@ medusaIntegrationTestRunner({
       expect(slots).toHaveLength(47)
     })
 
+    it("cleaners and mobile services: bookings at the customer's address", async () => {
+      const { headers, store } = await setup()
+      await api.post("/sellers/me", { booking_settings: { ...settings, where: "customer" } }, { headers })
+      const clean = (await api.post("/sellers/me/services", { name: "Deep clean (2 bedrooms)", duration_min: 180, price: 25000, payment: "none" }, { headers })).data.service
+      expect((await api.get("/store/sellers/glowbyada/booking", store)).data.shop.where).toBe("customer")
+      const date = inDays(3)
+      const slot: string = (await api.get(`/store/sellers/glowbyada/booking/slots?service_id=${clean.id}&date=${date}`, store)).data.slots[0]
+      const noAddress = await api.post("/store/sellers/glowbyada/booking", customer(clean.id, slot, "later"), store).then(() => 200, (e) => e.response)
+      expect(noAddress.data.message).toBe("Enter the address where you'd like the service.")
+      const booked = (await api.post("/store/sellers/glowbyada/booking", { ...customer(clean.id, slot, "later"), address: "5 Bourdillon Road, Ikoyi" }, store)).data
+      expect(booked.booking.address).toBe("5 Bourdillon Road, Ikoyi")
+      const mine = (await api.get("/sellers/me/bookings", { headers })).data.bookings
+      expect(mine[0].address).toBe("5 Bourdillon Road, Ikoyi")
+      expect((await api.get(`/bookings/${booked.token}/calendar`)).data).toContain("LOCATION:5 Bourdillon Road\\, Ikoyi")
+    })
+
     it("shows the store's booking button only with bookings on and a service to book", async () => {
       const { headers, store } = await setup()
       const flag = async () => (await api.get("/store/sellers/glowbyada", store)).data.store.bookings

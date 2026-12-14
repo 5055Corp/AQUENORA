@@ -378,3 +378,6 @@
 .pp-guide th, .pp-guide td { padding: 6px 8px; text-align: center; border-bottom: 1px solid rgba(0,0,0,.08); white-space: nowrap; }
 .pp-guide th { font-weight: 700; }
 .pp-guide p { font-size: 12.5px; margin: 8px 0 0; opacity: .8; }
+.bf-where { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+.bf-where button { display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 10px 12px; border-radius: 12px; border: 1.5px solid rgba(0,0,0,.15); background: transparent; font: inherit; font-weight: 700; color: inherit; cursor: pointer; }
+.bf-where small { font-weight: 400; font-size: 12px; opacity: .75; }

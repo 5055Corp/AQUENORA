@@ -27,7 +27,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
   )) as unknown as BookingRow[]
   const ics = icsCalendar(`${seller.name} bookings`, rows.map((b) =>
     icsEvent({
-      uid: b.id, start: b.starts_at, end: b.ends_at, title: `${b.customer_name}: ${b.service_name}`, location: settings.address,
+      uid: b.id, start: b.starts_at, end: b.ends_at, title: `${b.customer_name}: ${b.service_name}`, location: (b as { address?: string | null }).address || settings.address,
       description: `${b.phone} · ${b.email}${b.note ? `\nNote: ${b.note}` : ""}`, cancelled: b.status === "cancelled",
     })
   ))

@@ -107,6 +107,8 @@ export interface BookingSettings {
   enabled: boolean;
   timezone: string;
   address: string;
+  /** Where appointments happen: at your place, at the customer's (cleaners, mobile spas), or either. */
+  where?: 'shop' | 'customer' | 'both';
   hours: Record<Day, { from: string; to: string }[]>;
   buffer_min: number;
   min_notice_min: number;
@@ -157,6 +159,8 @@ export interface SellerBooking {
   email: string;
   phone: string;
   note: string | null;
+  /** The customer's address (providers who come to the customer). */
+  address?: string | null;
   currency_code: string;
   price: number;
   deposit: number;
@@ -537,7 +541,7 @@ export const reportProduct = (productId: string, body: { reason: 'counterfeit' |
 // ---- bookings: the customer side (store page) ----
 export type PayChoice = 'deposit' | 'full' | 'later';
 export interface BookingPage {
-  shop: { name: string; handle: string; address: string; timezone: string; cancel_hours: number; days_ahead: number; currency_code: string; phone?: string | null; email?: string | null };
+  shop: { name: string; handle: string; address: string; where?: 'shop' | 'customer' | 'both'; timezone: string; cancel_hours: number; days_ahead: number; currency_code: string; phone?: string | null; email?: string | null };
   fee_percent: number;
   staff?: { id: string; name: string; title: string | null; service_ids: string[] | null }[];
   services: (Service & { pay_choices: PayChoice[] })[];
@@ -547,6 +551,8 @@ export interface CustomerBooking {
   status: 'pending' | 'confirmed' | 'cancelled' | 'completed' | 'no_show'; customer_name: string; currency_code: string;
   price: number; paid: number; owed: number; tips: number; refund_due: number; refunded: boolean; can_change: boolean; cancel_hours: number; timezone: string;
   discount?: { code: string; amount: number } | null;
+  /** The customer's address when the provider comes to them. */
+  address?: string | null;
   shop: { name: string; handle: string; address: string };
 }
 async function storeGet<T>(path: string): Promise<T> {
@@ -564,7 +570,7 @@ export const bookingApi = {
   page: (handle: string) => storeGet<BookingPage>(`/store/sellers/${encodeURIComponent(handle)}/booking`),
   slots: (handle: string, serviceId: string, date: string, addons: string[] = [], staff?: string | null) =>
     storeGet<{ slots: string[] }>(`/store/sellers/${encodeURIComponent(handle)}/booking/slots?service_id=${encodeURIComponent(serviceId)}&date=${date}${addons.length ? `&addons=${addons.map(encodeURIComponent).join(',')}` : ''}${staff ? `&staff=${encodeURIComponent(staff)}` : ''}`),
-  book: (handle: string, body: { service_id: string; starts_at: string; name: string; email: string; phone: string; note?: string; pay: PayChoice; return_url: string; marketing_opt_in?: boolean; addon_ids?: string[]; staff_id?: string | null; discount_code?: string }) =>
+  book: (handle: string, body: { service_id: string; starts_at: string; name: string; email: string; phone: string; note?: string; address?: string; pay: PayChoice; return_url: string; marketing_opt_in?: boolean; addon_ids?: string[]; staff_id?: string | null; discount_code?: string }) =>
     storeSend<{ booking: CustomerBooking; token: string; payment_url: string | null }>(`/store/sellers/${encodeURIComponent(handle)}/booking`, 'POST', body),
   verify: (reference: string) => storeSend<{ status: 'paid' | 'pending' | 'failed'; kind: string; booking: CustomerBooking; token: string }>('/store/booking-payments/verify', 'POST', { reference }),
   get: (token: string) => storeGet<{ booking: CustomerBooking; online: boolean; fee_percent: number }>(`/store/bookings/${encodeURIComponent(token)}`),

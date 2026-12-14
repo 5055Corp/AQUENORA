@@ -24,6 +24,8 @@ const Booking = model.define("booking", {
   email: model.text(),
   phone: model.text(),
   note: model.text().nullable(),
+  // The customer's address, when the provider comes to them (null: at the provider's place).
+  address: model.text().nullable(),
   currency_code: model.text(),
   price: model.bigNumber(),
   deposit: model.bigNumber(),

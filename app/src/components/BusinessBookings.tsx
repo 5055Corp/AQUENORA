@@ -70,7 +70,16 @@ export function ServicesAndHours() {
 
       <h2 className="biz-sec">Where and rules</h2>
       <div className="card biz-card">
-        <label className="biz-field"><span>Address (shown to customers who book)</span>
+        <div className="biz-field"><span>Where you work</span>
+          <div className="biz-chips bk-where" role="radiogroup" aria-label="Where you work">
+            {([['shop', 'At my place'], ['customer', "At the customer's"], ['both', 'Either']] as const).map(([k, l]) => (
+              <button key={k} type="button" role="radio" aria-checked={(draft.where ?? 'shop') === k} className={(draft.where ?? 'shop') === k ? 'on' : ''}
+                onClick={() => { setDraft({ ...draft, where: k }); save({ where: k }); }}>{l}</button>
+            ))}
+          </div>
+          {(draft.where ?? 'shop') !== 'shop' && <small className="biz-note">Customers enter their address when they book (cleaning, mobile spa, home visits).</small>}
+        </div>
+        <label className="biz-field"><span>{(draft.where ?? 'shop') === 'customer' ? 'Your business address (optional)' : 'Address (shown to customers who book)'}</span>
           <input className="field" value={draft.address} maxLength={300} placeholder="e.g. 14 Admiralty Way, Lekki, Lagos" onChange={e => setDraft({ ...draft, address: e.target.value })} onBlur={() => save({})} />
         </label>
         <label className="biz-field"><span>Booking phone / WhatsApp (for "Contact to book" services)</span>

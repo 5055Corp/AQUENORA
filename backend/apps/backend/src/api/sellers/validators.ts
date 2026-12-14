@@ -462,6 +462,8 @@ export const StartBookingSchema = z
     email: z.string().trim().email("Enter a valid email address").max(200),
     phone: z.string().trim().min(7, "Enter your phone number").max(30),
     note: z.string().trim().max(500).optional(),
+    /** The customer's address, for providers who come to them. */
+    address: z.string().trim().max(300).optional(),
     pay: z.enum(["deposit", "full", "later"]),
     return_url: returnUrl,
     /** "Send me news and offers from this shop". */

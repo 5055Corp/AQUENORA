@@ -1243,3 +1243,8 @@ button.ob-photo { width: 100%; cursor: pointer; font: inherit; font-family: var(
 .invite-progress span.on { border: 2px solid #1d6b3a; background: #e7f4ea; color: #1d6b3a; }
 .invite-progress small { color: var(--muted); font-size: 13px; }
 .invite-compact .invite-why { margin-bottom: 0; }
+.bk-where { margin-top: 6px; }
+.bk-where button { font: inherit; font-size: 14px; font-weight: 600; padding: 8px 12px; border-radius: 999px; border: 1.5px solid var(--dash, #d8d2c6); background: var(--card, #fff); color: var(--ink); cursor: pointer; }
+.bk-where button.on { background: var(--ink); color: var(--bg, #fff); border-color: var(--ink); }
+.bk-addr { margin: 4px 0; font-size: 13.5px; }
+.bk-addr a { margin-left: 6px; font-weight: 700; }

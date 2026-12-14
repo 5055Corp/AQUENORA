@@ -91,6 +91,8 @@ export const BookingSettingsSchema = z
       }
     }, "Unknown time zone"),
     address: z.string().trim().max(300),
+    /** Where appointments happen: at the provider's place, at the customer's (cleaners, mobile spas), or either. */
+    where: z.enum(["shop", "customer", "both"]).optional(),
     hours: hoursSchema,
     /** Minutes kept free after each appointment. */
     buffer_min: z.number().int().min(0).max(240),
@@ -315,6 +317,7 @@ export type BookingRow = {
   email: string
   phone: string
   note: string | null
+  address?: string | null
   currency_code: string
   price: unknown
   deposit: unknown
@@ -359,6 +362,7 @@ export function customerView(b: BookingRow, shop: { name: string; handle: string
     can_change: canChange(b, s, now),
     cancel_hours: s.cancel_hours,
     timezone: s.timezone,
+    address: b.address ?? null,
     shop: { name: shop.name, handle: shop.handle, address: s.address },
   }
 }
@@ -379,6 +383,7 @@ export function sellerView(b: BookingRow) {
     email: b.email,
     phone: b.phone,
     note: b.note,
+    address: b.address ?? null,
     currency_code: b.currency_code,
     price: Number(b.price),
     discount: b.discount ?? null,
@@ -466,7 +471,7 @@ function details(b: BookingRow, s: BookingSettings) {
       service: b.service_name,
       date: when.date,
       time: when.time,
-      location: s.address || "the shop",
+      location: b.address || s.address || "the shop",
       total: money(Number(b.price), b.currency_code),
       paid: money(Number(b.paid), b.currency_code),
       owed: money(owed, b.currency_code),
@@ -475,7 +480,7 @@ function details(b: BookingRow, s: BookingSettings) {
       ["What", b.service_name],
       ...(b.staff_name ? [["With", b.staff_name]] : []),
       ["When", `${when.date}, ${when.time} – ${end.time}`],
-      ...(s.address ? [["Where", s.address]] : []),
+      ...(b.address ? [["Where", b.address]] : s.address ? [["Where", s.address]] : []),
       ["Total", money(Number(b.price), b.currency_code)],
       ["Paid online", Number(b.paid) > 0 ? money(Number(b.paid), b.currency_code) : "Nothing yet"],
       ["To pay at the appointment", owed > 0 ? money(owed, b.currency_code) : "Nothing. All paid ✓"],

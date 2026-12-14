@@ -153,6 +153,7 @@ function BookingSheet({ b, onClose, onAct }: { b: SellerBooking; onClose: () => 
           <div><span>To pay at the shop</span><b>{fmt(b.owed)}</b></div>
           {b.tips > 0 && <div><span>Tips</span><b>{fmt(b.tips)}</b></div>}
         </div>
+        {b.address && <p className="bk-addr">📍 {b.address} <a href={`https://maps.google.com/?q=${encodeURIComponent(b.address)}`} target="_blank" rel="noopener">Map</a></p>}
         {b.note && <p className="bk-note">"{b.note}"</p>}
         <div className="bk-contact">
           {b.phone && <a className="btn-sm pickup-edit" href={`https://wa.me/${b.phone.replace(/\D/g, '')}`} target="_blank" rel="noopener">WhatsApp</a>}
