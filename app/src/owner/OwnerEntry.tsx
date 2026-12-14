@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { OwnerArea } from './Owner';
 import { ownerSignIn, ownerToken } from './ownerApi';
+import { goToSide } from '../side';
 
 // There is no owner button anywhere. Signing in on the normal login screen with AQUENORA's admin
 // email and password opens the owner area; it stays open on this device until "Sign out".
@@ -27,6 +28,16 @@ export function OwnerGate({ children }: { children: React.ReactNode }) {
     window.addEventListener(EVENT, update);
     return () => window.removeEventListener(EVENT, update);
   }, []);
+  // "Shoppers' view": the shopping home exactly as customers see it, with a way back.
+  const [peek, setPeek] = useState(false);
   if (!on) return <>{children}</>;
-  return <OwnerArea onSignedOut={() => setOn(false)} />;
+  if (peek) {
+    return (
+      <>
+        {children}
+        <button type="button" className="ow-back" onClick={() => setPeek(false)}>♛ Back to owner</button>
+      </>
+    );
+  }
+  return <OwnerArea onSignedOut={() => setOn(false)} onShopperView={() => { goToSide('shop'); setPeek(true); }} />;
 }

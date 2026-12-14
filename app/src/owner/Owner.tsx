@@ -19,7 +19,7 @@ const errText = (e: unknown) => (e instanceof Error ? e.message : 'Something wen
 type OwnerTab = 'overview' | 'todo' | 'sellers';
 
 /** Full-screen owner area with three tabs and a link to the full admin website. */
-export function OwnerArea({ onSignedOut }: { onSignedOut: () => void }) {
+export function OwnerArea({ onSignedOut, onShopperView }: { onSignedOut: () => void; onShopperView?: () => void }) {
   const [tab, setTab] = useState<OwnerTab>('overview');
   const [flash, setFlash] = useState('');
   const say = useCallback((m: string) => { setFlash(m); setTimeout(() => setFlash(''), 2600); }, []);
@@ -27,6 +27,7 @@ export function OwnerArea({ onSignedOut }: { onSignedOut: () => void }) {
     <div className="ow" role="dialog" aria-modal="true" aria-label="AQUENORA owner">
       <header className="ow-top">
         <div className="ow-title"><span className="ow-crown" aria-hidden="true">♛</span> Owner</div>
+        {onShopperView && <button type="button" className="ow-full ow-peek" onClick={onShopperView}>Shoppers' view</button>}
         <a className="ow-full" href={FULL_ADMIN_URL} target="_blank" rel="noopener">Full admin ↗</a>
       </header>
       <nav className="ow-tabs" role="tablist">
