@@ -38,6 +38,9 @@ medusaIntegrationTestRunner({
       expect(await bad({ ...pickup, hours: { ...pickup.hours, mon: { open: "18:00", close: "09:00" } } })).toEqual(400)
       expect(await bad({ ...pickup, hours: { ...pickup.hours, mon: { open: "9am", close: "5pm" } } })).toEqual(400)
       expect(await bad({ ...pickup, hours: { ...pickup.hours, holiday: open } })).toEqual(400)
+      // Open 24 hours: 00:00 to 24:00. "24:00" is only a closing time.
+      expect(await bad({ ...pickup, hours: { ...pickup.hours, mon: { open: "00:00", close: "24:00" } } })).toEqual(200)
+      expect(await bad({ ...pickup, hours: { ...pickup.hours, mon: { open: "24:00", close: "24:00" } } })).toEqual(400)
       const allClosed = Object.fromEntries(Object.keys(pickup.hours).map((d) => [d, null]))
       expect(await bad({ ...pickup, hours: allClosed })).toEqual(400)
       // Turning pickup off doesn't need an address.

@@ -50,7 +50,7 @@ function countVisit(handle: string, embedded: boolean) {
 import { fromPrice, photosFor, pickedFromLabels, priceFor, stockFor, variesInPrice } from '../options';
 import { TAGLINE } from '../brand';
 import { Logo, Mark } from '../components/Logo';
-import { DAY_NAMES, DAYS, hoursText, isOpenNow, normalizePickup, shopNow, type Pickup } from '../pickup';
+import { DAY_NAMES, DAYS, hoursText, is24h, isOpenNow, normalizePickup, shopNow, type Pickup } from '../pickup';
 import { homeCountry, normalizeShipping, optionsFor, type Shipping } from '../shipping';
 import { WORLD, WORLD_BY_CODE } from '../countries';
 import { convert, currencyChoices, formatMoney, guessBuyerCountry, loadCurrency, saveCurrency, sellerCurrency, useRates } from './currency';
@@ -1062,7 +1062,7 @@ function todayLine(pickup: Pickup, country: CountryId) {
   const { day } = shopNow(country);
   const open = isOpenNow(pickup, country);
   const h = pickup.hours[day];
-  return { day, open, text: h ? `Today ${hoursText(h)}` : 'Closed today' };
+  return { day, open, text: h ? (is24h(h) ? 'Open 24 hours today' : `Today ${hoursText(h)}`) : 'Closed today' };
 }
 
 /** Address, today's hours and instructions, shown in the bag when the buyer picks "Pick up in store". */

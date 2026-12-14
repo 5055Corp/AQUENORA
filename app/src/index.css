@@ -1143,3 +1143,17 @@ button.ob-photo { width: 100%; cursor: pointer; font: inherit; font-family: var(
 .dsc-item input { width: 18px; height: 18px; accent-color: #1c1a17; }
 .dsc-share { display: flex; flex-direction: column; gap: 6px; margin-top: 14px; padding-top: 12px; border-top: 1px solid #f0ebe3; font-size: 12px; color: var(--muted, #6b645a); }
 .order-code { color: #1d6b3a; font-weight: 600; }
+
+/* Opening hours: "24 hours" ticks and the every-day button */
+.hours-all24 { align-self: flex-start; margin: 0 0 8px; }
+.hours-all24[aria-pressed="true"] { background: var(--ink); color: var(--bg, #fff); }
+.hours-24 { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--muted); cursor: pointer; white-space: nowrap; }
+.hours-24 input { width: 18px; height: 18px; accent-color: var(--ink); }
+.hours-24-text { color: var(--ink); font-weight: 600; }
+.hours-day { width: 46px; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.hours-day .hours-24 { font-size: 12px; gap: 4px; }
+.hours-day .hours-24 input { width: 16px; height: 16px; }
+.pickup-day .hours-24 { margin-left: auto; }
+.pickup-day .pickup-times, .pickup-day .pickup-closed { flex-basis: 100%; padding-left: 30px; }
+.biz-hours:has(.hours-day) { gap: 8px; }
+.biz-hours:has(.hours-day) .biz-times .field { font-size: 13px; padding: 7px 4px; }
