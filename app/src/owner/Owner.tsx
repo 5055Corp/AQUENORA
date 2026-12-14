@@ -234,6 +234,10 @@ function VisitsCard() {
           </ul>
         </>
       )}
+    </section>
+  );
+}
+
 /** Email offers to sellers. The iPhone app can't say "Pro" (App Store rule), so it says "paid plan" there. */
 function OffersCard({ say }: { say: (m: string) => void }) {
   const [sure, setSure] = useState<'referral' | 'pro' | null>(null);
