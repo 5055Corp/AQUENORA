@@ -54,6 +54,7 @@ import { DAY_NAMES, DAYS, hoursText, is24h, isOpenNow, normalizePickup, shopNow,
 import { cutoffText, homeCountry, normalizeShipping, optionsFor, type Shipping } from '../shipping';
 import { WORLD, WORLD_BY_CODE } from '../countries';
 import { placeText } from '../cities';
+import { isSizeOption, normalizeSizeGuide, type SizeGuide } from '../sizeGuide';
 import { convert, currencyChoices, formatMoney, guessBuyerCountry, loadCurrency, saveCurrency, sellerCurrency, useRates } from './currency';
 
 export interface StoreData {
@@ -86,6 +87,8 @@ export interface StoreData {
   location: string;
   /** Top Seller badge. */
   topSeller: boolean;
+  /** The store's size guide (shown next to Size), or null. */
+  sizeGuide: SizeGuide | null;
 }
 
 type Load =
@@ -132,6 +135,7 @@ function demoStore(): StoreData {
     rating: { average: summarize(DEMO_REVIEWS).average, count: DEMO_REVIEWS.length },
     location: s.city ? placeText(s.city, country.id === 'DI' ? '' : country.name) : '',
     topSeller: true,
+    sizeGuide: normalizeSizeGuide(s.sizeGuide),
   };
 }
 
@@ -174,6 +178,7 @@ export async function liveStore(handle: string): Promise<StoreData> {
     bookings: store.bookings === true,
     rating: store.rating ?? { average: 0, count: 0 },
     topSeller: store.top_seller === true,
+    sizeGuide: normalizeSizeGuide(store.size_guide),
     location: store.city ? placeText(store.city, store.country_code === 'DI' ? '' : liveCountryName(store.country_code)) : '',
     collections: store.collections ?? [],
     shipping: normalizeShipping({ from: null, options: store.shipping?.options ?? [], excluded: store.shipping?.excluded ?? [], cutoff: store.shipping?.cutoff ?? null }),
@@ -802,6 +807,7 @@ export function Store({ data, embedded }: { data: StoreData; embedded?: Embedded
           rating={productRating(viewing.key)}
           show={show}
           design={d}
+          sizeGuide={data.sizeGuide}
           onClose={() => setViewing(null)}
           onAdd={(choices, buyerNote) => { add(viewing, choices, buyerNote); setViewing(null); }}
         />
@@ -1225,8 +1231,9 @@ function NotifyBox({ productId, choice, ink, accent, accentText }: { productId: 
 }
 
 /** A product's photos, swipeable, with its name, price and description; buyers pick options here. */
-function ProductPhotos({ item, rating, show, design: d, onClose, onAdd }: {
+function ProductPhotos({ item, rating, show, design: d, sizeGuide, onClose, onAdd }: {
   item: StoreItem;
+  sizeGuide?: SizeGuide | null;
   rating: { average: number; count: number } | null;
   show: (n: number) => string;
   design: StoreDesign;
@@ -1234,6 +1241,7 @@ function ProductPhotos({ item, rating, show, design: d, onClose, onAdd }: {
   onAdd: (choices: string[], note: string) => void;
 }) {
   const [at, setAt] = useState(0);
+  const [guideOpen, setGuideOpen] = useState(false);
   const groups = item.options?.groups ?? [];
   const [picked, setPicked] = useState<number[]>(() => groups.map(() => -1));
   const [buyerNote, setBuyerNote] = useState('');
@@ -1295,7 +1303,21 @@ function ProductPhotos({ item, rating, show, design: d, onClose, onAdd }: {
           )}
           {groups.map((g, gi) => (
             <div key={g.name} className="pp-opt" role="radiogroup" aria-label={g.name}>
-              <div className="pp-opt-name">{g.name}{tried && picked[gi] < 0 && <span className="pp-opt-need"> · choose one</span>}</div>
+              <div className="pp-opt-name">{g.name}{tried && picked[gi] < 0 && <span className="pp-opt-need"> · choose one</span>}
+                {sizeGuide && isSizeOption(g.name) && <button type="button" className="pp-guide-btn" style={{ color: cardText }} onClick={() => setGuideOpen(true)}>📏 Size guide</button>}
+              </div>
+              {guideOpen && sizeGuide && isSizeOption(g.name) && gi === groups.findIndex(x => isSizeOption(x.name)) && (
+                <div className="pp-guide" role="dialog" aria-label="Size guide">
+                  <div className="pp-guide-head"><b>Size guide <small>({sizeGuide.unit === 'cm' ? 'centimetres' : 'inches'})</small></b><button type="button" aria-label="Close size guide" onClick={() => setGuideOpen(false)}>×</button></div>
+                  <div className="pp-guide-wrap">
+                    <table>
+                      <thead><tr>{sizeGuide.columns.map((c, i) => <th key={i}>{c}</th>)}</tr></thead>
+                      <tbody>{sizeGuide.rows.map((r, ri) => <tr key={ri}>{r.map((v, i) => <td key={i}>{v}</td>)}</tr>)}</tbody>
+                    </table>
+                  </div>
+                  {sizeGuide.note && <p>{sizeGuide.note}</p>}
+                </div>
+              )}
               <div className="pp-chips">
                 {g.choices.map((c, ci) => {
                   const out = gi === 0 && perChoice && (c.stock ?? 0) <= 0;

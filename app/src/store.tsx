@@ -59,6 +59,7 @@ function fromSeller(se: ApiSeller): Partial<State> {
     announce: se.announcement ?? '',
     design: se.design ?? null,
     pickup: se.pickup ?? null,
+    sizeGuide: se.size_guide ?? null,
     shipping: se.shipping ?? null,
     payout: se.payout ?? null,
     paystack: !!se.paystack_subaccount_code,
@@ -214,6 +215,18 @@ function useStoreValue(settings: Settings) {
     } catch (e) {
       set({ city: before });
       return e instanceof Error ? e.message : 'Could not save your city.';
+    }
+  };
+
+  /** Saves the store's size guide (null removes it). Returns an error message, or '' when saved. */
+  const saveSizeGuide = async (guide: import('./sizeGuide').SizeGuide | null): Promise<string> => {
+    if (!LIVE) { set({ sizeGuide: guide }); return ''; }
+    try {
+      const { seller } = await api.updateMe(s.token, { size_guide: guide });
+      set({ sizeGuide: seller.size_guide ?? null });
+      return '';
+    } catch (e) {
+      return e instanceof Error ? e.message : 'Could not save the size guide.';
     }
   };
 
@@ -897,7 +910,7 @@ function useStoreValue(settings: Settings) {
     pickup, savePickup, savePayout,
     s, set, settings, toast, flash, isMobile, framed, country, fmt, fromUsd, slug, shopNameShown, storeUrl,
     products, toggleHelp, advanceOrder, copyLink, shareWhatsApp, startOver,
-    design, setDesign, planInfo, refreshPlan, startTrial, requestUpgrade, setAutoRenew, connectDomain, checkDomain, removeDomain, live: LIVE, submitAuth, confirmDevice, resendDeviceCode, finishOnboarding, addProduct, importProducts, setProductCost, publishDesign, logOut, deleteAccount, setListed, saveCity, retryLoad, submitVerification, disputeAction, setCollections, saveBookings, saveBookingEmail,
+    design, setDesign, planInfo, refreshPlan, startTrial, requestUpgrade, setAutoRenew, connectDomain, checkDomain, removeDomain, live: LIVE, submitAuth, confirmDevice, resendDeviceCode, finishOnboarding, addProduct, importProducts, setProductCost, publishDesign, logOut, deleteAccount, setListed, saveCity, saveSizeGuide, retryLoad, submitVerification, disputeAction, setCollections, saveBookings, saveBookingEmail,
     showHints: settings.showHelpHints,
     h1Size: isMobile ? '30px' : '40px',
   };

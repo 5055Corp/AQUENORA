@@ -25,6 +25,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
       "category",
       "country_code",
       "city",
+      "size_guide",
       "currency_code",
       "sells_abroad",
       "theme",
