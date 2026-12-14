@@ -155,3 +155,10 @@
 .sh-subs { margin-top: 8px; }
 .sh-subs button { background: transparent; border: 1.5px solid var(--s-mid); padding: 6px 12px; font-weight: 600; }
 .sh-subs button.on { background: var(--s-lilac); color: var(--s-night); border-color: var(--s-lilac); }
+/* Home: a row per category */
+.sh-rowsec { margin-top: 18px; }
+.sh-rowhead { display: flex; align-items: baseline; justify-content: space-between; }
+.sh-seeall { background: none; border: 0; color: var(--s-purple, #5B21B6); font: inherit; font-weight: 700; font-size: 13.5px; padding: 8px 0; cursor: pointer; }
+.sh-rowsec .sh-row { margin: 0 -18px; padding: 0 18px 4px; }
+.sh-rowsec .sh-mini { width: 132px; }
+.sh-mini small { font-size: 11.5px; color: var(--s-muted, #6d6580); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

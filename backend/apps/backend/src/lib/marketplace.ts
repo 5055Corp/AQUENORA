@@ -227,9 +227,29 @@ export function home(listed: Listed[]) {
     .flatMap((l) => l.products.slice(0, 3).map((p) => ({ ...p, store: { handle: l.store.handle, name: l.store.name } })))
     .sort((a, b) => b.created_at.localeCompare(a.created_at))
     .slice(0, 12)
+  // A row per category on the home page: newest first, at most 2 per store so one shop doesn't fill it.
+  const rows = [...counts.keys()]
+    .map((category) => {
+      const perStore = new Map<string, number>()
+      const products = listed
+        .flatMap((l) => l.products.filter((p) => p.category === category).map((p) => ({ ...p, store: { handle: l.store.handle, name: l.store.name, country_code: l.store.country_code } })))
+        .sort((a, b) => b.created_at.localeCompare(a.created_at))
+        .filter((p) => {
+          const n = perStore.get(p.store.handle) ?? 0
+          perStore.set(p.store.handle, n + 1)
+          return n < 2
+        })
+        .slice(0, 12)
+      return { category, products }
+    })
+    .filter((r) => r.products.length > 0)
+  // Service providers taking bookings get their own row of stores.
+  const services = listed.filter((l) => l.store.bookings).map((l) => l.store).slice(0, 12)
   return {
     categories: [...counts.entries()].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count),
     featured,
     trending,
+    rows,
+    services,
   }
 }

@@ -58,6 +58,10 @@ medusaIntegrationTestRunner({
       // A new product with its category straight away.
       const pot = (await api.post("/sellers/me/products", { title: "Pot", price: 9000, category: "Home & decor", subcategory: "Kitchen & utensils" }, { headers: shop.headers })).data.product
       expect(pot).toMatchObject({ category: "Home & decor", subcategory: "Kitchen & utensils" })
+      // Home page rows: one per category, the store's bedsheets under Home.
+      const rows = (await api.get("/store/marketplace/home", opts)).data.rows as { category: string; products: { title: string }[] }[]
+      expect(rows.find((r) => r.category === "Home & decor")?.products.map((p) => p.title)).toEqual(["Black bedsheets"])
+      expect(rows.find((r) => r.category === "Food & drinks")?.products.map((p) => p.title)).toEqual(["Peanut"])
     })
 
     it("shows the seller's city, and lists service providers with services but no products", async () => {
