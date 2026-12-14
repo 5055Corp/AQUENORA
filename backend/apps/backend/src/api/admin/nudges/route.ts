@@ -9,7 +9,11 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
   res.json({ empty: shops.length, products: count("products"), services: count("services"), verify: count("verify"), last_sent_at: last || null })
 }
 
-/** POST /admin/nudges: "Remind all now". Shops reminded in the last 20 hours are skipped. */
+/**
+ * POST /admin/nudges: "Remind all now". Shops reminded in the last 20 hours are skipped.
+ * { again: true }: "Send again" the same day, in a different look (skips only shops reminded in the last hour).
+ */
 export async function POST(req: MedusaRequest, res: MedusaResponse) {
-  res.json(await sendNudges(req.scope, "now"))
+  const again = (req.body as { again?: unknown } | undefined)?.again === true
+  res.json(await sendNudges(req.scope, again ? "again" : "now"))
 }

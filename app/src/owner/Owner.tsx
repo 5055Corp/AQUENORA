@@ -197,13 +197,15 @@ function RemindCard({ say }: { say: (m: string) => void }) {
   const { data, error, setData } = useLoad(() => ownerApi.nudges(), { empty: 9, products: 4, services: 2, verify: 3, last_sent_at: null }, []);
   const [busy, setBusy] = useState(false);
   const [sure, setSure] = useState(false);
+  // Reminded in the last 20 hours: offer "Send again" (a second email in a different look), for sellers who missed it.
+  const today = !!data?.last_sent_at && Date.now() - new Date(data.last_sent_at).getTime() < 20 * 3600000;
   const send = async () => {
     setBusy(true);
     try {
-      const r = LIVE ? await ownerApi.remindAll() : { sent: data?.empty ?? 0, empty: data?.empty ?? 0 };
+      const r = LIVE ? await ownerApi.remindAll(today) : { sent: data?.empty ?? 0, empty: data?.empty ?? 0 };
       setData(d => d && { ...d, last_sent_at: new Date().toISOString() });
       const skipped = r.empty - r.sent;
-      say(r.sent ? `Reminder sent to ${r.sent} ${r.sent === 1 ? 'seller' : 'sellers'}${skipped ? ` (${skipped} already reminded today)` : ''}` : 'Everyone was already reminded today');
+      say(r.sent ? `${today ? 'Second reminder' : 'Reminder'} sent to ${r.sent} ${r.sent === 1 ? 'seller' : 'sellers'}${skipped ? ` (${skipped} reminded in the last hour)` : ''}` : today ? 'They were all reminded in the last hour. Try again later.' : 'Everyone was already reminded today');
     } catch (e) { say(errText(e)); }
     setBusy(false);
     setSure(false);
@@ -221,13 +223,14 @@ function RemindCard({ say }: { say: (m: string) => void }) {
             <span><b>{data.verify}</b>not verified yet</span>
           </div>
           <p className="ow-muted">They're emailed (and notified on their phone) on day 1, 3 and 7 after signing up: "Add your first product", "Add your first service" or "Verify your business". Sellers waiting for your check aren't reminded.{last ? ` Last reminder: ${last}.` : ''}</p>
+          {today && data.empty > 0 && <p className="ow-muted ow-again-note">Already reminded today. Some may have missed it (asleep, busy), so you can send it again: it arrives as <b>“Reminder: …”</b> in a different look so it stands out.</p>}
           {data.empty > 0 && (sure ? (
             <div className="ow-actions">
-              <button type="button" className="btn-dark btn-sm" disabled={busy} onClick={send}>{busy ? 'Sending…' : `Yes, email ${data.empty} ${data.empty === 1 ? 'seller' : 'sellers'}`}</button>
+              <button type="button" className="btn-dark btn-sm" disabled={busy} onClick={send}>{busy ? 'Sending…' : `Yes, ${today ? 'send again to' : 'email'} ${data.empty} ${data.empty === 1 ? 'seller' : 'sellers'}`}</button>
               <button type="button" className="btn-sm" onClick={() => setSure(false)}>Cancel</button>
             </div>
           ) : (
-            <button type="button" className="btn-dark btn-sm" onClick={() => setSure(true)}>Remind all now</button>
+            <button type="button" className="btn-dark btn-sm" onClick={() => setSure(true)}>{today ? '🔁 Send reminder again' : 'Remind all now'}</button>
           ))}
         </>
       )}
@@ -691,10 +694,13 @@ function SellerItem({ s, say, onChange }: { s: OwnerSeller; say: (m: string) => 
     } catch (e) { setError(errText(e)); }
     setBusy(false);
   };
-  const remind = async () => {
+  const [remindedToday, setRemindedToday] = useState(false);
+  const remind = async (again = false) => {
     try {
-      const r = LIVE ? await ownerApi.remindOne(s.id) : { sent: 1, due: true };
-      say(r.sent ? `Reminder sent to ${s.name}` : r.due ? `${s.name} was already reminded today` : `${s.name} has nothing to be reminded about`);
+      const r = LIVE ? await ownerApi.remindOne(s.id, again) : { sent: again ? 1 : 0, due: true };
+      if (r.sent) { say(again ? `Second reminder sent to ${s.name}` : `Reminder sent to ${s.name}`); setRemindedToday(false); }
+      else if (r.due) { say(again ? `${s.name} was reminded in the last hour` : `${s.name} was already reminded today`); setRemindedToday(!again); }
+      else say(`${s.name} has nothing to be reminded about`);
     } catch (e) { say(errText(e)); }
   };
   const place = [s.city, s.country_code].filter(Boolean).join(', ');
@@ -722,7 +728,9 @@ function SellerItem({ s, say, onChange }: { s: OwnerSeller; say: (m: string) => 
             <a className="btn-sm ow-act" href={`mailto:${s.email}`}>✉ Email</a>
             {s.whatsapp && <a className="btn-sm ow-act" href={`https://wa.me/${s.whatsapp}`} target="_blank" rel="noopener">WhatsApp</a>}
             <a className="btn-sm ow-act" href={`https://${s.handle}.aquenora.com`} target="_blank" rel="noopener">Open store ↗</a>
-            {(s.empty || unverified) && !paused && <button type="button" className="btn-sm ow-act" onClick={remind}>🔔 Remind</button>}
+            {(s.empty || unverified) && !paused && (remindedToday
+              ? <button type="button" className="btn-sm ow-act" onClick={() => remind(true)}>🔁 Send again</button>
+              : <button type="button" className="btn-sm ow-act" onClick={() => remind()}>🔔 Remind</button>)}
           </div>
           {!paused && <input className="field ow-text" placeholder="Reason for pausing (emailed to the seller)" value={reason} onChange={e => { setReason(e.target.value); setError(''); }} />}
           {error && <div className="form-error">{error}</div>}

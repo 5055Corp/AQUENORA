@@ -116,3 +116,4 @@
 .ow-news small { color: var(--ow-muted, #6b6680); line-height: 1.4; }
 .ow-news-subj { font-style: italic; }
 .ow-news .ow-actions { margin-top: 6px; }
+.ow-again-note { background: #fff4dc; border-radius: 10px; padding: 8px 10px; color: #78350f; }
