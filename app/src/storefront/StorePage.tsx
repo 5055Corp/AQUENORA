@@ -172,7 +172,7 @@ export async function liveStore(handle: string): Promise<StoreData> {
     rating: store.rating ?? { average: 0, count: 0 },
     location: store.city ? placeText(store.city, store.country_code === 'DI' ? '' : liveCountryName(store.country_code)) : '',
     collections: store.collections ?? [],
-    shipping: normalizeShipping({ from: null, options: store.shipping?.options ?? [] }),
+    shipping: normalizeShipping({ from: null, options: store.shipping?.options ?? [], excluded: store.shipping?.excluded ?? [] }),
     shipsFrom: store.shipping?.ships_from ?? (store.country_code === 'DI' ? null : store.country_code),
   };
 }

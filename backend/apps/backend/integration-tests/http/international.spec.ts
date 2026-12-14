@@ -92,7 +92,7 @@ medusaIntegrationTestRunner({
 
       // Buyers see the options, not the seller's ship-from address.
       const pub = (await api.get("/store/sellers/adirehouse", store)).data.store
-      expect(pub.shipping).toEqual({ ships_from: "NG", options: saved.options })
+      expect(pub.shipping).toEqual({ ships_from: "NG", options: saved.options, excluded: [] })
       expect(JSON.stringify(pub)).not.toContain("106104")
     })
 
@@ -113,6 +113,13 @@ medusaIntegrationTestRunner({
       expect(started.amount).toBe(73840)
       expect(sent.get(started.reference)).toMatchObject({ amount: 7384000, currency: "NGN", transaction_charge: 84000 })
 
+      // The seller unticks Canada: DHL still covers North America, but not Canada.
+      await api.post("/sellers/me", { shipping: { from, options: [dhl, local], excluded: ["CA"] } }, { headers })
+      expect((await err(api.post("/store/sellers/adirehouse/checkout", buyer(product.id, { shipping_option_id: "dhl" }), store))).data.message).toBe(
+        "This shop doesn't deliver to Canada yet."
+      )
+      expect((await api.get("/store/sellers/adirehouse", store)).data.store.shipping.excluded).toEqual(["CA"])
+      await api.post("/sellers/me", { shipping: { from, options: [dhl, local], excluded: [] } }, { headers })
       const paid = (await api.post("/store/payments/verify", { reference: started.reference }, store)).data
       expect(paid.checkout.shipping).toMatchObject({ name: "DHL Express Worldwide", price: 45000 })
 

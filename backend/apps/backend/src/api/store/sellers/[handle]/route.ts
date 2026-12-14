@@ -84,6 +84,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
       shipping: {
         ships_from: homeCountry({ country_code: store.country_code, shipping }),
         options: shipping?.options ?? [],
+        excluded: shipping?.excluded ?? [],
       },
       accepts_payments: paymentsBlocker({ country_code: store.country_code, paystack_subaccount_code, verification_status }) === null,
       verified: verification_status === "verified",

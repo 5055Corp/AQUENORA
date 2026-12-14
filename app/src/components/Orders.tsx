@@ -4,6 +4,7 @@ import { WORLD_BY_CODE } from '../countries';
 import { ShipmentForm } from './ShipmentForm';
 import { useStore } from '../store';
 import { PickupSettings } from './PickupSettings';
+import { WhereYouShip } from './WhereYouShip';
 import { ShippingSettings } from './ShippingSettings';
 import { OrderProblem } from './OrderProblem';
 import { Bookings } from './Bookings';
@@ -39,6 +40,7 @@ export function Orders() {
       <h1 className="h1" style={{ fontSize: h1Size }}>Orders</h1>
       {switcher}
       <ShippingSettings />
+      <WhereYouShip />
       <PickupSettings />
       <div className="filters" role="group" aria-label="Filter orders">
         {ORDER_FILTERS.map(([k, label]) => {
