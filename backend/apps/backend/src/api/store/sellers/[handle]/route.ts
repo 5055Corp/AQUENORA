@@ -1,3 +1,4 @@
+import { topSellerIds } from "../../../../lib/top-seller"
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/utils"
 import { paymentsBlocker } from "../../../../lib/checkout"
@@ -79,6 +80,8 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
       // AQUENORA's service fee, added on top of the items at checkout (the shop gets its full price).
       service_fee_percent: plan.commission_percent,
       rating: { average: rating.average, count: rating.count },
+      // Top Seller badge (verified, lots of sales and bookings, happy customers).
+      top_seller: (await topSellerIds(req.scope)).has((store as unknown as { id: string }).id),
       // Whether the Checkout button works (Paystack on, and the seller has connected a bank account).
       // Delivery options buyers can choose (the seller's ship-from address stays private).
       shipping: {

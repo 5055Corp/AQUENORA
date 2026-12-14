@@ -170,3 +170,5 @@
 .sh-heart path { fill: none; stroke: #14101c; stroke-width: 1.8; }
 .sh-heart.on path { fill: #e0245e; stroke: #e0245e; }
 .sh-backlink { margin-bottom: 8px; }
+.sh-top { margin: 0 6px 0 0; font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 999px; background: #fff4d6; color: #8a5a00; vertical-align: middle; }
+.sh-top { margin: 0 6px 0 0; font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 999px; background: #fff4d6; color: #8a5a00; vertical-align: middle; }

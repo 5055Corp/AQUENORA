@@ -118,6 +118,8 @@ export interface MarketStore {
   city?: string | null;
   /** Takes bookings (Services & bookings). */
   bookings?: boolean;
+  /** Top Seller badge. */
+  top_seller?: boolean;
   currency_code: string;
   sells_abroad: boolean;
   theme: string;
