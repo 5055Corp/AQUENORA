@@ -118,7 +118,7 @@ export function TeamLogins() {
 
 /** After signing up from a team invite: join the shop (or set up an own shop instead). */
 export function JoinTeam() {
-  const { s, live, joinTeam, skipTeamInvite } = useStore();
+  const { s, live, joinTeam, skipTeamInvite, logOut } = useStore();
   const [info, setInfo] = useState<{ shop: string; email: string } | null>(live ? null : { shop: 'Adire House', email: s.email || 'tolu@example.com' });
   const [error, setError] = useState('');
 
@@ -139,6 +139,7 @@ export function JoinTeam() {
           {info && <button type="button" className="btn-dark ob-next" disabled={s.busy} onClick={join}>{s.busy ? 'Joining…' : `Join ${info.shop}`}</button>}
         </div>
         <button type="button" className="ob-skip" onClick={skipTeamInvite}>Not now, set up my own shop</button>
+        {error && <button type="button" className="ob-skip" onClick={() => logOut()}>Log out and use a different email</button>}
       </div>
     </>
   );
