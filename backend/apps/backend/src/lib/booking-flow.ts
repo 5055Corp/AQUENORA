@@ -106,7 +106,7 @@ export async function bookingPage(c: MedusaContainer, handle: string) {
   const online = takesPayments(seller)
   return {
     shop: {
-      name: seller.name, handle: seller.handle, address: settings.address, timezone: settings.timezone, cancel_hours: settings.cancel_hours, days_ahead: settings.days_ahead, currency_code: seller.currency_code,
+      name: seller.name, handle: seller.handle, address: settings.address, where: settings.where ?? "shop", timezone: settings.timezone, cancel_hours: settings.cancel_hours, days_ahead: settings.days_ahead, currency_code: seller.currency_code,
       // How to reach the shop for "Contact to book" services.
       phone: settings.phone || null, email: settings.contact_email || null,
     },
@@ -163,6 +163,7 @@ export type StartBookingInput = {
   email: string
   phone: string
   note?: string
+  address?: string
   pay: PayChoice
   return_url: string
   marketing_opt_in?: boolean
@@ -198,6 +199,10 @@ export async function startBooking(c: MedusaContainer, handle: string, input: St
     const discount = input.discount_code?.trim()
       ? (await applyDiscount(c, { seller_id: seller.id, code: input.discount_code, email: input.email, lines: [{ id: svc.id, total: Number(svc.price) }], currency: seller.currency_code })).applied
       : null
+    // Providers who come to the customer (cleaners, mobile spas) need the address.
+    const where = settings.where ?? "shop"
+    const address = where === "shop" ? null : input.address?.trim() || null
+    if (where === "customer" && !address) throw new MedusaError(MedusaError.Types.INVALID_DATA, "Enter the address where you'd like the service.")
     const price = round2(Number(svc.price) - (discount?.amount ?? 0))
     if (discount && price <= 0) throw new MedusaError(MedusaError.Types.INVALID_DATA, "This code can't make your booking free. Please contact the shop.")
     const deposit = depositFor({ ...svc, price })
@@ -217,6 +222,7 @@ export async function startBooking(c: MedusaContainer, handle: string, input: St
       email: input.email.trim().toLowerCase(),
       phone: input.phone.trim(),
       note: input.note?.trim() || null,
+      address,
       currency_code: seller.currency_code,
       price,
       deposit,

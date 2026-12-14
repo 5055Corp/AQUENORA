@@ -12,7 +12,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
   const { booking: b, seller, settings } = await customerBooking(req.scope, id)
   const link = manageUrl(seller.handle, b.id)
   const ics = icsCalendar(`${b.service_name} · ${seller.name}`, [
-    icsEvent({ uid: b.id, start: b.starts_at, end: b.ends_at, title: `${b.service_name} · ${seller.name}`, location: settings.address, description: link ? `See or change your booking: ${link}` : undefined, cancelled: b.status === "cancelled" }),
+    icsEvent({ uid: b.id, start: b.starts_at, end: b.ends_at, title: `${b.service_name} · ${seller.name}`, location: (b as { address?: string | null }).address || settings.address, description: link ? `See or change your booking: ${link}` : undefined, cancelled: b.status === "cancelled" }),
   ])
   res.setHeader("Content-Type", "text/calendar; charset=utf-8")
   res.setHeader("Content-Disposition", `attachment; filename="booking-${seller.handle}.ics"`)

@@ -14,8 +14,18 @@ const longDate = (iso: string, tz?: string) => new Date(iso).toLocaleDateString(
 const mins = (m: number) => (m < 60 ? `${m} min` : m % 60 ? `${Math.floor(m / 60)} hr ${m % 60} min` : `${m / 60} ${m === 60 ? 'hour' : 'hours'}`);
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
+/** Demo: "where you work" from the seller's saved demo settings. */
+const demoWhere = (): 'shop' | 'customer' | 'both' => {
+  try {
+    const w = JSON.parse(localStorage.getItem('aqenora-demo-v1') ?? '{}')?.bookings?.where;
+    return w === 'customer' || w === 'both' ? w : 'shop';
+  } catch {
+    return 'shop';
+  }
+};
+
 const DEMO_PAGE = (name: string, handle: string): BookingPage => ({
-  shop: { name, handle, address: '14 Admiralty Way, Lekki, Lagos', timezone: 'Africa/Lagos', cancel_hours: 24, days_ahead: 60, currency_code: 'ngn', phone: '+234 801 234 5678', email: 'hello@example.com' },
+  shop: { name, handle, address: '14 Admiralty Way, Lekki, Lagos', where: demoWhere(), timezone: 'Africa/Lagos', cancel_hours: 24, days_ahead: 60, currency_code: 'ngn', phone: '+234 801 234 5678', email: 'hello@example.com' },
   fee_percent: 3,
   staff: [{ id: 'st1', name: 'Tolu', title: 'Senior stylist', service_ids: null }, { id: 'st2', name: 'Ada', title: 'Braids & locs', service_ids: ['d1', 'd2'] }],
   services: [
@@ -59,7 +69,9 @@ export function BookingFlow({ handle, shopName, design, fmt, onBack }: Props) {
   const [slot, setSlot] = useState('');
   const [step, setStep] = useState<'pick' | 'details'>('pick');
   const [pay, setPay] = useState<PayChoice>('deposit');
-  const [who, setWho] = useState({ name: '', email: '', phone: '', note: '', news: true });
+  const [who, setWho] = useState({ name: '', email: '', phone: '', note: '', news: true, address: '' });
+  // Either place: the customer picks (true = at their address).
+  const [atHome, setAtHome] = useState(false);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<CustomerBooking | null>(null);
   const [extras, setExtras] = useState<string[]>([]);
@@ -115,6 +127,7 @@ export function BookingFlow({ handle, shopName, design, fmt, onBack }: Props) {
 
   const book = async () => {
     if (who.name.trim().length < 2) return setError('Enter your name.');
+    if ((page?.shop.where === 'customer' || (page?.shop.where === 'both' && atHome)) && who.address.trim().length < 5) return setError('Enter the address where you’d like the service.');
     if (!/^\S+@\S+\.\S+$/.test(who.email.trim())) return setError('Enter a valid email address.');
     if (who.phone.trim().length < 7) return setError('Enter your phone number.');
     setError('');
@@ -122,10 +135,10 @@ export function BookingFlow({ handle, shopName, design, fmt, onBack }: Props) {
     try {
       if (!LIVE) {
         const paid = payNow;
-        setDone({ id: 'demo', service_name: fullName, staff_name: personName ?? team[0]?.name ?? null, duration_min: duration, starts_at: slot, ends_at: new Date(new Date(slot).getTime() + duration * 60000).toISOString(), status: 'confirmed', customer_name: who.name, currency_code: 'ngn', price: total, discount, paid, owed: total - paid, tips: 0, refund_due: 0, refunded: false, can_change: true, cancel_hours: page.shop.cancel_hours, timezone: tz, shop: { name: shopName, handle, address: page.shop.address } });
+        setDone({ id: 'demo', service_name: fullName, staff_name: personName ?? team[0]?.name ?? null, duration_min: duration, starts_at: slot, ends_at: new Date(new Date(slot).getTime() + duration * 60000).toISOString(), status: 'confirmed', customer_name: who.name, currency_code: 'ngn', price: total, discount, paid, owed: total - paid, tips: 0, refund_due: 0, refunded: false, can_change: true, cancel_hours: page.shop.cancel_hours, timezone: tz, address: page.shop.where === 'customer' || (page.shop.where === 'both' && atHome) ? who.address.trim() : null, shop: { name: shopName, handle, address: page.shop.address } });
         return;
       }
-      const r = await bookingApi.book(handle, { service_id: svc.id, starts_at: slot, name: who.name.trim(), email: who.email.trim(), phone: who.phone.trim(), note: who.note.trim() || undefined, pay, return_url: window.location.href.split('?')[0], marketing_opt_in: who.news, ...(extras.length ? { addon_ids: extras } : {}), ...(person ? { staff_id: person } : {}), ...(discount ? { discount_code: discount.code } : {}) });
+      const r = await bookingApi.book(handle, { service_id: svc.id, starts_at: slot, name: who.name.trim(), email: who.email.trim(), phone: who.phone.trim(), note: who.note.trim() || undefined, ...(page.shop.where === 'customer' || (page.shop.where === 'both' && atHome) ? { address: who.address.trim() } : {}), pay, return_url: window.location.href.split('?')[0], marketing_opt_in: who.news, ...(extras.length ? { addon_ids: extras } : {}), ...(person ? { staff_id: person } : {}), ...(discount ? { discount_code: discount.code } : {}) });
       forgetCode(handle);
       if (r.payment_url) window.location.href = r.payment_url;
       else setDone(r.booking);
@@ -230,7 +243,7 @@ export function BookingFlow({ handle, shopName, design, fmt, onBack }: Props) {
             {off > 0 && <div className="sp-total-off"><span>Discount ({discount!.code})</span><span>−{fmt(off)}</span></div>}
             {(chosen.length > 0 || off > 0) && <div className="tot"><span>Total</span><b>{fmt(total)}</b></div>}
             <div className="mute"><span>{longDate(slot, tz)}, {hm(slot, tz)} · {mins(duration)}{personName ? ` · with ${personName}` : ''}</span></div>
-            {page.shop.address && <div className="mute"><span>{page.shop.address}</span></div>}
+            {page.shop.address && page.shop.where !== 'customer' && <div className="mute"><span>{page.shop.address}</span></div>}
           </div>
           <DiscountBox handle={handle} applied={discount} onApplied={setDiscount} check={checkBooking} ink={c.cardInk} accent={c.accent} accentText={c.onAccent} fmt={fmt} />
           {svc.pay_choices.length > 1 && (
@@ -248,6 +261,15 @@ export function BookingFlow({ handle, shopName, design, fmt, onBack }: Props) {
           <input className="bf-field" placeholder="Full name" autoComplete="name" value={who.name} onChange={e => setWho({ ...who, name: e.target.value })} />
           <input className="bf-field" placeholder="Email" type="email" autoComplete="email" value={who.email} onChange={e => setWho({ ...who, email: e.target.value })} />
           <input className="bf-field" placeholder="Phone (WhatsApp if you have it)" type="tel" autoComplete="tel" value={who.phone} onChange={e => setWho({ ...who, phone: e.target.value })} />
+          {page.shop.where === 'both' && (
+            <div className="bf-where" role="radiogroup" aria-label="Where">
+              <button type="button" role="radio" aria-checked={!atHome} className={!atHome ? 'on' : ''} style={!atHome ? { borderColor: c.accent, background: tint(c.accent) } : undefined} onClick={() => setAtHome(false)}>At {shopName}{page.shop.address ? <small>{page.shop.address}</small> : null}</button>
+              <button type="button" role="radio" aria-checked={atHome} className={atHome ? 'on' : ''} style={atHome ? { borderColor: c.accent, background: tint(c.accent) } : undefined} onClick={() => setAtHome(true)}>At my place<small>They come to you</small></button>
+            </div>
+          )}
+          {(page.shop.where === 'customer' || (page.shop.where === 'both' && atHome)) && (
+            <textarea className="bf-field" rows={2} placeholder="Your address (street, area, city) and any landmarks" autoComplete="street-address" value={who.address} onChange={e => setWho({ ...who, address: e.target.value })} />
+          )}
           <textarea className="bf-field" rows={2} placeholder="Anything they should know? (optional)" value={who.note} onChange={e => setWho({ ...who, note: e.target.value })} />
           <label className="bf-check"><input type="checkbox" checked={who.news} onChange={e => setWho({ ...who, news: e.target.checked })} /> Send me news and offers from {shopName}</label>
           <div className="bf-sum">
@@ -311,7 +333,7 @@ function Confirmed({ b, fmt, c }: { b: CustomerBooking; fmt: (n: number) => stri
       <p>We've emailed your confirmation, with a link to change, cancel or pay the rest.</p>
       <div className="bf-sum">
         <div><span>{b.service_name}</span><b>{longDate(b.starts_at, b.timezone)}</b></div>
-        <div className="mute"><span>{hm(b.starts_at, b.timezone)} – {hm(b.ends_at, b.timezone)}</span><span>{b.shop.address}</span></div>
+        <div className="mute"><span>{hm(b.starts_at, b.timezone)} – {hm(b.ends_at, b.timezone)}</span><span>{b.address || b.shop.address}</span></div>
         <div className="tot"><span>Paid</span><b>{fmt(b.paid)}</b></div>
         {b.owed > 0 && <div><span>To pay at the appointment</span><span>{fmt(b.owed)}</span></div>}
       </div>
@@ -374,7 +396,7 @@ export function ManageBooking({ token, reference, design, fmt, onBack }: { token
       <span className={'bf-status ' + b.status}>{b.status === 'confirmed' ? '✓ Booked' : b.status === 'cancelled' ? 'Cancelled' : b.status === 'completed' ? 'Done' : b.status === 'pending' ? 'Waiting for payment' : 'Missed'}</span>
       <h2 className="bf-h" style={{ fontFamily: c.heading }}>{b.service_name}</h2>
       {b.staff_name && <p className="bf-with">with {b.staff_name}</p>}
-      <p className="bf-mute">{longDate(b.starts_at, b.timezone)} · {hm(b.starts_at, b.timezone)} – {hm(b.ends_at, b.timezone)}{b.shop.address ? ` · ${b.shop.address}` : ''}</p>
+      <p className="bf-mute">{longDate(b.starts_at, b.timezone)} · {hm(b.starts_at, b.timezone)} – {hm(b.ends_at, b.timezone)}{(b.address || b.shop.address) ? ` · ${b.address || b.shop.address}` : ''}</p>
       <div className="bf-sum">
         {b.discount && <div className="sp-total-off"><span>Discount ({b.discount.code})</span><span>−{fmt(b.discount.amount)}</span></div>}
         <div><span>Total</span><span>{fmt(b.price)}</span></div>
