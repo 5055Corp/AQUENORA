@@ -97,6 +97,7 @@ medusaIntegrationTestRunner({
       expect((await api.post("/sellers/me", { shipping: { from, options: [], cutoff: "14:00" } }, { headers })).data.seller.shipping.cutoff).toBe("14:00")
       expect(await bad({ from, options: [], cutoff: "2pm" })).toBe(400)
       await api.post("/sellers/me", { shipping: { from, options: [dhl, local] } }, { headers })
+      await api.post("/sellers/me", { shipping: { from, options: [dhl, local] } }, { headers })
 
       // Buyers see the options, not the seller's ship-from address.
       const pub = (await api.get("/store/sellers/adirehouse", store)).data.store
