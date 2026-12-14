@@ -1,19 +1,12 @@
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
-import { SELLER_MODULE } from "../../../modules/seller"
-import type SellerModuleService from "../../../modules/seller/service"
+import { ownerSellers, SELLER_FILTERS, type SellerFilter } from "../../../lib/owner-sellers"
 
-/** GET /admin/sellers?q=adire: find stores by name, web address or email (newest first, 30 at most). */
+/**
+ * GET /admin/sellers?q=adire&filter=new|unverified|pending|empty|pro|paused
+ * Stores (newest first, 100 at most) with city, category, products, orders and WhatsApp.
+ */
 export async function GET(req: MedusaRequest, res: MedusaResponse) {
-  const sellers = req.scope.resolve<SellerModuleService>(SELLER_MODULE)
-  const q = String(req.query.q ?? "").trim().toLowerCase().slice(0, 80)
-  const like = { $ilike: `%${q.replace(/[%_\\]/g, (c) => `\\${c}`)}%` }
-  const rows = await sellers.listSellers(
-    (q ? { $or: [{ name: like }, { handle: like }, { email: like }] } : {}) as never,
-    {
-      select: ["id", "name", "handle", "email", "country_code", "verification_status", "suspended_at", "suspend_reason", "pro_paid_until", "created_at"],
-      order: { created_at: "DESC" },
-      take: 30,
-    }
-  )
-  res.json({ sellers: rows })
+  const q = String(req.query.q ?? "").slice(0, 80)
+  const filter = (SELLER_FILTERS as readonly string[]).includes(String(req.query.filter)) ? (String(req.query.filter) as SellerFilter) : "all"
+  res.json(await ownerSellers(req.scope, q, filter))
 }
