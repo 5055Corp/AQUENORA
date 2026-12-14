@@ -8,6 +8,12 @@ import { BookingEmailSchema, BookingSettingsSchema } from "../../lib/bookings"
 import { PickupSchema } from "../../modules/seller/pickup"
 import { ShippingSchema } from "../../modules/seller/shipping"
 
+/** The shop's rate card: up to 3 images. */
+export const RateCardSchema = z
+  .array(z.string().url().max(600))
+  .max(3, "A rate card can have up to 3 pictures.")
+  .refine((urls) => urls.every(isOwnFileUrl), "Upload pictures through AQUENORA first.")
+
 const shopName = z.string().trim().min(1, "Shop name is required").max(80)
 const handle = z
   .string()
@@ -55,6 +61,7 @@ export const UpdateSellerSchema = z
     country_code: z.enum(SELLER_COUNTRIES),
     city: city.nullable(),
     size_guide: SizeGuideSchema.nullable(),
+    rate_card: RateCardSchema.nullable(),
     sells_abroad: z.boolean(),
     theme: z.enum(["harmattan", "lagos", "savanna"]),
     accent: z.enum(["terracotta", "leaf", "indigo", "hibiscus"]),
@@ -87,6 +94,13 @@ const money = z.number().min(0).max(1_000_000_000)
 const productImages = z
   .array(z.string().url().max(600))
   .max(5, "A product can have up to 5 photos.")
+  .refine((urls) => urls.every(isOwnFileUrl), "Upload photos through AQUENORA first.")
+  .refine((urls) => new Set(urls).size === urls.length, "The same photo is in the list twice.")
+
+/** Photos on a booking package: up to 5, uploaded through AQUENORA. */
+const serviceImages = z
+  .array(z.string().url().max(600))
+  .max(5, "A package can have up to 5 photos.")
   .refine((urls) => urls.every(isOwnFileUrl), "Upload photos through AQUENORA first.")
   .refine((urls) => new Set(urls).size === urls.length, "The same photo is in the list twice.")
 
@@ -435,6 +449,7 @@ const serviceFields = {
   /** "contact": shown on the booking page, but customers get in touch to book. */
   payment: z.enum(["deposit", "full", "none", "contact"]),
   addons: z.array(addonSchema).max(15, "Up to 15 add-ons"),
+  images: serviceImages.nullable(),
   deposit_type: z.enum(["fixed", "percent"]),
   deposit_value: z.number().min(0).max(1_000_000_000),
   active: z.boolean(),
@@ -445,7 +460,7 @@ const depositOk = (s: { payment?: string; deposit_type?: string; deposit_value?:
 const percentOk = (s: { deposit_type?: string; deposit_value?: number }) => s.deposit_type !== "percent" || (s.deposit_value ?? 0) <= 100
 export const CreateServiceSchema = z
   .object(serviceFields)
-  .partial({ description: true, deposit_type: true, deposit_value: true, active: true, sort: true, addons: true })
+  .partial({ description: true, deposit_type: true, deposit_value: true, active: true, sort: true, addons: true, images: true })
   .strict()
   .refine((s) => s.payment !== "deposit" || (s.deposit_value ?? 0) > 0, { message: "Set the deposit amount", path: ["deposit_value"] })
   .refine(percentOk, { message: "A deposit can't be more than 100%", path: ["deposit_value"] })

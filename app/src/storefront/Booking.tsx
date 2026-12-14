@@ -1,12 +1,13 @@
 // The customer side of bookings: book (service → day → time → details → pay), and their own booking page
 // (from the email link): pay the rest, tip, change, cancel, add to calendar.
-import { useEffect, useMemo, useState } from 'react';
+import { PhotoViewer } from './PhotoViewer';
+import { useEffect, useMemo, useState, Fragment } from 'react';
 import { bookingApi, LIVE, reviewApi, type BookingPage, type CustomerBooking, type PayChoice, type AppliedDiscount, type PublicReview } from '../api';
 import { ReviewItem, Stars, summarize } from './Reviews';
 import { checkCode, DiscountBox, forgetCode } from './Discount';
 import { cardTextOf, STORE_FONTS, type StoreDesign } from '../design';
 
-type Props = { handle: string; shopName: string; design: StoreDesign; fmt: (n: number) => string; onBack: () => void };
+type Props = { handle: string; shopName: string; design: StoreDesign; fmt: (n: number) => string; onBack: () => void; /** Open with this service chosen (from the store page). */ startService?: string };
 const DAY = 86400000;
 const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const hm = (iso: string, tz?: string) => new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: tz });
@@ -24,7 +25,7 @@ const demoWhere = (): 'shop' | 'customer' | 'both' => {
   }
 };
 
-const DEMO_PAGE = (name: string, handle: string): BookingPage => ({
+export const DEMO_PAGE = (name: string, handle: string): BookingPage => ({
   shop: { name, handle, address: '14 Admiralty Way, Lekki, Lagos', where: demoWhere(), timezone: 'Africa/Lagos', cancel_hours: 24, days_ahead: 60, currency_code: 'ngn', phone: '+234 801 234 5678', email: 'hello@example.com' },
   fee_percent: 3,
   staff: [{ id: 'st1', name: 'Tolu', title: 'Senior stylist', service_ids: null }, { id: 'st2', name: 'Ada', title: 'Braids & locs', service_ids: ['d1', 'd2'] }],
@@ -58,11 +59,12 @@ const DEMO_BOOKING_REVIEWS: PublicReview[] = [
   { id: 'br3', rating: 4, body: 'Lovely result, I waited 15 minutes past my time.', name: 'Funmi O.', photo: null, item_title: 'Silk press', source: 'booking', product_ids: [], service_id: 'd1', staff_name: 'Tolu', posted_at: new Date(Date.now() - 20 * 86400000).toISOString(), reply: null, replied_at: null },
 ];
 
-export function BookingFlow({ handle, shopName, design, fmt, onBack }: Props) {
+export function BookingFlow({ handle, shopName, design, fmt, onBack, startService }: Props) {
   const c = useColours(design);
   const [page, setPage] = useState<BookingPage | null>(LIVE ? null : DEMO_PAGE(shopName, handle));
   const [error, setError] = useState('');
-  const [svcId, setSvcId] = useState('');
+  const [svcId, setSvcId] = useState(startService ?? '');
+  const [viewing, setViewing] = useState<{ images: string[]; start: number; title: string } | null>(null);
   const days = useMemo(() => Array.from({ length: Math.min(page?.shop.days_ahead ?? 30, 30) }, (_, i) => new Date(Date.now() + i * DAY)), [page]);
   const [date, setDate] = useState(() => ymd(new Date(Date.now() + DAY)));
   const [slots, setSlots] = useState<string[] | null>(null);
@@ -165,16 +167,34 @@ export function BookingFlow({ handle, shopName, design, fmt, onBack }: Props) {
               )}
             </div>
           )}
+          {!!page.shop.rate_card?.length && (
+            <button type="button" className="bf-ratecard" onClick={() => setViewing({ images: page.shop.rate_card!, start: 0, title: 'Rate card' })}>
+              <img src={page.shop.rate_card[0]} alt="" />
+              <span><b>See our rate card</b><small>Prices and packages</small></span>
+              <span aria-hidden="true">›</span>
+            </button>
+          )}
           <div className="bf-step">1 · Choose a service</div>
           {page.services.map(s => (
-            <button type="button" key={s.id} className={'bf-opt' + (s.id === svc.id ? ' on' : '')} style={s.id === svc.id ? { borderColor: c.accent, background: tint(c.accent) } : undefined} onClick={() => setSvcId(s.id)}>
+            <Fragment key={s.id}>
+            <button type="button" className={'bf-opt' + (s.id === svc.id ? ' on' : '') + (s.images?.length ? ' has-pic' : '')} style={s.id === svc.id ? { borderColor: c.accent, background: tint(c.accent) } : undefined} onClick={() => setSvcId(s.id)}>
+              {!!s.images?.length && <img className="bf-opt-pic" src={s.images[0]} alt="" />}
               <span><b>{s.name}</b>
                 {ratingFor(s.id) && <small className="bf-svc-rating">★ {ratingFor(s.id)!.average.toFixed(1)} ({ratingFor(s.id)!.count})</small>}
                 {s.description && <small className="bf-desc">{s.description}</small>}
                 <small>{s.payment === 'contact' ? 'Contact to book' : mins(s.duration_min)}</small></span>
               <b className="bf-price">{s.payment === 'contact' ? (s.price > 0 ? <><small>from</small>{fmt(s.price)}</> : <small>Ask for a price</small>) : fmt(s.price)}</b>
             </button>
+            {s.id === svc.id && !!s.images?.length && (
+              <div className="bf-pics" aria-label={`Photos of ${s.name}`}>
+                {s.images.map((url, k) => (
+                  <button type="button" key={url} onClick={() => setViewing({ images: s.images!, start: k, title: s.name })}><img src={url} alt={`${s.name}, photo ${k + 1}`} /></button>
+                ))}
+              </div>
+            )}
+            </Fragment>
           ))}
+          {viewing && <PhotoViewer images={viewing.images} start={viewing.start} title={viewing.title} onClose={() => setViewing(null)} />}
           {contact ? (
             <ContactToBook c={c} shop={page.shop} service={svc.name} />
           ) : (<>

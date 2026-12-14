@@ -1,3 +1,4 @@
+import { Packages } from './Packages';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { IOS_APP } from '../native';
 import { DEMO_REVIEWS, ReviewInvitePage, ShopReviews, Stars, summarize } from './Reviews';
@@ -501,6 +502,7 @@ export function Store({ data, embedded }: { data: StoreData; embedded?: Embedded
   const orderReference = () => { const r = new URLSearchParams(window.location.search).get('reference'); return r && !r.startsWith('aqb_') ? r : null; };
   const [paid, setPaid] = useState<Paid | null>(() => (!embedded && orderReference() ? { kind: 'checking' } : null));
   // Bookings: /book (or ?book=1) opens the booking page; ?booking=<token> is a customer's own booking.
+  const [bookService, setBookService] = useState<string | undefined>(undefined);
   const [bookOpen, setBookOpen] = useState(() => !embedded && (/^\/book\/?$/.test(window.location.pathname) || new URLSearchParams(window.location.search).has('book')));
   const [bookingToken, setBookingToken] = useState(() => (embedded ? '' : new URLSearchParams(window.location.search).get('booking') ?? ''));
   // ?review=<token>: the customer's "How was it?" page (from their email).
@@ -522,6 +524,7 @@ export function Store({ data, embedded }: { data: StoreData; embedded?: Embedded
   };
   const closeBooking = () => {
     setBookOpen(false);
+    setBookService(undefined);
     setBookingToken('');
     const url = new URL(window.location.href);
     ['book', 'booking', 'reference', 'trxref'].forEach(k => url.searchParams.delete(k));
@@ -734,7 +737,7 @@ export function Store({ data, embedded }: { data: StoreData; embedded?: Embedded
     return <ManageBooking token={bookingToken} reference={ref?.startsWith('aqb_') ? ref : null} design={d} fmt={fmt} onBack={closeBooking} />;
   }
   if (bookOpen) {
-    return <BookingFlow handle={data.handle} shopName={data.name} design={d} fmt={fmt} onBack={closeBooking} />;
+    return <BookingFlow handle={data.handle} shopName={data.name} design={d} fmt={fmt} onBack={closeBooking} startService={bookService} />;
   }
   if (tracking) {
     return <TrackOrder token={tracking} design={d} shopName={data.name} verified={data.verified} fmt={fmt} onBack={closeTracking} />;
@@ -769,6 +772,7 @@ export function Store({ data, embedded }: { data: StoreData; embedded?: Embedded
                 <span>Book an appointment</span><span aria-hidden="true">›</span>
               </button>
             )}
+            {data.bookings && <Packages handle={data.handle} shopName={data.name} design={d} fmt={fmt} onBook={id => { setBookService(id); setBookOpen(true); window.scrollTo(0, 0); }} />}
             {usedCollections.length > 0 && (
               <div className="sp-tabs" role="tablist" aria-label="Collections">
                 {[{ id: 'all', name: 'All' }, ...usedCollections].map(c => (
@@ -778,7 +782,7 @@ export function Store({ data, embedded }: { data: StoreData; embedded?: Embedded
                 ))}
               </div>
             )}
-            <div className="sp-sortbar">
+            {data.items.length > 0 && <div className="sp-sortbar">
               <span>{shown.length} {shown.length === 1 ? 'product' : 'products'}</span>
               <label className="sp-sort" style={{ color: d.colors.text, borderColor: d.colors.text + '33' }}>
                 <span className="sr-only">Sort</span>
@@ -788,7 +792,7 @@ export function Store({ data, embedded }: { data: StoreData; embedded?: Embedded
                   <option value="high">Price: high to low</option>
                 </select>
               </label>
-            </div>
+            </div>}
           </div>
         ) : null}
         design={d}

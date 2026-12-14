@@ -60,6 +60,7 @@ function fromSeller(se: ApiSeller): Partial<State> {
     design: se.design ?? null,
     pickup: se.pickup ?? null,
     sizeGuide: se.size_guide ?? null,
+    rateCard: se.rate_card ?? [],
     shipping: se.shipping ?? null,
     payout: se.payout ?? null,
     paystack: !!se.paystack_subaccount_code,
@@ -227,6 +228,18 @@ function useStoreValue(settings: Settings) {
       return '';
     } catch (e) {
       return e instanceof Error ? e.message : 'Could not save the size guide.';
+    }
+  };
+
+  /** Saves the rate card pictures (empty list = no rate card). Returns an error message, or ''. */
+  const saveRateCard = async (images: string[]): Promise<string> => {
+    if (!LIVE) { set({ rateCard: images }); return ''; }
+    try {
+      const { seller } = await api.updateMe(s.token, { rate_card: images.length ? images : null });
+      set({ rateCard: seller.rate_card ?? [] });
+      return '';
+    } catch (e) {
+      return e instanceof Error ? e.message : 'Could not save the rate card.';
     }
   };
 
@@ -939,7 +952,7 @@ function useStoreValue(settings: Settings) {
     pickup, savePickup, savePayout,
     s, set, settings, toast, flash, isMobile, framed, country, fmt, fromUsd, slug, shopNameShown, storeUrl,
     products, toggleHelp, advanceOrder, copyLink, shareWhatsApp, startOver,
-    design, setDesign, planInfo, refreshPlan, startTrial, requestUpgrade, setAutoRenew, connectDomain, checkDomain, removeDomain, live: LIVE, submitAuth, confirmDevice, resendDeviceCode, finishOnboarding, addProduct, importProducts, setProductCost, publishDesign, logOut, deleteAccount, setListed, saveCity, saveSizeGuide, retryLoad, joinTeam, skipTeamInvite, submitVerification, disputeAction, setCollections, saveBookings, saveBookingEmail,
+    design, setDesign, planInfo, refreshPlan, startTrial, requestUpgrade, setAutoRenew, connectDomain, checkDomain, removeDomain, live: LIVE, submitAuth, confirmDevice, resendDeviceCode, finishOnboarding, addProduct, importProducts, setProductCost, publishDesign, logOut, deleteAccount, setListed, saveCity, saveSizeGuide, saveRateCard, retryLoad, joinTeam, skipTeamInvite, submitVerification, disputeAction, setCollections, saveBookings, saveBookingEmail,
     showHints: settings.showHelpHints,
     h1Size: isMobile ? '30px' : '40px',
   };

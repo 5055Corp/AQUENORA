@@ -1,4 +1,5 @@
 // Business → booking tools: services and opening hours, calendar sync, and the "Appointment booked" email.
+import { PhotoStrip } from './PhotoStrip';
 import { useEffect, useState } from 'react';
 import { api, type BookingEmail, type BookingSettings, type Service, type ServiceInput } from '../api';
 import { useStore } from '../store';
@@ -60,7 +61,7 @@ export function ServicesAndHours() {
             <span className="biz-row-text">
               <b>{svc.name}{svc.active ? '' : ' (hidden)'}</b>
               <small>{svc.payment === 'contact' ? 'Contact to book' : <>{minutes(svc.duration_min)} · {svc.payment === 'full' ? 'pay in full online' : svc.payment === 'none' ? 'pay at the appointment' : `deposit ${fmt(svc.deposit)}`}</>}
-                {svc.addons?.length ? ` · ${svc.addons.length} add-on${svc.addons.length === 1 ? '' : 's'}` : ''}</small>
+                {svc.addons?.length ? ` · ${svc.addons.length} add-on${svc.addons.length === 1 ? '' : 's'}` : ''}{svc.images?.length ? ` · ${svc.images.length} photo${svc.images.length === 1 ? '' : 's'}` : ''}</small>
             </span>
             <b className="biz-price">{svc.payment === 'contact' && !svc.price ? 'Ask' : fmt(svc.price)}</b>
           </button>
@@ -163,6 +164,9 @@ function ServiceForm({ service, onDone, onDelete }: { service: Service | null; o
       <div className="card biz-card">
         <label className="biz-field"><span>Name</span><input className="field" value={f.name ?? ''} maxLength={80} placeholder="e.g. Knotless braids" onChange={e => set({ name: e.target.value })} /></label>
         <label className="biz-field"><span>Short description</span><textarea className="field" rows={2} maxLength={600} value={f.description ?? ''} placeholder="e.g. Mid-back length, hair included. Come with clean hair." onChange={e => set({ description: e.target.value })} /></label>
+        <div className="biz-field svc-photos">
+          <PhotoStrip images={f.images ?? []} label="Photos (samples of your work, or this package's rate card)" crop={false} onChange={images => { set({ images }); return ''; }} />
+        </div>
         <span className="biz-field"><span>How long it takes</span></span>
         <div className="biz-two">
           <label className="biz-field biz-unit"><input className="field" inputMode="decimal" aria-label="Hours" value={Math.floor((f.duration_min ?? 0) / 60) || ''} placeholder="0"

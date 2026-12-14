@@ -233,6 +233,7 @@ export type ServiceRow = {
   deposit_value: number
   active: boolean
   sort: number
+  images?: string[] | null
 }
 
 const round2 = (n: number) => Math.round(n * 100) / 100
@@ -410,6 +411,7 @@ export function serviceView(s: ServiceRow) {
     deposit_value: Number(s.deposit_value),
     deposit: depositFor(s),
     addons: (s.addons ?? []).map((a) => ({ id: a.id, name: a.name, price: Number(a.price), duration_min: a.duration_min })),
+    images: s.images ?? [],
     active: s.active,
     sort: s.sort,
   }

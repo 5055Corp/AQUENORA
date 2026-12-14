@@ -1,5 +1,6 @@
 // The Business tab: running, promoting and growing the business. Store design lives here too.
 // Booking tools only show for service providers (bookings switched on).
+import { PhotoStrip } from './PhotoStrip';
 import { useEffect, useState, type ReactNode } from 'react';
 import { api, type Audience, type CampaignSchedule, type EmailAllowance } from '../api';
 import { IOS_APP, SELL_PRO_HERE, shareLink } from '../native';
@@ -11,7 +12,7 @@ import { Reviews } from './BusinessReviews';
 import { Discounts } from './BusinessDiscounts';
 import { TeamLogins } from './TeamLogins';
 
-type View = 'hub' | 'logins' | 'blasts' | 'auto' | 'share' | 'services' | 'hours' | 'team' | 'invite' | 'reviews' | 'discounts' | 'forms' | 'sizes';
+type View = 'hub' | 'ratecard' | 'logins' | 'blasts' | 'auto' | 'share' | 'services' | 'hours' | 'team' | 'invite' | 'reviews' | 'discounts' | 'forms' | 'sizes';
 
 /** The booking page: <shop>/book, or ?shop=x&book=1 before the shop has its own address. */
 export const bookingUrl = (storeUrl: string) => (storeUrl.includes('?') ? `${storeUrl}&book=1` : `${storeUrl.replace(/\/$/, '')}/book`);
@@ -37,6 +38,7 @@ export const ICON: Record<string, ReactNode> = {
   ruler: <><rect x="2.5" y="8" width="19" height="8" rx="1.5" /><path d="M6.5 8v3M10.5 8v4M14.5 8v3M18 8v4" /></>,
   box: <><path d="M3.5 7.5L12 3l8.5 4.5v9L12 21l-8.5-4.5z" /><path d="M3.5 7.5L12 12l8.5-4.5M12 12v9" /></>,
   key: <><circle cx="8" cy="15" r="4" /><path d="M11 12l8.5-8.5M16 7l2.5 2.5M14 9l2 2" /></>,
+  card: <><rect x="4" y="3" width="16" height="18" rx="2" /><path d="M8 8h8M8 12h8M8 16h5" /></>,
   gift: <><rect x="3" y="8" width="18" height="13" rx="2" /><path d="M12 8v13M3 12h18M12 8S10.5 3 8 3.8 8.5 8 12 8zm0 0s1.5-5 4-4.2S15.5 8 12 8z" /></>,
 };
 export const Icon = ({ k, size = 22 }: { k: string; size?: number }) => (
@@ -65,6 +67,7 @@ export function Business() {
   useEffect(() => { window.scrollTo(0, 0); }, [view]);
 
   const back = <button type="button" className="biz-back" onClick={() => setView('hub')}>‹ Business</button>;
+  if (view === 'ratecard') return <>{back}<RateCardEditor /></>;
   if (view === 'logins') return <>{back}<TeamLogins /></>;
   if (view === 'blasts') return <>{back}<EmailBlasts allowance={allowance} /></>;
   if (view === 'auto') return <>{back}<BookingEmailEditor /></>;
@@ -112,6 +115,7 @@ export function Business() {
             <Row icon="bookings" title="Services" sub="What customers can book, prices and add-ons" onClick={() => setView('services')} />
             <Row icon="clock" title="Working hours & time off" sub="Opening hours, breaks, days off" onClick={() => setView('hours')} />
             <Row icon="team" title="Team" sub={s.bookings?.staff?.length ? `${s.bookings.staff.length} ${s.bookings.staff.length === 1 ? 'person' : 'people'} customers can book` : 'Add stylists customers can book'} onClick={() => setView('team')} />
+            <Row icon="card" title="Rate card" sub={s.rateCard.length ? 'Shown on your store and booking page' : 'Add your price list picture'} onClick={() => setView('ratecard')} />
             <Row icon="link" title="Booking link" sub={bookLink} onClick={() => setView('share')} />
           </div>
         </>
@@ -359,6 +363,22 @@ function ShareStore() {
           <p className="biz-note">Customers pick a service and a free time, and pay a deposit or in full.</p>
         </div>
       )}
+    </div>
+  );
+}
+
+/** Business → Rate card: the price list picture(s) shown on the store and booking page. */
+function RateCardEditor() {
+  const { s, h1Size, saveRateCard, flash } = useStore();
+  return (
+    <div className="biz">
+      <h1 className="h1" style={{ fontSize: h1Size }}>Rate card</h1>
+      <p className="biz-sub">Upload your price list (a picture or screenshot of your rate card). Customers see it on your store and booking page, with a button to book.</p>
+      <div className="card biz-card">
+        <PhotoStrip images={s.rateCard} label="Rate card pictures" max={3} crop={false} addLabel="Add picture"
+          onChange={async images => { const err = await saveRateCard(images); if (!err) flash(images.length ? 'Rate card saved' : 'Rate card removed'); return err; }} />
+      </div>
+      <p className="ctl-note">Tip: also add photos to each service (Services → a service → Photos) so customers can see examples before booking.</p>
     </div>
   );
 }

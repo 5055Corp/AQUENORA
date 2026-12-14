@@ -253,6 +253,28 @@ medusaIntegrationTestRunner({
       expect((await api.get(`/bookings/${booked.token}/calendar`)).data).toContain("LOCATION:5 Bourdillon Road\\, Ikoyi")
     })
 
+    it("photographers: photos on each package and a rate card on the store and booking page", async () => {
+      const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+      const { headers, store } = await setup()
+      await api.post("/sellers/me", { booking_settings: settings }, { headers })
+      const up = async () => (await api.post("/sellers/me/uploads", { kind: "product", mime_type: "image/png", data: PNG }, { headers })).data.url as string
+      const [card, s1, s2] = [await up(), await up(), await up()]
+      const shoot = (await api.post("/sellers/me/services", { name: "Birthday shoot (10 edited photos)", duration_min: 90, price: 60000, payment: "none", images: [s1, s2] }, { headers })).data.service
+      expect(shoot.images).toEqual([s1, s2])
+      expect((await err(api.post("/sellers/me/services", { name: "Bad", duration_min: 60, price: 1, payment: "none", images: ["https://evil.example/x.png"] }, { headers }))).status).toBe(400)
+      expect((await err(api.post(`/sellers/me/services/${shoot.id}`, { images: [s1, s1] }, { headers }))).status).toBe(400)
+      expect((await api.post(`/sellers/me/services/${shoot.id}`, { images: [s2] }, { headers })).data.service.images).toEqual([s2])
+      await api.post("/sellers/me", { rate_card: [card] }, { headers })
+      expect((await err(api.post("/sellers/me", { rate_card: [card, s1, s2, card] }, { headers }))).status).toBe(400)
+      expect((await api.get("/sellers/me", { headers })).data.seller.rate_card).toEqual([card])
+      expect((await api.get("/store/sellers/glowbyada", store)).data.store.rate_card).toEqual([card])
+      const page = (await api.get("/store/sellers/glowbyada/booking", store)).data
+      expect(page.shop.rate_card).toEqual([card])
+      expect(page.services[0].images).toEqual([s2])
+      await api.post("/sellers/me", { rate_card: null }, { headers })
+      expect((await api.get("/store/sellers/glowbyada/booking", store)).data.shop.rate_card).toEqual([])
+    })
+
     it("shows the store's booking button only with bookings on and a service to book", async () => {
       const { headers, store } = await setup()
       const flag = async () => (await api.get("/store/sellers/glowbyada", store)).data.store.bookings

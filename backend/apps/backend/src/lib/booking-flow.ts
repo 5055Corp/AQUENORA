@@ -109,6 +109,8 @@ export async function bookingPage(c: MedusaContainer, handle: string) {
       name: seller.name, handle: seller.handle, address: settings.address, where: settings.where ?? "shop", timezone: settings.timezone, cancel_hours: settings.cancel_hours, days_ahead: settings.days_ahead, currency_code: seller.currency_code,
       // How to reach the shop for "Contact to book" services.
       phone: settings.phone || null, email: settings.contact_email || null,
+      // The shop's rate card (price list pictures), if it has one.
+      rate_card: ((seller as unknown as { rate_card?: string[] | null }).rate_card ?? []),
     },
     fee_percent: await feePercent(c),
     // Who customers can choose (salons with a team). Empty for a one-person business.
