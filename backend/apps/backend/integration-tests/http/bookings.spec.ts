@@ -5,6 +5,7 @@ import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 import { Modules } from "@medusajs/framework/utils"
 import { sendBookingReminders } from "../../src/lib/booking-reminders"
 import { BookingSettingsSchema, freeSlots } from "../../src/lib/bookings"
+import { tamper } from "../helpers/tamper"
 
 jest.setTimeout(120 * 1000)
 const password = "supersecret123"
@@ -138,7 +139,7 @@ medusaIntegrationTestRunner({
       // Paying twice (webhook + return) records it once.
       await api.post("/store/booking-payments/verify", { reference: ref }, store)
       expect((await api.get(`/store/bookings/${token}`, store)).data.booking.paid).toBe(10000)
-      expect((await err(api.get(`/store/bookings/${token.slice(0, -2)}xx`, store))).status).toBe(404)
+      expect((await err(api.get(`/store/bookings/${tamper(token)}`, store))).status).toBe(404)
 
       // Pay the rest online: ₦35,000 + ₦1,050.
       const rest = (await api.post(`/store/bookings/${token}`, { action: "pay_balance", return_url: "https://glowbyada.aquenora.test/" }, store)).data
@@ -192,7 +193,7 @@ medusaIntegrationTestRunner({
       const ics = await api.get(`/bookings/${token}/calendar`)
       expect(ics.headers["content-type"]).toContain("text/calendar")
       expect(ics.data).toContain("SUMMARY:Haircut · Glow by Ada")
-      expect((await err(api.get(`/bookings/${token.slice(0, -2)}xx/calendar`))).status).toBe(404)
+      expect((await err(api.get(`/bookings/${tamper(token)}/calendar`))).status).toBe(404)
 
       // The provider's private feed for Google / Apple Calendar; a new link stops the old one.
       const { url } = (await api.post("/sellers/me/booking-calendar", {}, { headers })).data

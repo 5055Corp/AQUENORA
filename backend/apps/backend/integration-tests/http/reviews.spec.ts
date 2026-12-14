@@ -4,6 +4,7 @@ import { createSellerOrderWorkflow } from "../../src/workflows/create-seller-ord
 import { moderateReviewWorkflow } from "../../src/workflows/reviews"
 import { sendReviewRequests } from "../../src/lib/review-requests"
 import { reviewToken } from "../../src/lib/reviews"
+import { tamper } from "../helpers/tamper"
 
 jest.setTimeout(120 * 1000)
 const password = "supersecret123"
@@ -61,7 +62,7 @@ medusaIntegrationTestRunner({
       expect(await sendReviewRequests(getContainer(), Date.now() + 26 * 3600000)).toBe(0)
 
       const token = tokenFrom(mail.data.text)
-      expect((await err(api.get(`/store/reviews/${token.slice(0, -2)}xx`, store))).status).toBe(404)
+      expect((await err(api.get(`/store/reviews/${tamper(token)}`, store))).status).toBe(404)
       const page = (await api.get(`/store/reviews/${token}`, store)).data
       expect(page).toMatchObject({ shop: { name: "Adaeze Ankara House", handle }, review: { status: "asked", source: "order", item_title: "Ankara gown", suggested_name: "Ngozi A." } })
 
