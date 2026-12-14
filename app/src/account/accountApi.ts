@@ -102,8 +102,12 @@ export async function sellerAuth(email: string, password: string, signup: boolea
 }
 
 /** Emails a link to choose a new password (works for shopping and selling). */
-export const requestPasswordReset = (email: string) =>
-  call<unknown>('/auth/customer/emailpass/reset-password', { body: { identifier: email } });
+export const requestPasswordReset = async (email: string) => {
+  // The same link works for shopping and selling. If this is AQUENORA's admin login, its own reset
+  // link (for the admin website) is sent too; for everyone else that request does nothing.
+  fetch(`${API_URL}/auth/user/emailpass/reset-password`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ identifier: email }) }).catch(() => {});
+  return call<unknown>('/auth/customer/emailpass/reset-password', { body: { identifier: email } });
+};
 
 export const setNewPassword = (token: string, password: string) =>
   call<unknown>('/auth/customer/emailpass/update', { token, body: { password } });

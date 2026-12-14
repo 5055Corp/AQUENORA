@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { OwnerArea } from './Owner';
-import { ownerSignIn, ownerToken } from './ownerApi';
+import { OwnerError, ownerSignIn, ownerToken } from './ownerApi';
 import { goToSide } from '../side';
 
 // There is no owner button anywhere. Signing in on the normal login screen with AQUENORA's admin
@@ -8,13 +8,16 @@ import { goToSide } from '../side';
 
 const EVENT = 'aq-owner-changed';
 
-/** True if this is an AQUENORA admin login (it's then saved on this device). */
-export async function tryOwnerSignIn(email: string, password: string): Promise<boolean> {
+/**
+ * 'ok' if this is an AQUENORA admin login (it's then saved on this device), 'no' if it isn't,
+ * 'unreachable' if the admin login couldn't be checked at all (no connection, or the server refused this app).
+ */
+export async function tryOwnerSignIn(email: string, password: string): Promise<'ok' | 'no' | 'unreachable'> {
   try {
     await ownerSignIn(email, password);
-    return true;
-  } catch {
-    return false;
+    return 'ok';
+  } catch (e) {
+    return e instanceof OwnerError && e.status === 0 ? 'unreachable' : 'no';
   }
 }
 

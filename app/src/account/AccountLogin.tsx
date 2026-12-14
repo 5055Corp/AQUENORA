@@ -60,8 +60,11 @@ export function AccountLogin({ startSeller, onShopper, onSeller, onBack, initial
     } catch (err) {
       // AQUENORA's own admin login opens the owner area instead (nothing to see for anyone else).
       // The admin email is checked exactly as typed (and in lower case), the same way the web admin does.
-      if (!signup && (await tryOwnerSignIn(email.trim(), password))) return openOwnerArea();
-      setError(err instanceof Error ? err.message : 'Something went wrong. Please try again.');
+      const owner = signup ? 'no' : await tryOwnerSignIn(email.trim(), password);
+      if (owner === 'ok') return openOwnerArea();
+      setError(owner === 'unreachable' && err instanceof Error && /match/i.test(err.message)
+        ? "Couldn't check the AQUENORA admin login from this app. If this is the admin login, try again in a minute or use app.aquenora.com in Safari."
+        : err instanceof Error ? err.message : 'Something went wrong. Please try again.');
       setBusy(false);
     }
   };
