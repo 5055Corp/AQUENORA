@@ -465,7 +465,13 @@ export const CreateServiceSchema = z
   .refine((s) => s.payment !== "deposit" || (s.deposit_value ?? 0) > 0, { message: "Set the deposit amount", path: ["deposit_value"] })
   .refine(percentOk, { message: "A deposit can't be more than 100%", path: ["deposit_value"] })
 export type CreateServiceBody = z.infer<typeof CreateServiceSchema>
-export const UpdateServiceSchema = z.object(serviceFields).partial().strict().refine(depositOk, { message: "Set the deposit amount", path: ["deposit_value"] }).refine(percentOk, { message: "A deposit can't be more than 100%", path: ["deposit_value"] })
+// Editing sends the service back: its read-only parts (id, the worked-out deposit, pay_choices) are ignored.
+const dropReadOnly = (v: unknown) => {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return v
+  const { id: _id, deposit: _deposit, pay_choices: _pay, seller_id: _seller, created_at: _c, updated_at: _u, ...rest } = v as Record<string, unknown>
+  return rest
+}
+export const UpdateServiceSchema = z.preprocess(dropReadOnly, z.object(serviceFields).partial().strict().refine(depositOk, { message: "Set the deposit amount", path: ["deposit_value"] }).refine(percentOk, { message: "A deposit can't be more than 100%", path: ["deposit_value"] }))
 export type UpdateServiceBody = z.infer<typeof UpdateServiceSchema>
 
 const returnUrl = z.string().url().max(500).refine((u) => /^https?:\/\//.test(u), "Invalid return address")

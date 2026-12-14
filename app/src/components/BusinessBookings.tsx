@@ -135,7 +135,12 @@ function ServiceForm({ service, onDone, onDelete }: { service: Service | null; o
     if (f.addons?.some(a => !a.name.trim())) return setError('Name each add-on, or remove the empty one.');
     setBusy(true);
     try {
-      const body: ServiceInput = { ...f, name: f.name.trim(), description: f.description?.trim() || null, price: f.price || 0, addons: (f.addons ?? []).map(a => ({ ...a, name: a.name.trim() })) };
+      // Only what can be changed (an edited service also carries its id and worked-out deposit).
+      const body: ServiceInput = {
+        name: f.name.trim(), description: f.description?.trim() || null, duration_min: f.duration_min, price: f.price || 0,
+        payment: f.payment, deposit_type: f.deposit_type, deposit_value: f.deposit_value, active: f.active, images: f.images ?? [],
+        addons: (f.addons ?? []).map(a => ({ ...(a.id ? { id: a.id } : {}), name: a.name.trim(), price: a.price, duration_min: a.duration_min })),
+      };
       let saved: Service;
       if (!live) {
         const price = f.price ?? 0;
