@@ -842,6 +842,11 @@ export function Store({ data, embedded }: { data: StoreData; embedded?: Embedded
                     {paid.shipping ? `${data.name} will send your order with ${paid.shipping.name} and share the tracking number.` : `${data.name} will contact you about delivery.`} A receipt from Paystack is in your email.
                   </p>
                 )}
+                {data.design.social.whatsapp && (
+                  <a className="sp-wa" href={`https://wa.me/${data.design.social.whatsapp}?text=${encodeURIComponent(`Hi ${data.name}, I just paid for order #${paid.orderNo}`)}`} target="_blank" rel="noreferrer">
+                    Contact {data.name} on WhatsApp
+                  </a>
+                )}
                 {paid.trackToken && !embedded && (
                   <button type="button" className="sp-checkout" style={{ background: d.colors.accent, color: d.colors.accent_text, opacity: 1 }} onClick={() => { openTracking(paid.trackToken!); setPaid(null); }}>
                     {paid.downloads ? 'Download my files' : 'Track my order'}

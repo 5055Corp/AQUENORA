@@ -31,6 +31,8 @@ export function renderOrderConfirmation(input: {
   /** Some items are downloads (got from the order page); digitalOnly: nothing to deliver. */
   downloads?: boolean
   digitalOnly?: boolean
+  /** The shop's WhatsApp number (digits with country code), for a "Contact shop on WhatsApp" button. */
+  whatsapp?: string | null
 }) {
   const total = input.items.reduce((a, i) => a + i.quantity * i.unit_price, 0) - (input.discount?.amount ?? 0) + (input.shipping?.price ?? 0) + (input.serviceFee ?? 0)
   const first = input.buyerName.trim().split(/\s+/)[0] || "there"
@@ -42,6 +44,9 @@ export function renderOrderConfirmation(input: {
     : input.pickup
       ? `${input.shopName} will let you know when it's ready to pick up.`
       : `${input.shopName} is packing your order and will send it soon.`
+  const wa = input.whatsapp && /^\d{7,15}$/.test(input.whatsapp)
+    ? `https://wa.me/${input.whatsapp}?text=${encodeURIComponent(`Hi ${input.shopName}, about my order #${input.orderNo}`)}`
+    : null
   const lines = input.items.map((i) => `${i.quantity} × ${i.title}: ${money(i.quantity * i.unit_price, input.currency)}${i.note ? `\n   Your note: ${i.note}` : ""}`)
   const text = `Hi ${first},
 
@@ -52,7 +57,9 @@ Total paid: ${money(total, input.currency)}
 
 ${next}
 ${input.trackUrl ? (input.downloads ? `\nDownload your files: ${input.trackUrl}\n` : `\nTrack your order: ${input.trackUrl}\n`) : ""}
-Questions about your order? Reply to this email and the AQUENORA team will help.
+${wa ? `Contact ${input.shopName} on WhatsApp: ${wa}
+
+` : ""}Questions about your order? Reply to this email and the AQUENORA team will help.
 
 AQUENORA. Illuminating possibilities. Connecting the world.`
   const rows = input.items
@@ -67,6 +74,7 @@ AQUENORA. Illuminating possibilities. Connecting the world.`
 <table style="width:100%;border-collapse:collapse;border-top:1px solid #eee;border-bottom:1px solid #eee;">${rows}${input.discount ? `<tr><td style="padding:8px 0;font-size:14px;color:#1d6b3a;">Discount (${escape(input.discount.code)})</td><td style="padding:8px 0;text-align:right;font-size:14px;color:#1d6b3a;">-${money(input.discount.amount, input.currency)}</td></tr>` : ""}${input.shipping ? `<tr><td style="padding:8px 0;font-size:14px;color:#6b645a;">${escape(input.shipping.name)}</td><td style="padding:8px 0;text-align:right;font-size:14px;color:#6b645a;">${money(input.shipping.price, input.currency)}</td></tr>` : ""}${input.serviceFee ? `<tr><td style="padding:8px 0;font-size:14px;color:#6b645a;">Service fee</td><td style="padding:8px 0;text-align:right;font-size:14px;color:#6b645a;">${money(input.serviceFee, input.currency)}</td></tr>` : ""}</table>
 <p style="font-size:16px;font-weight:700;text-align:right;margin:12px 0 20px;">Total paid: ${money(total, input.currency)}</p>
 ${input.trackUrl ? `<p style="text-align:center;margin:0 0 18px;"><a href="${escape(input.trackUrl)}" style="display:inline-block;background:#5B21B6;color:#fff;text-decoration:none;font-weight:700;padding:13px 26px;border-radius:999px;">${input.downloads ? "Download my files" : "Track my order"}</a></p>` : ""}
+${wa ? `<p style="text-align:center;margin:0 0 18px;"><a href="${escape(wa)}" style="display:inline-block;background:#25D366;color:#fff;text-decoration:none;font-weight:700;padding:12px 24px;border-radius:999px;">Contact ${escape(input.shopName)} on WhatsApp</a></p>` : ""}
 <p style="font-size:13px;line-height:1.5;color:#6b645a;margin:0;">Questions about your order? Reply to this email and the AQUENORA team will help.</p>
 </div>
 <p style="text-align:center;font-size:11px;letter-spacing:3px;color:#7a7368;margin:16px 0 0;">AQUENORA</p>
