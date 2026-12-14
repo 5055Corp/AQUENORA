@@ -68,7 +68,7 @@ export const ownerApi = {
   moderateReview: (id: string, action: 'hide' | 'keep') => call(`/admin/review-reports/${id}`, { body: { action } }),
   reviewReport: (id: string, action: 'hide' | 'dismiss', reason?: string) => call(`/admin/reports/${id}`, { body: { action, ...(reason ? { reason } : {}) } }),
   sellers: (q: string) => call<{ sellers: OwnerSeller[] }>(`/admin/sellers?q=${encodeURIComponent(q)}`),
-  nudges: () => call<{ empty: number; last_sent_at: string | null }>('/admin/nudges'),
+  nudges: () => call<{ empty: number; products: number; services: number; verify: number; last_sent_at: string | null }>('/admin/nudges'),
   remindAll: () => call<{ sent: number; empty: number }>('/admin/nudges', { body: {} }),
   suspend: (id: string, suspend: boolean, reason?: string) => call(`/admin/sellers/${id}/suspend`, { body: { suspend, ...(reason ? { reason } : {}) } }),
   /** Opens a verification document (private) in a new tab. */
