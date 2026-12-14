@@ -18,7 +18,7 @@ export async function POST(req: MedusaRequest<ReviewVerificationBody>, res: Medu
     input: { seller_id: req.params.id, decision: req.validatedBody.decision, reason: req.validatedBody.reason },
   })
   await pushToSeller(req.scope, req.params.id, result.approved
-    ? { title: "You're verified ✓", body: "Your store can now take payments. Share your link and start selling!", tab: "home" }
+    ? { title: "Congratulations, you're verified 🎉", body: "Your store can now take payments. Share your link and start selling!", tab: "home" }
     : { title: "Your verification needs a fix", body: "Open the app to see what to change and send it again.", tab: "settings" })
   res.json({ approved: result.approved })
 }
