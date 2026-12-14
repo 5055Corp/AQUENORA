@@ -10,12 +10,13 @@ import { Team, WorkingHours } from './BusinessTeam';
 import { Reviews } from './BusinessReviews';
 import { Discounts } from './BusinessDiscounts';
 
-type View = 'hub' | 'blasts' | 'auto' | 'share' | 'services' | 'hours' | 'team' | 'invite' | 'reviews' | 'discounts';
+type View = 'hub' | 'blasts' | 'auto' | 'share' | 'services' | 'hours' | 'team' | 'invite' | 'reviews' | 'discounts' | 'forms';
 
 /** The booking page: <shop>/book, or ?shop=x&book=1 before the shop has its own address. */
 export const bookingUrl = (storeUrl: string) => (storeUrl.includes('?') ? `${storeUrl}&book=1` : `${storeUrl.replace(/\/$/, '')}/book`);
 
 import { defaultBookingSettings } from '../bookings';
+import { ShippingForms } from './ShippingForms';
 export { defaultBookingSettings };
 
 /** Thin line icons, the same style as the menu. */
@@ -31,6 +32,7 @@ export const ICON: Record<string, ReactNode> = {
   share: <><circle cx="18" cy="5" r="2.5" /><circle cx="6" cy="12" r="2.5" /><circle cx="18" cy="19" r="2.5" /><path d="M8.2 10.8l7.6-4.4M8.2 13.2l7.6 4.4" /></>,
   star: <><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z" /></>,
   tag: <><path d="M3.5 12.2V4.5a1 1 0 011-1h7.7l8.3 8.3a1.5 1.5 0 010 2.1l-6.2 6.2a1.5 1.5 0 01-2.1 0z" /><circle cx="8" cy="8" r="1.4" /></>,
+  box: <><path d="M3.5 7.5L12 3l8.5 4.5v9L12 21l-8.5-4.5z" /><path d="M3.5 7.5L12 12l8.5-4.5M12 12v9" /></>,
   gift: <><rect x="3" y="8" width="18" height="13" rx="2" /><path d="M12 8v13M3 12h18M12 8S10.5 3 8 3.8 8.5 8 12 8zm0 0s1.5-5 4-4.2S15.5 8 12 8z" /></>,
 };
 export const Icon = ({ k, size = 22 }: { k: string; size?: number }) => (
@@ -67,6 +69,7 @@ export function Business() {
   if (view === 'reviews') return <>{back}<Reviews /></>;
   if (view === 'discounts') return <Discounts onBack={() => setView('hub')} />;
   if (view === 'share') return <>{back}<ShareStore /></>;
+  if (view === 'forms') return <>{back}<ShippingForms /></>;
   if (view === 'invite') return <>{back}<h1 className="h1" style={{ fontSize: h1Size }}>Invite a seller</h1><InviteCard /></>;
 
   const used = allowance ? allowance.used_this_month / Math.max(1, allowance.free_per_month) : 0;
@@ -121,6 +124,7 @@ export function Business() {
       <div className="biz-list">
         <Row icon="star" title="Reviews" sub="What customers say, your replies" onClick={() => setView('reviews')} />
         <Row icon="design" title="Store design" sub="Colours, fonts, banner, logo" onClick={() => set({ tab: 'design', designed: true })} />
+        <Row icon="box" title="Shipping forms" sub="DHL, FedEx, UPS or GIG layout · PDF or 4×6 label" onClick={() => setView('forms')} />
         <Row icon="share" title="Share my store" sub="Link, WhatsApp, Instagram" onClick={() => setView('share')} />
         <Row icon="gift" title={IOS_APP ? 'Invite other sellers' : 'Invite a seller'} sub={IOS_APP ? 'Send your link to sellers you know' : 'You both get a free Pro month'} onClick={() => setView('invite')} />
       </div>

@@ -43,6 +43,53 @@ export interface Shipping {
   options: ShippingOption[];
   /** Countries the seller doesn't deliver to, even though an option covers their continent. */
   excluded?: string[];
+  /** How the printable shipping form looks (Business → Shipping forms). */
+  form?: ShippingForm;
+}
+
+export type FormLayout = 'dhl' | 'fedex' | 'ups' | 'gig' | 'plain';
+export interface ShippingForm {
+  layout: FormLayout;
+  /** A4 page, or a 4×6 inch label. */
+  paper: 'a4' | 'label';
+  fields: { values: boolean; phone: boolean; email: boolean; dropoff: boolean; signature: boolean };
+  /** Your store logo at the top. */
+  logo: boolean;
+  /** A line printed at the bottom (e.g. "Handle with care"). */
+  note: string;
+  /** "Shipping form PDF" straight from each new order. */
+  ready: boolean;
+}
+
+export const FORM_LAYOUTS: Record<FormLayout, { name: string; band: string; ink: string }> = {
+  dhl: { name: 'DHL', band: '#FFCC00', ink: '#D40511' },
+  fedex: { name: 'FedEx', band: '#4D148C', ink: '#FFFFFF' },
+  ups: { name: 'UPS', band: '#351C15', ink: '#FFB500' },
+  gig: { name: 'GIG Logistics', band: '#E30613', ink: '#FFFFFF' },
+  plain: { name: 'Plain', band: '#111111', ink: '#FFFFFF' },
+};
+
+export const DEFAULT_FORM: ShippingForm = {
+  layout: 'plain',
+  paper: 'a4',
+  fields: { values: true, phone: true, email: true, dropoff: true, signature: true },
+  logo: true,
+  note: '',
+  ready: false,
+};
+
+export function normalizeForm(raw: unknown): ShippingForm {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Partial<ShippingForm>;
+  const f = (r.fields && typeof r.fields === 'object' ? r.fields : {}) as Partial<ShippingForm['fields']>;
+  const b = (v: unknown, d: boolean) => (typeof v === 'boolean' ? v : d);
+  return {
+    layout: r.layout && r.layout in FORM_LAYOUTS ? r.layout : DEFAULT_FORM.layout,
+    paper: r.paper === 'label' ? 'label' : 'a4',
+    fields: { values: b(f.values, true), phone: b(f.phone, true), email: b(f.email, true), dropoff: b(f.dropoff, true), signature: b(f.signature, true) },
+    logo: b(r.logo, true),
+    note: typeof r.note === 'string' ? r.note.slice(0, 200) : '',
+    ready: b(r.ready, false),
+  };
 }
 
 /** Ready-made names for common services; the seller can change them. */
@@ -84,7 +131,7 @@ export function normalizeShipping(raw: unknown): Shipping {
     }];
   });
   const excluded = (Array.isArray(r.excluded) ? r.excluded : []).filter((c): c is string => typeof c === 'string' && WORLD_BY_CODE.has(c));
-  return { from, options, ...(excluded.length ? { excluded } : {}) };
+  return { from, options, ...(excluded.length ? { excluded } : {}), ...(r.form ? { form: normalizeForm(r.form) } : {}) };
 }
 
 /** Country the seller ships from: their business country, or (sellers abroad) their ship-from address. */

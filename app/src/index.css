@@ -1191,3 +1191,31 @@ button.ob-photo { width: 100%; cursor: pointer; font: inherit; font-family: var(
 .wys-cont li input { width: 18px; height: 18px; accent-color: var(--ink); flex: none; }
 .wys-all { font-size: 13px; margin-bottom: 6px; }
 .wys-actions { justify-content: flex-end; margin-top: 12px; }
+
+/* Business → Shipping forms */
+.sf-prev { margin: 6px auto 4px; background: #fff; border: 1px solid var(--line-soft, #e6e1d8); border-radius: 8px; overflow: hidden; box-shadow: 0 4px 14px rgba(0,0,0,.08); }
+.sf-prev.a4 { width: 150px; height: 212px; }
+.sf-prev.label { width: 120px; height: 180px; }
+.sf-prev-band { padding: 8px 10px; font-weight: 800; font-size: 14px; display: flex; justify-content: space-between; align-items: baseline; }
+.sf-prev-band small { font-weight: 400; font-size: 9px; opacity: .85; }
+.sf-prev-body { padding: 10px; display: flex; flex-direction: column; gap: 7px; }
+.sf-prev-body img { max-height: 22px; max-width: 70px; object-fit: contain; align-self: flex-start; }
+.sf-prev-body b { font-size: 11px; color: #111; }
+.sf-prev-body i { display: block; height: 22px; border: 1px solid #ccc; border-radius: 2px; }
+.sf-prev-body i.short { width: 60%; }
+.sf-prev-body em { font-size: 9px; font-style: normal; font-weight: 700; color: #111; }
+.sf-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.sf-chips button { display: inline-flex; align-items: center; gap: 6px; }
+.sf-dot { width: 12px; height: 12px; border-radius: 999px; border: 1px solid rgba(0,0,0,.15); }
+.sf-fields { display: flex; flex-direction: column; }
+.sf-field { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line-soft, #eee); cursor: pointer; }
+.sf-field:first-child { border-top: 0; }
+.sf-field span { display: flex; flex-direction: column; }
+.sf-field small { color: var(--muted); font-size: 12.5px; }
+.sf-note { margin: 16px 0 12px; }
+.sf-note-input { font: inherit; font-size: 15px; font-weight: 400; padding: 12px 14px; border-radius: 10px; width: 100%; box-sizing: border-box; }
+.sf-actions { display: flex; justify-content: space-between; gap: 10px; margin: 16px 0 8px; align-items: center; }
+.sf-chips button { font: inherit; font-size: 14px; font-weight: 600; padding: 9px 14px; border-radius: 999px; border: 1.5px solid var(--dash, #d8d2c6); background: var(--card, #fff); color: var(--ink); cursor: pointer; min-height: 40px; }
+.sf-chips button.on { background: var(--ink); color: var(--bg, #fff); border-color: var(--ink); }
+.sf-actions .btn-dark { padding: 12px 30px; border-radius: 999px; font-size: 15px; }
+.sf-actions .btn-dark:disabled { opacity: .45; }

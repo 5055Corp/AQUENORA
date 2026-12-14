@@ -46,6 +46,21 @@ export const ShippingSchema = z
     options: z.array(ShippingOption).max(20),
     // Countries the seller doesn't deliver to, even though an option covers their continent.
     excluded: z.array(country).max(250).optional(),
+    // How the printable shipping form looks (Business → Shipping forms).
+    form: z
+      .object({
+        layout: z.enum(["dhl", "fedex", "ups", "gig", "plain"]),
+        paper: z.enum(["a4", "label"]),
+        fields: z
+          .object({ values: z.boolean(), phone: z.boolean(), email: z.boolean(), dropoff: z.boolean(), signature: z.boolean() })
+          .strict(),
+        logo: z.boolean(),
+        note: text(200),
+        // "Shipping form PDF" straight from each new order.
+        ready: z.boolean(),
+      })
+      .strict()
+      .optional(),
   })
   .strict()
   .refine((s) => new Set(s.options.map((o) => o.id)).size === s.options.length, "Each delivery option needs its own id")

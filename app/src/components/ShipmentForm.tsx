@@ -3,6 +3,29 @@ import { WORLD_BY_CODE } from '../countries';
 import type { Order } from '../data';
 import { CARRIERS, type Carrier } from '../shipping';
 import { useStore } from '../store';
+import { DEFAULT_FORM } from '../shipping';
+import { buildShipmentPdf, deliverPdf, printPdf } from '../shipmentPdf';
+
+/** Makes an order's shipping form PDF with the seller's Shipping forms settings. */
+export function useOrderPdf() {
+  const { shipping, s, country, design, fromUsd, flash } = useStore();
+  return async (order: Order, how: 'save' | 'print' = 'save') => {
+    try {
+      const doc = await buildShipmentPdf({
+        order, form: shipping.form ?? DEFAULT_FORM, from: shipping.from,
+        homeCode: country.id === 'DI' ? shipping.from?.country ?? '' : country.id,
+        currency: country.id === 'DI' ? 'USD' : WORLD_BY_CODE.get(country.id)?.currency ?? 'NGN',
+        shop: { name: s.shopName, email: s.email, logo: design.logo ?? null },
+        fallbackAmount: order.amount ?? fromUsd(order.usd),
+      });
+      const no = order.id.length > 8 ? order.id.slice(-6).toUpperCase() : order.id;
+      if (how === 'print') printPdf(doc);
+      else await deliverPdf(doc, `Shipping form ${no} - ${order.name}.pdf`);
+    } catch {
+      flash('Could not make the PDF. Please try again.');
+    }
+  };
+}
 
 const countryName = (code?: string | null) => (code ? WORLD_BY_CODE.get(code.toUpperCase())?.name ?? code : '');
 
@@ -17,6 +40,8 @@ function Lines({ rows }: { rows: (string | null | undefined)[] }) {
  */
 export function ShipmentForm({ order, onClose }: { order: Order; onClose: () => void }) {
   const { shipping, s, country, fmt, fromUsd } = useStore();
+  const pdf = useOrderPdf();
+  const [making, setMaking] = useState(false);
   const closeRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     closeRef.current?.focus();
@@ -46,7 +71,8 @@ export function ShipmentForm({ order, onClose }: { order: Order; onClose: () => 
   return (
     <div className="sheet-overlay" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
       <div className="sheet-bar no-print">
-        <button type="button" className="btn-dark btn-sm" onClick={() => window.print()}>Print or save as PDF</button>
+        <button type="button" className="btn-dark btn-sm" disabled={making} onClick={async () => { setMaking(true); await pdf(order); setMaking(false); }}>{making ? 'Making PDF…' : 'Download PDF'}</button>
+        <button type="button" className="btn-sm pickup-edit" onClick={() => pdf(order, 'print')}>Print</button>
         <button type="button" ref={closeRef} className="btn-sm pickup-edit" onClick={onClose}>Close</button>
       </div>
       <article className="sheet">

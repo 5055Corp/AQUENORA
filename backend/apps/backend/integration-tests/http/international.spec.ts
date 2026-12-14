@@ -89,6 +89,11 @@ medusaIntegrationTestRunner({
       expect(await bad({ from, options: [dhl, dhl] })).toBe(400)
       expect(await bad({ from: { ...from, country: "XX" }, options: [] })).toBe(400)
       expect(await bad({ from, options: [{ ...dhl, carrier: "pigeon" }] })).toBe(400)
+      // Shipping form settings save with the rest.
+      const form = { layout: "dhl", paper: "label", fields: { values: true, phone: true, email: false, dropoff: true, signature: false }, logo: true, note: "Fragile", ready: true }
+      expect((await api.post("/sellers/me", { shipping: { from, options: [dhl, local], form } }, { headers })).data.seller.shipping.form).toEqual(form)
+      expect(await bad({ from, options: [], form: { ...form, layout: "pigeon" } })).toBe(400)
+      await api.post("/sellers/me", { shipping: { from, options: [dhl, local] } }, { headers })
 
       // Buyers see the options, not the seller's ship-from address.
       const pub = (await api.get("/store/sellers/adirehouse", store)).data.store

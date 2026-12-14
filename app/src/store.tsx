@@ -846,6 +846,9 @@ function useStoreValue(settings: Settings) {
     const clean: Shipping = {
       from: next.from && { ...next.from, name: next.from.name.trim(), address: next.from.address.trim(), city: next.from.city.trim(), region: next.from.region.trim(), postal_code: next.from.postal_code.trim(), phone: next.from.phone.trim() },
       options: next.options.map(o => ({ ...o, name: o.name.trim(), days: o.days.trim(), continents: o.zone === 'domestic' ? [] : o.continents })),
+      // Unticked countries (Where you ship) and the shipping form settings ride along.
+      ...(next.excluded ? { excluded: next.excluded } : {}),
+      ...(next.form ? { form: { ...next.form, note: next.form.note.trim() } } : {}),
     };
     if (!LIVE) {
       set({ shipping: clean });
