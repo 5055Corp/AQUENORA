@@ -47,6 +47,17 @@ medusaIntegrationTestRunner({
       const admin = { authorization: `Bearer ${(await api.post("/auth/user/emailpass", { email: "owner@aquenora.com", password })).data.token}` }
 
       expect(await api.get("/admin/nudges").then(() => 200, (e) => e.response.status)).toBe(401)
+      // Visits across AQUENORA: store pages and the shopping home.
+      const key = await getContainer().resolve(Modules.API_KEY).createApiKeys({ title: "t", type: "publishable", created_by: "t" })
+      const store = { headers: { "x-publishable-api-key": key.token } }
+      await api.post("/store/sellers/adirehouse/visit", { source: "whatsapp" }, store)
+      await api.post("/store/sellers/adirehouse/visit", { source: "instagram" }, store)
+      await api.post("/store/marketplace/visit", {}, store)
+      const visits = (await api.get("/admin/visits", { headers: admin })).data
+      expect(visits).toMatchObject({ stores: { total: 2 }, shop_home: { total: 1 }, top_stores: [{ handle: "adirehouse", visits: 2 }] })
+      expect(visits.days).toHaveLength(14)
+      expect(visits.sources.map((x: { name: string }) => x.name).sort()).toEqual(["instagram", "whatsapp"])
+      expect(await api.get("/admin/visits").then(() => 200, (e) => e.response.status)).toBe(401)
       expect((await api.get("/admin/nudges", { headers: admin })).data).toEqual({ empty: 1, products: 1, services: 0, verify: 0, last_sent_at: null })
 
       // Shops younger than an hour aren't reminded yet.

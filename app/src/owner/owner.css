@@ -88,3 +88,12 @@
 .ow-seller small + small { display: block; }
 .ow-actions-row { display: flex; flex-wrap: wrap; gap: 8px; }
 .ow-act { text-decoration: none; display: inline-flex; align-items: center; border: 1.5px solid #d9d2ea; border-radius: 999px; padding: 7px 12px; font-size: 13px; font-weight: 700; color: #14101c; background: #fff; cursor: pointer; font-family: inherit; }
+.ow-stacks { display: grid; grid-template-columns: repeat(14, 1fr); gap: 4px; height: 90px; margin-top: 10px; }
+.ow-stack { display: flex; flex-direction: column; justify-content: flex-end; background: #f4f0fc; border-radius: 4px; overflow: hidden; }
+.ow-stack em { display: block; width: 100%; }
+.ow-k-store { background: #7c5cd6; }
+.ow-k-shop { background: #cdbcf2; }
+.ow-legend { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #6d6580; margin-top: 6px; }
+.ow-legend b { display: inline-block; width: 10px; height: 10px; border-radius: 2px; }
+.ow-legend b + b, .ow-legend b:nth-of-type(2) { margin-left: 8px; }
+.ow-sub { font-size: 13px; margin: 14px 0 8px; color: #6d6580; font-weight: 700; }

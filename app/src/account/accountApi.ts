@@ -173,6 +173,17 @@ const EMPTY_HOME: ShopHome = { categories: [], featured: [], trending: [] };
 // for digital goods bought inside an app. They're sold on shops' web pages instead.
 const noDigital = <T extends { digital?: boolean }>(list: T[]) => (IOS_APP ? list.filter(p => !p.digital) : list);
 
+/** Counts one visit to the shopping home per browser per day (only a number is kept). */
+export function countShopVisit() {
+  if (!LIVE) return;
+  const today = new Date().toISOString().slice(0, 10);
+  try {
+    if (localStorage.getItem('aquenora-shop-visit') === today) return;
+    localStorage.setItem('aquenora-shop-visit', today);
+  } catch { /* storage unavailable: count anyway */ }
+  call('/store/marketplace/visit', { method: 'POST', body: {} }).catch(() => {});
+}
+
 export const shopHome = (): Promise<ShopHome> =>
   LIVE
     ? call<ShopHome>('/store/marketplace/home').then(h => ({

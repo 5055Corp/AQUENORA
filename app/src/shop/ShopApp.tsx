@@ -8,7 +8,7 @@ import { goToSide } from '../side';
 import { Mark } from '../components/Logo';
 import { AccountLogin } from '../account/AccountLogin';
 import {
-  loadShopper, myOrders, saveShopper, shopHome, shopSearch,
+  countShopVisit, loadShopper, myOrders, saveShopper, shopHome, shopSearch,
   type MarketProduct, type MarketStore, type SearchResult, type Shopper, type ShopHome, type ShopperOrder,
 } from '../account/accountApi';
 import { designOf, liveStore, Store, type StoreData } from '../storefront/StorePage';
@@ -215,6 +215,7 @@ function Home({ onSearch, onCategory, onStore, onSell }: {
   const saved = useSaved();
   const load = useCallback(() => {
     setError('');
+    countShopVisit();
     shopHome().then(setData, e => setError(e instanceof Error ? e.message : 'Could not load AQUENORA.'));
   }, []);
   useEffect(() => { load(); }, [load]);

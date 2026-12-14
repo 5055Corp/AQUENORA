@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { LIVE } from '../api';
 import {
   FULL_ADMIN_URL, ownerApi, ownerSignOut,
-  type Money, type Overview, type OwnerDispute, type OwnerReport, type OwnerReviewReport, type OwnerSeller, type SellerFilter,
+  type Money, type Overview, type Visits, type OwnerDispute, type OwnerReport, type OwnerReviewReport, type OwnerSeller, type SellerFilter,
 } from './ownerApi';
 import { DEMO_DISPUTES, DEMO_OVERVIEW, DEMO_REPORTS, DEMO_REVIEW_REPORTS, DEMO_SELLERS } from './demo';
 import './owner.css';
@@ -97,6 +97,7 @@ function OverviewTab({ onTodo, say }: { onTodo: () => void; say: (m: string) => 
               <span><b>{o.sellers.suspended}</b>paused</span>
             </div>
           </section>
+          <VisitsCard />
           <RemindCard say={say} />
           <HelpCard say={say} />
           {!!o.signups?.length && <Signups days={o.signups} />}
@@ -175,6 +176,60 @@ function RemindCard({ say }: { say: (m: string) => void }) {
           ) : (
             <button type="button" className="btn-dark btn-sm" onClick={() => setSure(true)}>Remind all now</button>
           ))}
+        </>
+      )}
+    </section>
+  );
+}
+
+const SOURCE_NAMES: Record<string, string> = { whatsapp: 'WhatsApp', instagram: 'Instagram', facebook: 'Facebook', tiktok: 'TikTok', google: 'Google', aquenora: 'AQUENORA shopping', direct: 'Typed or saved link', other: 'Other sites' };
+const DEMO_VISITS: Visits = {
+  days: Array.from({ length: 14 }, (_, i) => new Date(Date.now() - (13 - i) * 86400000).toISOString().slice(0, 10)),
+  stores: { by_day: [120, 98, 143, 160, 151, 132, 170, 188, 176, 205, 230, 214, 248, 262], total: 2497 },
+  shop_home: { by_day: [40, 35, 52, 61, 58, 49, 66, 72, 70, 81, 95, 88, 102, 110], total: 979 },
+  sources: [{ name: 'whatsapp', count: 1104 }, { name: 'instagram', count: 642 }, { name: 'aquenora', count: 391 }, { name: 'direct', count: 230 }, { name: 'tiktok', count: 130 }],
+  top_stores: [{ name: 'Adire House', handle: 'adirehouse', visits: 612 }, { name: "Grocery's & foods stores", handle: 'grocery', visits: 431 }, { name: 'Crown & Strands', handle: 'crownstrands', visits: 388 }],
+};
+
+/** Visits to store pages and to the shopping home (counts only), the last 14 days. */
+function VisitsCard() {
+  const { data: v, error } = useLoad(() => ownerApi.visits(14), DEMO_VISITS, []);
+  if (error) return <section className="ow-card"><h3>Visits</h3><div className="form-error">{error}</div></section>;
+  if (!v) return null;
+  const max = Math.max(1, ...v.stores.by_day.map((n, i) => n + v.shop_home.by_day[i]));
+  const totalSources = v.sources.reduce((a, s) => a + s.count, 0) || 1;
+  return (
+    <section className="ow-card">
+      <h3>Visits, last 14 days</h3>
+      <div className="ow-row-stats ow-3">
+        <span><b>{(v.stores.total + v.shop_home.total).toLocaleString()}</b>total</span>
+        <span><b>{v.stores.total.toLocaleString()}</b>store pages</span>
+        <span><b>{v.shop_home.total.toLocaleString()}</b>shopping home</span>
+      </div>
+      <div className="ow-stacks" role="img" aria-label={`${v.stores.total} store visits and ${v.shop_home.total} shopping home visits in 14 days`}>
+        {v.days.map((d, i) => (
+          <span key={d} className="ow-stack" title={`${d}: ${v.stores.by_day[i]} store pages, ${v.shop_home.by_day[i]} shopping home`}>
+            <em className="ow-k-store" style={{ height: `${(v.stores.by_day[i] / max) * 100}%` }} />
+            <em className="ow-k-shop" style={{ height: `${(v.shop_home.by_day[i] / max) * 100}%` }} />
+          </span>
+        ))}
+      </div>
+      <div className="ow-bars-x"><span>{new Date(v.days[0]).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</span><span>Today</span></div>
+      <div className="ow-legend"><b className="ow-k-store" /> Store pages <b className="ow-k-shop" /> Shopping home</div>
+      {v.sources.length > 0 && (
+        <>
+          <h4 className="ow-sub">Where store visitors come from</h4>
+          <ul className="ow-feed">
+            {v.sources.slice(0, 5).map(s => <li key={s.name}><span>{SOURCE_NAMES[s.name] ?? s.name}</span><b>{Math.round((s.count / totalSources) * 100)}%</b></li>)}
+          </ul>
+        </>
+      )}
+      {v.top_stores.length > 0 && (
+        <>
+          <h4 className="ow-sub">Most visited stores</h4>
+          <ul className="ow-feed">
+            {v.top_stores.map(s => <li key={s.handle}><span>{s.name}<small>{s.handle}.aquenora.com</small></span><b>{s.visits.toLocaleString()}</b></li>)}
+          </ul>
         </>
       )}
     </section>
