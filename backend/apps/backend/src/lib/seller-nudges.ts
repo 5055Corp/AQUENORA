@@ -7,7 +7,7 @@ import type SellerModuleService from "../modules/seller/service"
 import { appUrl, supportEmail } from "./account-email"
 import { pushToSeller } from "./push"
 
-export type NudgeStep = "day1" | "day3" | "day7" | "manual"
+export type NudgeStep = "day1" | "day3" | "day7" | "manual" | "again"
 type Sent = { step: NudgeStep; at: string }
 /** What an empty shop is missing: products (shops) or services (service providers with bookings on). */
 export type NudgeKind = "products" | "services" | "verify"
@@ -17,10 +17,17 @@ const DAY = 86400000
 const STEPS: [NudgeStep, number][] = [["day7", 7], ["day3", 3], ["day1", 1]]
 /** Never more than one reminder a day, whatever sends it. */
 const GAP = 20 * 3600000
+/** "Send again" from the owner area: allowed the same day, but not within an hour of the last one (a double tap). */
+const AGAIN_GAP = 3600000
 
 const escape = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;")
 
 export function renderNudgeEmail(input: { shopName: string; step: NudgeStep; kind?: NudgeKind; unverified?: boolean }) {
+  // The second reminder of the day: same message, a "Reminder:" subject and a different look, so it stands out.
+  if (input.step === "again") {
+    const first = renderNudgeEmail({ ...input, step: "day1" })
+    return { ...first, ...restyle(first, `Reminder: ${first.subject}`) }
+  }
   const name = input.shopName.trim() || "your shop"
   if (input.kind === "verify") return renderVerifyNudge(name, input.step)
   const services = input.kind === "services"
@@ -65,6 +72,17 @@ function renderVerifyNudge(name: string, step: NudgeStep) {
   return layout(subject, intro, steps, "Verify my business")
 }
 
+/** The "again" look: warm amber, a serif font and an "In case you missed it" banner. */
+function restyle(m: { subject: string; text: string; html: string }, subject: string) {
+  const html = m.html
+    .replace(/font-family:Arial,Helvetica,sans-serif;/g, "font-family:Georgia,'Times New Roman',serif;")
+    .replace("background:#f6f3ee;", "background:#fff4dc;")
+    .replace(/background:#5B21B6;/g, "background:#C2410C;")
+    .replace(/color:#5B21B6;/g, "color:#C2410C;")
+    .replace(`<h1 style="font-size:20px;margin:0 0 12px;">${escape(m.subject)}</h1>`, `<div style="background:#FDE68A;color:#78350F;border-radius:10px;padding:10px 14px;margin:0 0 16px;font-weight:700;font-size:15px;">⏰ In case you missed it earlier</div><h1 style="font-size:22px;margin:0 0 12px;">${escape(subject)}</h1>`)
+  return { subject, html, text: `In case you missed it earlier:\n\n${m.text}` }
+}
+
 function layout(subject: string, intro: string, steps: string[], button: string) {
   const link = appUrl()
   const text = `Hi there,\n\n${intro}\n\n${steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}\n\nOpen AQUENORA: ${link}\n\nNeed help? Reply to this email or write to ${supportEmail()}.\n\nAQUENORA. Illuminating possibilities. Connecting the world.`
@@ -105,11 +123,13 @@ export async function emptyShops(container: MedusaContainer): Promise<Row[]> {
 }
 
 /** Which reminder a shop is due now, if any. "now": AQUENORA pressed "Remind all now". */
-export function dueStep(s: Pick<Row, "created_at" | "nudges">, mode: "schedule" | "now", now = Date.now()): NudgeStep | null {
+export function dueStep(s: Pick<Row, "created_at" | "nudges">, mode: "schedule" | "now" | "again", now = Date.now()): NudgeStep | null {
   const sent = s.nudges?.sent ?? []
   const last = sent.reduce((a, x) => Math.max(a, Date.parse(x.at)), 0)
-  if (now - last < GAP) return null
   const age = now - new Date(s.created_at).getTime()
+  // A second reminder the same day (they may have been asleep): only an hour after the last one.
+  if (mode === "again") return now - last >= AGAIN_GAP && age >= 3600000 ? "again" : null
+  if (now - last < GAP) return null
   if (mode === "now") return age >= 3600000 ? "manual" : null
   const step = STEPS.find(([, d]) => age >= d * DAY)
   if (!step) return null
@@ -117,7 +137,7 @@ export function dueStep(s: Pick<Row, "created_at" | "nudges">, mode: "schedule" 
   return sent.some((x) => x.step === step[0]) ? null : step[0]
 }
 
-export async function sendNudges(container: MedusaContainer, mode: "schedule" | "now", now = Date.now(), onlyId?: string): Promise<{ sent: number; empty: number }> {
+export async function sendNudges(container: MedusaContainer, mode: "schedule" | "now" | "again", now = Date.now(), onlyId?: string): Promise<{ sent: number; empty: number }> {
   const shops = (await emptyShops(container)).filter((x) => !onlyId || x.id === onlyId)
   const sellers = container.resolve<SellerModuleService>(SELLER_MODULE)
   const notifications = container.resolve(Modules.NOTIFICATION)
@@ -128,11 +148,12 @@ export async function sendNudges(container: MedusaContainer, mode: "schedule" | 
     try {
       await notifications.createNotifications({ to: s.email, channel: "email", template: "aquenora-add-products", data: renderNudgeEmail({ shopName: s.name, step, kind: s.kind, unverified: s.unverified }) })
       await sellers.updateSellers({ id: s.id, nudges: { sent: [...(s.nudges?.sent ?? []), { step, at: new Date(now).toISOString() }].slice(-20) } })
+      const again = step === "again" ? "Reminder: " : ""
       await pushToSeller(container, s.id, s.kind === "verify"
-        ? { title: "Verify your business", body: `Customers can't pay ${s.name} until you're verified. It takes 2 minutes.`, tab: "home" }
+        ? { title: `${again}Verify your business`, body: `Customers can't pay ${s.name} until you're verified. It takes 2 minutes.`, tab: "home" }
         : s.kind === "services"
-        ? { title: "Add your first service", body: `Customers can't book ${s.name} yet. It takes 2 minutes.`, tab: "business" }
-        : { title: "Add your first product", body: `Customers can't buy from ${s.name} yet. It takes 2 minutes.`, tab: "products" }).catch(() => undefined)
+        ? { title: `${again}Add your first service`, body: `Customers can't book ${s.name} yet. It takes 2 minutes.`, tab: "business" }
+        : { title: `${again}Add your first product`, body: `Customers can't buy from ${s.name} yet. It takes 2 minutes.`, tab: "products" }).catch(() => undefined)
       sent++
     } catch (e) {
       container.resolve(ContainerRegistrationKeys.LOGGER).warn(`Reminder to ${s.id} failed: ${e instanceof Error ? e.message : e}`)

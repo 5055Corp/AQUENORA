@@ -98,7 +98,7 @@ export const ownerApi = {
   visits: (days = 14) => call<Visits>(`/admin/visits?days=${days}`),
   /** Email offers (never a phone notification): invite 3 friends, or try Pro free. */
   sendOffer: (offer: 'referral' | 'pro') => call<{ sent: number; skipped: number; matched: number }>('/admin/offers', { body: { offer } }),
-  remindOne: (id: string) => call<{ sent: number; due: boolean }>(`/admin/nudges/${encodeURIComponent(id)}`, { body: {} }),
+  remindOne: (id: string, again = false) => call<{ sent: number; due: boolean }>(`/admin/nudges/${encodeURIComponent(id)}`, { body: again ? { again: true } : {} }),
   /** The seller list as a spreadsheet (CSV file). */
   async exportSellers(filter: SellerFilter): Promise<Blob> {
     const res = await fetch(`${API_URL}/admin/sellers/export?filter=${filter}`, { headers: { authorization: `Bearer ${ownerToken()}` } });
@@ -106,7 +106,8 @@ export const ownerApi = {
     return res.blob();
   },
   nudges: () => call<{ empty: number; products: number; services: number; verify: number; last_sent_at: string | null }>('/admin/nudges'),
-  remindAll: () => call<{ sent: number; empty: number }>('/admin/nudges', { body: {} }),
+  /** again: a second reminder the same day, in a different look ("Reminder: …"). */
+  remindAll: (again = false) => call<{ sent: number; empty: number }>('/admin/nudges', { body: again ? { again: true } : {} }),
   suspend: (id: string, suspend: boolean, reason?: string) => call(`/admin/sellers/${id}/suspend`, { body: { suspend, ...(reason ? { reason } : {}) } }),
   /** Opens a verification document (private) in a new tab. */
   async openDocument(sellerId: string, docId: string) {

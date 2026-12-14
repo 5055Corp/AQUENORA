@@ -18,7 +18,8 @@ medusaIntegrationTestRunner({
     }
     const emails = async () => {
       const list = await getContainer().resolve(Modules.NOTIFICATION).listNotifications({ template: "aquenora-add-products" })
-      return list.map((n) => ({ to: n.to, subject: (n.data as { subject: string }).subject }))
+      // (Same-day "Reminder:" resends are checked on their own.)
+      return list.map((n) => ({ to: n.to, subject: (n.data as { subject: string }).subject })).filter((m) => !m.subject.startsWith("Reminder:"))
     }
 
     it("which reminder is due: day 1, 3, 7, once each, never twice in a day", () => {
@@ -32,6 +33,9 @@ medusaIntegrationTestRunner({
       expect(dueStep({ created_at: made(5), nudges: { sent: [{ step: "manual", at: made(0.2).toISOString() }] } }, "now", now)).toBeNull()
       expect(dueStep({ created_at: made(5), nudges: null }, "now", now)).toBe("manual")
       expect(dueStep({ created_at: made(0.01), nudges: null }, "now", now)).toBeNull()
+      // "Send again" the same day: fine 2 hours later, not within the hour (a double tap).
+      expect(dueStep({ created_at: made(5), nudges: { sent: [{ step: "manual", at: made(2 / 24).toISOString() }] } }, "again", now)).toBe("again")
+      expect(dueStep({ created_at: made(5), nudges: { sent: [{ step: "manual", at: made(0.5 / 24).toISOString() }] } }, "again", now)).toBeNull()
     })
 
     it("'Remind all now' emails only empty shops, once a day; owner login needed", async () => {
@@ -68,6 +72,16 @@ medusaIntegrationTestRunner({
       expect(await sendNudges(getContainer(), "now", later + 3600000)).toEqual({ sent: 0, empty: 1 })
       expect(await emails()).toEqual([{ to: "empty@example.com", subject: "Add your first product to Mama Put Kitchen 🛍️" }])
       expect((await api.get("/admin/nudges", { headers: admin })).data.last_sent_at).toBeTruthy()
+      // "Send again" the same day (they may have missed it): not within the hour, then in a different look.
+      expect(await sendNudges(getContainer(), "again", later + 1800000)).toEqual({ sent: 0, empty: 1 })
+      expect(await sendNudges(getContainer(), "again", later + 2 * 3600000)).toEqual({ sent: 1, empty: 1 })
+      const all = await getContainer().resolve(Modules.NOTIFICATION).listNotifications({ template: "aquenora-add-products" })
+      const second = all.map((n) => n.data as { subject: string; html: string }).find((d) => d.subject.startsWith("Reminder:"))!
+      expect(second.subject).toBe("Reminder: Add your first product to Mama Put Kitchen 🛍️")
+      expect(second.html).toContain("Georgia")
+      expect(second.html).toContain("In case you missed it")
+      // The admin endpoint takes { again: true } (the last reminder was over an hour before "now").
+      expect((await api.post("/admin/nudges", { again: true }, { headers: admin })).status).toBe(200)
 
       // The daily job: day 3 is due two days later; a product stops the reminders.
       expect(await sendNudges(getContainer(), "schedule", Date.now() + 3.2 * DAY)).toEqual({ sent: 1, empty: 1 })
