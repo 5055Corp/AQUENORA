@@ -51,6 +51,8 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
   }))
   const shipping = meta.shipping as { name?: string; price?: number; days?: string } | undefined
   const discount = meta.discount as { code?: string; amount?: number } | undefined
+  // AQUENORA's service fee, when the buyer paid it on top.
+  const serviceFee = meta.fee_paid_by === "buyer" ? Number(meta.platform_fee) || 0 : 0
   const days = Math.max(0, ...items.map((i) => i.made_to_order_days ?? 0))
   res.json({
     dispute: disputeView(await disputeForOrder(req.scope, o.id)),
@@ -61,7 +63,8 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
       fulfillment: pickup ? "pickup" : digitalOnly ? "digital" : "delivery",
       currency_code: o.currency_code,
       items,
-      total: items.reduce((a, i) => a + i.quantity * i.unit_price, 0) - (Number(discount?.amount) || 0) + (Number(shipping?.price) || 0),
+      total: items.reduce((a, i) => a + i.quantity * i.unit_price, 0) - (Number(discount?.amount) || 0) + (Number(shipping?.price) || 0) + serviceFee,
+      service_fee: serviceFee || null,
       discount: discount?.code && Number(discount.amount) > 0 ? { code: String(discount.code), amount: Number(discount.amount) } : null,
       shipping: shipping?.name ? { name: shipping.name, price: Number(shipping.price) || 0, days: shipping.days ?? "" } : null,
       made_to_order_days: days || null,

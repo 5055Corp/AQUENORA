@@ -75,6 +75,8 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
       // Only shown to buyers when the seller has turned pickup on.
       pickup: pickup?.enabled ? pickup : null,
       show_badge: plan.show_badge,
+      // AQUENORA's service fee, added on top of the items at checkout (the shop gets its full price).
+      service_fee_percent: plan.commission_percent,
       rating: { average: rating.average, count: rating.count },
       // Whether the Checkout button works (Paystack on, and the seller has connected a bank account).
       // Delivery options buyers can choose (the seller's ship-from address stays private).

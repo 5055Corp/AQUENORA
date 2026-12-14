@@ -132,13 +132,14 @@ medusaIntegrationTestRunner({
 
       const started = (await api.post("/store/sellers/adirehouse/checkout", buyer(product.id), store)).data
       expect(started.authorization_url).toBe(`https://checkout.paystack.test/${started.reference}`)
-      expect(started.amount).toBe(56000)
+      // The buyer pays the items + delivery + AQUENORA's 3% service fee on top (on the items only).
+      expect(started.amount).toBe(57680)
 
-      // What Paystack was asked: seller's subaccount, AQUENORA's 3% as transaction_charge, Paystack fee from the seller.
+      // What Paystack was asked: seller's subaccount, AQUENORA's fee as transaction_charge, Paystack fee from the seller.
       const tx = paystack.transactions.get(started.reference)!
       expect(tx.body).toMatchObject({
         email: "buyer@example.com",
-        amount: 5600000,
+        amount: 5768000,
         currency: "NGN",
         subaccount: code,
         transaction_charge: 168000,
@@ -164,7 +165,8 @@ medusaIntegrationTestRunner({
       await api.post("/sellers/me/plan/trial", {}, { headers })
       const finance = (await api.get("/sellers/me/finance?period=all", { headers })).data
       expect(finance.fee_basis).toBe("actual")
-      expect(finance.totals).toMatchObject({ revenue: 56000, payment_fees: 520, platform_fees: 1680 })
+      // The buyer paid AQUENORA's fee, so it isn't taken from the seller's profit.
+      expect(finance.totals).toMatchObject({ revenue: 56000, payment_fees: 520, platform_fees: 0 })
     })
 
     it("webhook: checks Paystack's signature, then records the order", async () => {
@@ -241,12 +243,12 @@ medusaIntegrationTestRunner({
         { product_id: wig.id, quantity: 1, choices: ["20 inch", "Blonde"], note: "Medium cap, baby hairs please" },
         { product_id: wig.id, quantity: 1, choices: ["12 inch", "Black"] },
       ]), store)).data
-      expect(started.amount).toBe(110000)
+      expect(started.amount).toBe(113300)
       const verified = (await api.post("/store/payments/verify", { reference: started.reference }, store)).data
 
       // Tracking: the buyer's signed link shows the order (no email, phone or street); a changed link doesn't.
       const tracked = (await api.get(`/store/orders/track/${verified.track_token}`, store)).data
-      expect(tracked.order).toMatchObject({ status: "new", fulfillment: "delivery", total: 110000, made_to_order_days: null, place: "Ikeja, Lagos" })
+      expect(tracked.order).toMatchObject({ status: "new", fulfillment: "delivery", total: 113300, service_fee: 3300, made_to_order_days: null, place: "Ikeja, Lagos" })
       expect(tracked.order.items[0]).toMatchObject({ title: "Wig (20 inch, Blonde)", note: "Medium cap, baby hairs please" })
       expect(tracked.store).toMatchObject({ name: "Adire House", handle: "adirehouse" })
       expect(JSON.stringify(tracked)).not.toMatch(/buyer@example|5 Allen|801 234/i)
@@ -272,7 +274,7 @@ medusaIntegrationTestRunner({
       const dress = (await api.post("/sellers/me/products", { title: "Tailored dress", price: 30000, stock: 0, made_to_order_days: 7 }, { headers })).data.product
       expect(dress.made_to_order_days).toBe(7)
       const made = (await api.post("/store/sellers/adirehouse/checkout", { ...buyer(dress.id), items: [{ product_id: dress.id, quantity: 3 }] }, store)).data
-      expect(made.amount).toBe(90000)
+      expect(made.amount).toBe(92700)
 
       // Editing options: removing them goes back to one price.
       const plain = (await api.post(`/sellers/me/products/${wig.id}`, { options: null }, { headers })).data.product

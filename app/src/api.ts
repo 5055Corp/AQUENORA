@@ -443,7 +443,7 @@ export function sellerIdFromToken(token: string): string {
 const PUBLISHABLE_KEY: string = import.meta.env.VITE_MEDUSA_PUBLISHABLE_KEY ?? '';
 
 export interface PublicStore {
-  store: Pick<ApiSeller, 'id' | 'name' | 'handle' | 'category' | 'country_code' | 'currency_code' | 'sells_abroad' | 'theme' | 'accent' | 'font' | 'announcement' | 'design' | 'collections'> & { show_badge?: boolean; pickup?: unknown; accepts_payments?: boolean; verified?: boolean; bookings?: boolean; rating?: { average: number; count: number }; shipping?: { ships_from: string | null; options: unknown[] } };
+  store: Pick<ApiSeller, 'id' | 'name' | 'handle' | 'category' | 'country_code' | 'currency_code' | 'sells_abroad' | 'theme' | 'accent' | 'font' | 'announcement' | 'design' | 'collections'> & { show_badge?: boolean; pickup?: unknown; accepts_payments?: boolean; service_fee_percent?: number; verified?: boolean; bookings?: boolean; rating?: { average: number; count: number }; shipping?: { ships_from: string | null; options: unknown[] } };
   products: ApiProduct[];
 }
 
@@ -474,6 +474,7 @@ export interface TrackedOrder {
     items: { title: string; quantity: number; unit_price: number; note: string | null }[];
     total: number;
     discount?: { code: string; amount: number } | null;
+    service_fee?: number | null;
     shipping: { name: string; price: number; days: string } | null;
     made_to_order_days: number | null;
     place: string | null;
@@ -675,7 +676,7 @@ export interface CheckoutRequest {
 export interface CheckoutLine { product_id: string; title: string; quantity: number; unit_price: number }
 
 export type PaymentResult =
-  | { status: 'paid'; order: { id: string; display_id: number }; checkout: { amount: number; currency_code: string; fulfillment: 'delivery' | 'pickup' | 'digital'; items: CheckoutLine[]; shipping?: OrderShipping | null; discount?: AppliedDiscount | null }; track_token?: string }
+  | { status: 'paid'; order: { id: string; display_id: number }; checkout: { amount: number; currency_code: string; fulfillment: 'delivery' | 'pickup' | 'digital'; items: CheckoutLine[]; shipping?: OrderShipping | null; discount?: AppliedDiscount | null; service_fee?: number | null }; track_token?: string }
   | { status: 'pending' | 'failed'; message: string; checkout: { amount: number; fulfillment: 'delivery' | 'pickup' | 'digital'; items: CheckoutLine[] } | null };
 
 /** POSTs to a public /store route; errors carry the backend's message (e.g. "Only 2 left of Kimono."). */

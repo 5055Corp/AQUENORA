@@ -56,7 +56,7 @@ export function Money() {
     <section className="card money-card upsell">
       <div className="eyebrow">Pro</div>
       <h2 className="card-title">See how your shop is growing</h2>
-      <p>Unlock your sales and profit chart over time and see which products really make you money. Pro also gives you your own domain and lowers AQUENORA's fee to {planInfo?.settings.pro_commission_percent ?? 1}% per sale.</p>
+      <p>Unlock your sales and profit chart over time and see which products really make you money. Pro also gives you your own domain and lowers your customers' service fee to {planInfo?.settings.pro_commission_percent ?? 1}%.</p>
       <div className="share-btns">
         {!planInfo?.plan.trial_used && (
           <button type="button" className="btn-dark btn-sm" onClick={() => startTrial()}>Try Pro free for {planInfo?.settings.trial_days ?? 14} days</button>
@@ -166,7 +166,8 @@ export function Money() {
                     <dt>Paystack fees{data.fee_basis === 'estimate' ? ' (estimated)' : ''}</dt>
                     <dd>−{fmt(data.totals.payment_fees)}</dd>
                   </div>
-                  <div><dt>AQUENORA fee</dt><dd>−{fmt(data.totals.platform_fees)}</dd></div>
+                  {/* Older sales only: AQUENORA's fee is now paid by the buyer on top. */}
+                  {data.totals.platform_fees > 0 && <div><dt>AQUENORA fee (older sales)</dt><dd>−{fmt(data.totals.platform_fees)}</dd></div>}
                   <div className="breakdown-total"><dt>Profit</dt><dd>{money(data.totals.profit)}</dd></div>
                 </dl>
                 <Help

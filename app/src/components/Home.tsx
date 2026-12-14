@@ -110,7 +110,7 @@ export function Home() {
             <span>
               {planInfo.plan.status === 'trial'
                 ? `Upgrade for ${formatPrice(planInfo.price)} a month to keep your charts and own domain, and remove "Powered by AQUENORA".`
-                : `Get full financial charts, your own domain and a lower ${planInfo.settings.pro_commission_percent}% fee with Pro.`}
+                : `Get full financial charts, your own domain and a lower ${planInfo.settings.pro_commission_percent}% service fee for your customers with Pro.`}
             </span>
           </div>
           <div className="share-btns">

@@ -68,6 +68,8 @@ export interface StoreData {
   pickup: Pickup | null;
   /** The Checkout button works: Paystack is on and the seller has connected a bank account. */
   acceptsPayments: boolean;
+  /** AQUENORA's service fee (%), added on top of the items at checkout. */
+  serviceFeePercent: number;
   /** AQUENORA has verified the seller. */
   verified: boolean;
   /** Collections inside the store, shown as tabs. */
@@ -116,6 +118,7 @@ function demoStore(): StoreData {
     showBadge: true,
     pickup: offered(s.pickup),
     acceptsPayments: true,
+    serviceFeePercent: 3,
     verified: true,
     collections: s.collections ?? [],
     shipping: normalizeShipping(s.shipping),
@@ -159,6 +162,7 @@ export async function liveStore(handle: string): Promise<StoreData> {
     showBadge: store.show_badge !== false,
     pickup: offered(store.pickup),
     acceptsPayments: store.accepts_payments === true,
+    serviceFeePercent: store.service_fee_percent ?? 3,
     verified: store.verified === true,
     bookings: store.bookings === true,
     rating: store.rating ?? { average: 0, count: 0 },
@@ -297,7 +301,7 @@ function checkBuyer(b: Buyer, pickup: boolean): Partial<Record<keyof Buyer, stri
 /** What happened to a payment, after Paystack sent the buyer back (?reference=...). */
 type Paid =
   | { kind: 'checking' }
-  | { kind: 'paid'; orderNo: number | string; total: number; pickup: boolean; digital?: boolean; downloads?: boolean; items: { title: string; quantity: number }[]; shipping?: { name: string; price: number } | null; discount?: AppliedDiscount | null; trackToken?: string }
+  | { kind: 'paid'; orderNo: number | string; total: number; pickup: boolean; digital?: boolean; downloads?: boolean; items: { title: string; quantity: number }[]; shipping?: { name: string; price: number } | null; discount?: AppliedDiscount | null; serviceFee?: number | null; trackToken?: string }
   | { kind: 'pending' | 'failed' | 'error'; message: string; reference: string };
 
 function useWidth() {
@@ -535,7 +539,7 @@ export function Store({ data, embedded }: { data: StoreData; embedded?: Embedded
     verifyPayment(reference)
       .then((r: PaymentResult) => {
         if (r.status === 'paid') {
-          setPaid({ kind: 'paid', orderNo: r.order.display_id, total: r.checkout.amount, pickup: r.checkout.fulfillment === 'pickup', digital: r.checkout.fulfillment === 'digital', downloads: r.checkout.fulfillment === 'digital' || r.checkout.items.some(i => (i as { digital?: boolean }).digital), items: r.checkout.items, shipping: r.checkout.shipping ?? null, discount: r.checkout.discount ?? null, trackToken: r.track_token });
+          setPaid({ kind: 'paid', orderNo: r.order.display_id, total: r.checkout.amount, pickup: r.checkout.fulfillment === 'pickup', digital: r.checkout.fulfillment === 'digital', downloads: r.checkout.fulfillment === 'digital' || r.checkout.items.some(i => (i as { digital?: boolean }).digital), items: r.checkout.items, shipping: r.checkout.shipping ?? null, discount: r.checkout.discount ?? null, serviceFee: r.checkout.service_fee ?? null, trackToken: r.track_token });
           setBag({});
           forgetCode(data.handle);
           const url = new URL(window.location.href);
@@ -633,7 +637,9 @@ export function Store({ data, embedded }: { data: StoreData; embedded?: Embedded
   const blocked = delivering && !!buyer.country && (abroad && !data.sellsAbroad ? 'abroad-off' : !arranged && shipOptions.length === 0 ? 'no-option' : '');
   const chosen = shipOptions.find(o => o.id === shipId) ?? (shipOptions.length === 1 ? shipOptions[0] : undefined);
   const shippingPrice = delivering ? chosen?.price ?? 0 : 0;
-  const total = subtotal - off + shippingPrice;
+  // AQUENORA's service fee: on top, on the items after any discount (never on delivery). The server works it out the same way.
+  const serviceFee = Math.round((subtotal - off) * data.serviceFeePercent) / 100;
+  const total = subtotal - off + shippingPrice + serviceFee;
   const countryLabel = WORLD_BY_CODE.get(buyer.country)?.name ?? 'your country';
   const errors = checkBuyer(buyer, how !== 'delivery');
   const editBuyer = (patch: Partial<Buyer>) => {
@@ -658,7 +664,7 @@ export function Store({ data, embedded }: { data: StoreData; embedded?: Embedded
     if (!LIVE) {
       // Demo: no real payment. Show what the buyer would see afterwards.
       window.setTimeout(() => {
-        setPaid({ kind: 'paid', orderNo: 1044, total, pickup: how === 'pickup', digital: how === 'digital', downloads: lines.some(l => l.digital), items: lines.map(l => ({ title: l.label, quantity: l.qty })), shipping: chosen ? { name: chosen.name, price: chosen.price } : null, discount, trackToken: lines.some(l => l.digital) ? 'demo-digital' : 'demo' });
+        setPaid({ kind: 'paid', orderNo: 1044, total, pickup: how === 'pickup', digital: how === 'digital', downloads: lines.some(l => l.digital), items: lines.map(l => ({ title: l.label, quantity: l.qty })), shipping: chosen ? { name: chosen.name, price: chosen.price } : null, discount, serviceFee, trackToken: lines.some(l => l.digital) ? 'demo-digital' : 'demo' });
         setBag({});
         setDiscount(null);
         forgetCode(data.handle);
@@ -825,6 +831,7 @@ export function Store({ data, embedded }: { data: StoreData; embedded?: Embedded
                 </ul>
                 {paid.discount && <div className="sp-total sp-total-sub sp-total-off"><span>Discount ({paid.discount.code})</span><span>−{fmt(paid.discount.amount)}</span></div>}
                 {paid.shipping && <div className="sp-total sp-total-sub"><span>{paid.shipping.name}</span><span>{fmt(paid.shipping.price)}</span></div>}
+                {!!paid.serviceFee && <div className="sp-total sp-total-sub"><span>Service fee</span><span>{fmt(paid.serviceFee)}</span></div>}
                 <div className="sp-total"><span>Paid</span><span>{fmt(paid.total)}</span></div>
                 {paid.digital ? (
                   <p className="sp-pick-note"><b>Your downloads are ready.</b> We've also emailed you the link. A receipt from Paystack is in your email.</p>
@@ -949,6 +956,12 @@ export function Store({ data, embedded }: { data: StoreData; embedded?: Embedded
                 <span>Free</span>
               </div>
             )}
+            {stage === 'details' && lines.length > 0 && serviceFee > 0 && (
+              <div className="sp-total sp-total-sub">
+                <span>Service fee ({data.serviceFeePercent}%)</span>
+                <span>{show(serviceFee)}</span>
+              </div>
+            )}
             {stage === 'details' && lines.length > 0 && (
               <form className="sp-form" noValidate onSubmit={e => { e.preventDefault(); pay(); }}>
                 <h3>Your details</h3>
@@ -1012,7 +1025,7 @@ export function Store({ data, embedded }: { data: StoreData; embedded?: Embedded
                   {paying ? 'Opening Paystack…' : `Pay ${fmt(total)}`}
                 </button>
                 <p className="sp-soon">
-                  {LIVE ? 'You pay securely on Paystack: card, bank transfer or USSD.' : 'Demo store: no real payment is taken.'}
+                  {LIVE ? 'You pay securely on Paystack: card, bank transfer or USSD.' : 'Demo store: no real payment is taken.'}{serviceFee > 0 ? ` The service fee keeps AQUENORA running; ${data.name} gets its full price.` : ''}
                   {foreign ? ` You're charged in ${country.curName} (${fmt(total)}, about ${show(total)}); your bank converts it.` : ''}
                 </p>
                 <button type="button" className="sp-back" style={{ color: cardInk }} onClick={() => setStage('bag')}>← Back to bag</button>

@@ -67,7 +67,7 @@ export function Plan() {
             <div className="plan-name">{plan.plan === 'pro' ? 'Pro' : 'Free'}{plan.status === 'trial' ? ' (free trial)' : ''}</div>
           </div>
           <span className="pill" style={plan.plan === 'pro' ? { background: 'var(--go-soft)', color: 'var(--go-ink)' } : { background: 'var(--chip)', color: 'var(--muted-2)' }}>
-            AQUENORA fee: {plan.commission_percent}% per sale
+            Service fee your customers pay: {plan.commission_percent}%
           </span>
         </div>
         {plan.status === 'trial' && (
@@ -82,7 +82,7 @@ export function Plan() {
           </p>
         )}
         {plan.status === 'free' && (
-          <p className="plan-line">You sell for free and AQUENORA keeps {p.settings.free_commission_percent}% of each sale. Pro lowers that to {p.settings.pro_commission_percent}%.</p>
+          <p className="plan-line">You sell for free and get your full price. Your customers pay a {p.settings.free_commission_percent}% service fee at checkout; with Pro they pay only {p.settings.pro_commission_percent}%.</p>
         )}
       </section>
 
@@ -97,7 +97,7 @@ export function Plan() {
               {FEATURES.map(([what, free, pro]) => (
                 <tr key={what}><th scope="row">{what}</th><td>{free}</td><td>{pro}</td></tr>
               ))}
-              <tr><th scope="row">AQUENORA fee per sale</th><td>{p.settings.free_commission_percent}%</td><td>{p.settings.pro_commission_percent}%</td></tr>
+              <tr><th scope="row">Service fee your customers pay</th><td>{p.settings.free_commission_percent}%</td><td>{p.settings.pro_commission_percent}%</td></tr>
               <tr className="plan-price-row"><th scope="row">Monthly price</th><td>Free</td><td>{priceText} a month</td></tr>
             </tbody>
           </table>

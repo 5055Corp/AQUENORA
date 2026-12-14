@@ -142,6 +142,8 @@ export function TrackOrder({ token, design: d, shopName, verified, fmt, onBack }
                     {it.note && <small>Your note: {it.note}</small>}
                   </div>
                 ))}
+                {o.discount && <div className="tr-item"><div>Discount ({o.discount.code})</div><small>−{fmt(o.discount.amount)}</small></div>}
+                {!!o.service_fee && <div className="tr-item"><div>Service fee</div><small>{fmt(o.service_fee)}</small></div>}
                 <div className="tr-total"><span>Paid</span><span>{fmt(o.total)}</span></div>
               </section>
               {state.data.downloads && <Downloads d={state.data.downloads} c={c} />}

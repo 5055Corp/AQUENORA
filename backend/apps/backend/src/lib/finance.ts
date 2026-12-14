@@ -64,6 +64,8 @@ export type FinanceOrder = {
   commission_rate?: number | null
   /** Money off from a discount code (comes off the items' revenue). */
   discount?: number | null
+  /** The buyer paid AQUENORA's fee on top, so it isn't a cost for the seller. */
+  fee_paid_by_buyer?: boolean
   items: FinanceItem[]
 }
 
@@ -151,7 +153,7 @@ export function summarizeSeller(
     }
 
     const paymentFee = order.payment_fee ?? estimatePaymentFee(country, orderRevenue, order.international)
-    const platformFee = round(orderRevenue * (order.commission_rate ?? LEGACY_COMMISSION_RATE))
+    const platformFee = order.fee_paid_by_buyer ? 0 : round(orderRevenue * (order.commission_rate ?? LEGACY_COMMISSION_RATE))
     const orderProfit = orderRevenue - orderCost - paymentFee - platformFee
 
     totals.revenue += orderRevenue
@@ -232,6 +234,7 @@ export function toFinanceOrder(raw: unknown): FinanceOrder {
     payment_fee: num(o.metadata?.payment_fee),
     commission_rate: num(o.metadata?.commission_rate),
     discount: num((o.metadata?.discount as { amount?: unknown } | undefined)?.amount),
+    fee_paid_by_buyer: o.metadata?.fee_paid_by === "buyer",
     items: (o.items ?? []).filter(Boolean).map((i) => ({
       product_id: i!.product_id ?? null,
       title: i!.title,

@@ -39,6 +39,8 @@ export type CreateSellerOrderInput = {
     platform_fee: number
     /** Commission rate fixed at checkout (wins over the seller's current plan). */
     commission_rate: number
+    /** The buyer paid AQUENORA's fee on top: the seller's share isn't reduced by it. */
+    fee_on_top?: boolean
   }
   /** unit_price: the price shown at checkout (defaults to the product's current price). */
   items: {
@@ -208,6 +210,7 @@ export const createSellerOrderWorkflow = createWorkflow(
                   paystack_reference: input.payment.reference,
                   payment_fee: input.payment.fee,
                   platform_fee: input.payment.platform_fee,
+                  ...(input.payment.fee_on_top ? { fee_paid_by: "buyer" } : {}),
                 }
               : {}),
           },
