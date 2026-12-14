@@ -186,6 +186,12 @@ export default defineMiddlewares({
       middlewares: [sellerAuth, validateAndTransformBody(VerifyDeviceCodeSchema)],
     },
     {
+      // Accepting a team invite: a new login, not yet part of any shop.
+      methods: ["POST"],
+      matcher: "/sellers/staff-invites/:token/accept",
+      middlewares: [authenticate("seller", ["bearer"], { allowUnregistered: true })],
+    },
+    {
       // A new login has no store yet, so it isn't a registered seller.
       methods: ["POST"],
       matcher: "/sellers",

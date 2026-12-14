@@ -4,6 +4,7 @@ import { DEVICE_HEADER, deviceIdFrom, isTrusted, type TrustedDevice } from "../l
 import { SELLER_MODULE } from "../modules/seller"
 import type SellerModuleService from "../modules/seller/service"
 import { trustFirstDeviceWorkflow } from "../workflows/device-code"
+import { staffBlock } from "../lib/staff"
 
 const sellerAuth = authenticate("seller", ["bearer", "session"])
 
@@ -18,8 +19,19 @@ export function deviceGuard(req: MedusaRequest, res: MedusaResponse, next: Medus
   sellerAuth(req, res, async (err?: unknown) => {
     if (err) return next(err)
     try {
-      const sellerId = (req as AuthenticatedMedusaRequest).auth_context?.actor_id
+      const ctx = (req as AuthenticatedMedusaRequest).auth_context
+      const sellerId = ctx?.actor_id
       if (!sellerId) return next()
+      // Team logins: staff must still be on the team, and some things are the owner's only.
+      const staffId = (ctx?.app_metadata as { staff_id?: string } | undefined)?.staff_id
+      if (staffId) {
+        const team = req.scope.resolve<SellerModuleService>(SELLER_MODULE)
+        const [member] = await team.listSellerStaffs({ id: staffId, seller_id: sellerId, status: "active" }, { take: 1, select: ["id"] })
+        if (!member) return res.status(401).json({ type: "staff_removed", message: "You're no longer on this shop's team." })
+        const why = staffBlock(req.method, path, req.body)
+        if (why) return res.status(403).json({ type: "owner_only", message: why })
+        return next()
+      }
       const device = deviceIdFrom(req.headers[DEVICE_HEADER])
       if (!device) {
         if (process.env.REQUIRE_DEVICE_CODE === "true") {

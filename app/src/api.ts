@@ -60,6 +60,9 @@ export interface VerificationBody {
 /** Invites: who joined, how many have a live shop, and free months earned (one for every 3 live). */
 export interface Referrals { link: string; joined: number; rewarded: number; live?: number; next_in?: number; per_month?: number; months?: number }
 
+/** Someone the owner invited to help run the shop, with their own login. */
+export interface TeamLogin { id: string; email: string; name: string; status: 'invited' | 'active'; joined_at: string | null; created_at: string }
+
 export interface ApiSeller {
   id: string;
   email: string;
@@ -766,7 +769,14 @@ export const api = {
   referrals: (token: string) => request<Referrals>('/sellers/me/referrals', { token }),
   createSeller: (token: string, body: { name: string; category: string; country_code: CountryId; city?: string; sells_abroad: boolean; referral?: string }) =>
     request<{ seller: ApiSeller }>('/sellers', { body, token }),
-  me: (token: string) => request<{ seller: ApiSeller }>('/sellers/me', { token }),
+  me: (token: string) => request<{ seller: ApiSeller; staff?: { id: string; name: string } | null }>('/sellers/me', { token }),
+  /** Team logins (owner only): people who can run the shop with their own login. */
+  teamLogins: (token: string) => request<{ staff: TeamLogin[] }>('/sellers/me/staff', { token }),
+  inviteTeamLogin: (token: string, body: { email: string; name: string }) => request<{ staff: TeamLogin }>('/sellers/me/staff', { token, body }),
+  removeTeamLogin: (token: string, id: string) => request<{ removed: true }>(`/sellers/me/staff/${encodeURIComponent(id)}`, { token, method: 'DELETE' }),
+  /** The invite behind a ?staff= link: which shop, and the email it was sent to. */
+  teamInvite: (invite: string) => request<{ invite: { shop: string; email: string; name: string; accepted: boolean } }>(`/sellers/staff-invites/${encodeURIComponent(invite)}`),
+  joinTeam: (token: string, invite: string) => request<{ joined: true }>(`/sellers/staff-invites/${encodeURIComponent(invite)}/accept`, { token, method: 'POST' }),
   deleteAccount: (token: string) => request<{ deleted: true }>('/sellers/me', { method: 'DELETE', token }),
   verification: (token: string) => request<{ verification: VerificationInfo }>('/sellers/me/verification', { token }),
   submitVerification: (token: string, body: VerificationBody) =>

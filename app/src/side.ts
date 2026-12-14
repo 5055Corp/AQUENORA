@@ -8,6 +8,8 @@ const KEY = 'aquenora-side';
 export function initialSide(): Side {
   if (typeof window === 'undefined') return 'sell';
   if (/^\/shop(\/|$)/.test(window.location.pathname)) return 'shop';
+  // A team invite link (?staff=…) opens the seller side, where the invite is accepted.
+  if (new URLSearchParams(window.location.search).has('staff')) return 'sell';
   try {
     const saved = localStorage.getItem(KEY);
     if (saved === 'shop' || saved === 'sell') return saved;

@@ -9,8 +9,9 @@ import { BookingEmailEditor, ServicesAndHours } from './BusinessBookings';
 import { Team, WorkingHours } from './BusinessTeam';
 import { Reviews } from './BusinessReviews';
 import { Discounts } from './BusinessDiscounts';
+import { TeamLogins } from './TeamLogins';
 
-type View = 'hub' | 'blasts' | 'auto' | 'share' | 'services' | 'hours' | 'team' | 'invite' | 'reviews' | 'discounts' | 'forms' | 'sizes';
+type View = 'hub' | 'logins' | 'blasts' | 'auto' | 'share' | 'services' | 'hours' | 'team' | 'invite' | 'reviews' | 'discounts' | 'forms' | 'sizes';
 
 /** The booking page: <shop>/book, or ?shop=x&book=1 before the shop has its own address. */
 export const bookingUrl = (storeUrl: string) => (storeUrl.includes('?') ? `${storeUrl}&book=1` : `${storeUrl.replace(/\/$/, '')}/book`);
@@ -35,6 +36,7 @@ export const ICON: Record<string, ReactNode> = {
   tag: <><path d="M3.5 12.2V4.5a1 1 0 011-1h7.7l8.3 8.3a1.5 1.5 0 010 2.1l-6.2 6.2a1.5 1.5 0 01-2.1 0z" /><circle cx="8" cy="8" r="1.4" /></>,
   ruler: <><rect x="2.5" y="8" width="19" height="8" rx="1.5" /><path d="M6.5 8v3M10.5 8v4M14.5 8v3M18 8v4" /></>,
   box: <><path d="M3.5 7.5L12 3l8.5 4.5v9L12 21l-8.5-4.5z" /><path d="M3.5 7.5L12 12l8.5-4.5M12 12v9" /></>,
+  key: <><circle cx="8" cy="15" r="4" /><path d="M11 12l8.5-8.5M16 7l2.5 2.5M14 9l2 2" /></>,
   gift: <><rect x="3" y="8" width="18" height="13" rx="2" /><path d="M12 8v13M3 12h18M12 8S10.5 3 8 3.8 8.5 8 12 8zm0 0s1.5-5 4-4.2S15.5 8 12 8z" /></>,
 };
 export const Icon = ({ k, size = 22 }: { k: string; size?: number }) => (
@@ -58,11 +60,12 @@ export function Business() {
   const bookingsOn = !!s.bookings?.enabled;
 
   useEffect(() => {
-    if (live && s.token) api.emailAllowance(s.token).then(r => setAllowance(r.allowance)).catch(() => {});
-  }, [live, s.token, view]);
+    if (live && s.token && !s.staffName) api.emailAllowance(s.token).then(r => setAllowance(r.allowance)).catch(() => {});
+  }, [live, s.token, s.staffName, view]);
   useEffect(() => { window.scrollTo(0, 0); }, [view]);
 
   const back = <button type="button" className="biz-back" onClick={() => setView('hub')}>‹ Business</button>;
+  if (view === 'logins') return <>{back}<TeamLogins /></>;
   if (view === 'blasts') return <>{back}<EmailBlasts allowance={allowance} /></>;
   if (view === 'auto') return <>{back}<BookingEmailEditor /></>;
   if (view === 'services') return <>{back}<ServicesAndHours /></>;
@@ -94,7 +97,7 @@ export function Business() {
           <span><b>Your bookings</b><small>See today, add a walk-in or phone booking</small></span>
           <button type="button" className="biz-hero-go" onClick={() => set({ tab: 'orders' })}>Open</button>
         </div>
-      ) : (
+      ) : s.staffName ? null : (
         <div className="biz-hero">
           <span className="biz-hero-ic"><Icon k="mega" /></span>
           <span><b>Send an email blast</b><small>Tell your buyers about new arrivals</small></span>
@@ -116,9 +119,9 @@ export function Business() {
 
       <h2 className="biz-sec">Marketing</h2>
       <div className="biz-list">
-        <Row icon="mega" title="Email blasts" sub={allowance ? `${allowance.used_this_month} of ${allowance.free_per_month} free emails used this month` : 'Templates and repeating emails'} onClick={() => setView('blasts')}>
+        {!s.staffName && <Row icon="mega" title="Email blasts" sub={allowance ? `${allowance.used_this_month} of ${allowance.free_per_month} free emails used this month` : 'Templates and repeating emails'} onClick={() => setView('blasts')}>
           {allowance && <span className="biz-meter"><i style={{ width: `${Math.min(100, used * 100)}%` }} /></span>}
-        </Row>
+        </Row>}
         <Row icon="tag" title="Discount codes" sub="Codes for sales, festive seasons and first orders" onClick={() => setView('discounts')} />
         {bookingsOn && <Row icon="mail" title="Booking emails" sub="The 'Appointment booked' email, in your words" onClick={() => setView('auto')} />}
       </div>
@@ -130,7 +133,8 @@ export function Business() {
         {!bookingsOn || s.category !== 'Services & bookings' ? <Row icon="ruler" title="Size guide" sub={s.sizeGuide ? 'Shown next to Size on your products' : 'A size chart buyers can check'} onClick={() => setView('sizes')} /> : null}
         <Row icon="box" title="Shipping forms" sub="DHL, FedEx, UPS or GIG layout · PDF or 4×6 label" onClick={() => setView('forms')} />
         <Row icon="share" title="Share my store" sub="Link, WhatsApp, Instagram" onClick={() => setView('share')} />
-        <Row icon="gift" title={IOS_APP ? 'Invite other sellers' : 'Invite a seller'} sub={IOS_APP ? 'Send your link to sellers you know' : 'You both get a free Pro month'} onClick={() => setView('invite')} />
+        {!s.staffName && <Row icon="gift" title={IOS_APP ? 'Invite other sellers' : 'Invite a seller'} sub={IOS_APP ? 'Send your link to sellers you know' : 'You both get a free Pro month'} onClick={() => setView('invite')} />}
+        {!s.staffName && <Row icon="key" title="Team logins" sub="Staff get their own login for orders, products and bookings" onClick={() => setView('logins')} />}
       </div>
 
       {!bookingsOn && (

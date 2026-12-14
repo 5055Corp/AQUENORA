@@ -1,4 +1,5 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
+import { api } from '../api';
 import { useStore } from '../store';
 import { Logo } from './Logo';
 import { AccountLogin } from '../account/AccountLogin';
@@ -9,12 +10,21 @@ import { goToSide } from '../side';
  * Switching it off logs in to shopping instead.
  */
 export function Auth() {
-  const { s } = useStore();
+  const { s, live } = useStore();
+  // Opened from a team invite: say which shop, and which email to sign up with.
+  const [invite, setInvite] = useState('');
+  useEffect(() => {
+    if (!s.staffInvite) return;
+    if (!live) return setInvite("You've been invited to join Adire House. Sign up with the email the invite was sent to.");
+    api.teamInvite(s.staffInvite)
+      .then(({ invite: i }) => setInvite(`You've been invited to join ${i.shop}. ${i.accepted ? 'Log in' : 'Sign up'} with ${i.email}.`))
+      .catch(() => {});
+  }, [live, s.staffInvite]);
   return (
     <AccountLogin
       startSeller
-      initialMode={s.authMode === 'signup' ? 'signup' : 'login'}
-      notice={s.authError}
+      initialMode={s.authMode === 'signup' || s.staffInvite ? 'signup' : 'login'}
+      notice={s.authError || invite}
       onBack={() => goToSide('shop')}
       onShopper={() => goToSide('shop')}
       // The login is saved; reopening the seller side loads the store (or starts setup for a new one).

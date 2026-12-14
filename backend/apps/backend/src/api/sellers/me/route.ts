@@ -19,7 +19,10 @@ export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse) 
     },
     { throwIfKeyNotFound: true }
   )
-  res.json({ seller: data[0] })
+  // Team logins: who's signed in (null = the owner).
+  const staffId = (req.auth_context.app_metadata as { staff_id?: string } | undefined)?.staff_id
+  const [member] = staffId ? await req.scope.resolve<SellerModuleService>(SELLER_MODULE).listSellerStaffs({ id: staffId }, { take: 1, select: ["id", "name"] }) : []
+  res.json({ seller: data[0], staff: member ? { id: member.id, name: member.name } : null })
 }
 
 /** POST /sellers/me: update shop details, onboarding progress or store design. */

@@ -84,6 +84,10 @@ export interface State {
   deviceError: string;
   /** The web address of the seller who invited this one (from an invite link ?ref=), sent when the store is created. */
   referral: string;
+  /** A team invite (from a ?staff= link), kept until the person joins or says no. */
+  staffInvite: string;
+  /** Set when this login is a team member, not the owner: their name. Owner-only screens are hidden. */
+  staffName: string;
   token: string;
   /** The store's web address as saved on the server (may differ from the name-derived one). */
   handle: string;
@@ -98,6 +102,17 @@ export interface State {
 export const ACCENT_KEYS: Accent[] = ['terracotta', 'leaf', 'indigo', 'hibiscus'];
 
 /** An invite link (?ref=adirehouse) is remembered until the store is created. */
+/** A team invite link (?staff=…) is remembered until the person joins the team. */
+function teamInvite(): string {
+  try {
+    const fromUrl = new URLSearchParams(window.location.search).get('staff')?.replace(/[^A-Za-z0-9._~-]/g, '').slice(0, 200) ?? '';
+    if (fromUrl) localStorage.setItem('aq-staff', fromUrl);
+    return fromUrl || localStorage.getItem('aq-staff') || '';
+  } catch {
+    return '';
+  }
+}
+
 function inviteRef(): string {
   try {
     const fromUrl = new URLSearchParams(window.location.search).get('ref')?.toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 40) ?? '';
@@ -167,6 +182,8 @@ export function initialState(settings: Settings): State {
     deviceSentTo: settings.startScreen === 'device' ? 'a******@gmail.com' : '',
     deviceError: '',
     referral: inviteRef(),
+    staffInvite: teamInvite(),
+    staffName: '',
     token: '',
     handle: '',
     busy: false,

@@ -98,9 +98,9 @@ export function Home() {
         </section>
       )}
 
-      <VerifyStatus compact />
+      {!s.staffName && <VerifyStatus compact />}
 
-      {SELL_PRO_HERE && planInfo && planInfo.plan.status !== 'paid' && (
+      {SELL_PRO_HERE && !s.staffName && planInfo && planInfo.plan.status !== 'paid' && (
         <section className="plan-banner">
           <div>
             <strong>
@@ -165,7 +165,7 @@ export function Home() {
       </section>
 
       {/* Set up: bring friends (3 live shops = a free month for everyone, see InviteCard). */}
-      {checklist.find(x => x.k === 'product')?.done && <InviteCard compact />}
+      {!s.staffName && checklist.find(x => x.k === 'product')?.done && <InviteCard compact />}
 
       {/* Still setting up: AQUENORA can help, or build the store / booking page for them. */}
       {doneCount < total && (

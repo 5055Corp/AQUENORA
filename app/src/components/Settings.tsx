@@ -26,6 +26,7 @@ export function Settings() {
           <LocationRow />
           <div className="set-row"><dt>Store link</dt><dd>{storeUrl.replace(/^https?:\/\//, '')}</dd></div>
           {s.email && <div className="set-row"><dt>Email</dt><dd>{s.email}</dd></div>}
+          {s.staffName && <div className="set-row"><dt>You</dt><dd>{s.staffName} · team login</dd></div>}
         </dl>
         {live && (
           <div className="ob-actions">
@@ -34,7 +35,7 @@ export function Settings() {
         )}
       </section>
 
-      {(live || s.verification !== 'verified') && (
+      {!s.staffName && (live || s.verification !== 'verified') && (
         <section className="card money-card" aria-labelledby="set-verify">
           <h2 id="set-verify" className="card-title">Verification</h2>
           <VerifyStatus />
@@ -66,7 +67,7 @@ export function Settings() {
         </nav>
       </section>
 
-      {live && (
+      {live && !s.staffName && (
         <section className="card money-card danger-card" aria-labelledby="set-danger">
           <h2 id="set-danger" className="card-title">Delete account</h2>
           <p>Permanently delete your AQUENORA account and take your store offline. This can't be undone.</p>
