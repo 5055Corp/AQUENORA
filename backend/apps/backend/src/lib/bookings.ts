@@ -18,7 +18,9 @@ import { signingSecret } from "./order-tracking"
 export const DAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"] as const
 export type Day = (typeof DAYS)[number]
 const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use a time like 09:00")
-const interval = z.object({ from: hhmm, to: hhmm }).strict().refine((i) => i.from < i.to, "Opening time must be before closing time")
+// "24:00" as an end time means midnight at the end of the day: 00:00–24:00 is open 24 hours.
+const hhmmEnd = z.string().regex(/^(([01]\d|2[0-3]):[0-5]\d|24:00)$/, "Use a time like 09:00")
+const interval = z.object({ from: hhmm, to: hhmmEnd }).strict().refine((i) => i.from < i.to, "Opening time must be before closing time")
 const ymd = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use a date like 2026-12-24")
 
 /**

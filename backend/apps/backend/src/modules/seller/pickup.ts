@@ -6,10 +6,12 @@ import { z } from "@medusajs/framework/zod"
 export const DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const
 
 const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Times look like 09:00 or 17:30")
+// Closing time "24:00" means midnight at the end of the day: 00:00–24:00 is open 24 hours.
+const closeTime = z.string().regex(/^(([01]\d|2[0-3]):[0-5]\d|24:00)$/, "Times look like 09:00 or 17:30")
 const text = (max: number) => z.string().max(max).transform((s) => s.replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, " ").trim())
 
 const Hours = z
-  .object({ open: time, close: time })
+  .object({ open: time, close: closeTime })
   .strict()
   .refine((h) => h.open < h.close, "Closing time must be after opening time")
 

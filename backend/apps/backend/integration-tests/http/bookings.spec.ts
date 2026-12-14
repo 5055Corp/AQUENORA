@@ -4,6 +4,7 @@ import type { AddressInfo } from "node:net"
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 import { Modules } from "@medusajs/framework/utils"
 import { sendBookingReminders } from "../../src/lib/booking-reminders"
+import { BookingSettingsSchema, freeSlots } from "../../src/lib/bookings"
 
 jest.setTimeout(120 * 1000)
 const password = "supersecret123"
@@ -225,6 +226,16 @@ medusaIntegrationTestRunner({
       expect(csv.headers["content-type"]).toContain("text/csv")
       expect(csv.data).toContain('"Haircut","Chioma Eze"')
     })
+    it("open 24 hours: 00:00 to 24:00 gives times all day and night", async () => {
+      const allDay = [{ from: "00:00", to: "24:00" }]
+      const s = BookingSettingsSchema.parse({ ...settings, buffer_min: 0, hours: Object.fromEntries(["sun", "mon", "tue", "wed", "thu", "fri", "sat"].map((d) => [d, allDay])) })
+      const slots = freeSlots({ settings: s, duration_min: 60, date: "2027-01-05", busy: [], now: Date.parse("2027-01-01T00:00:00Z") })
+      // Lagos is UTC+1: the first hour starts 23:00 UTC the day before, the last ends at midnight Lagos time.
+      expect(slots[0]).toBe("2027-01-04T23:00:00.000Z")
+      expect(slots[slots.length - 1]).toBe("2027-01-05T22:00:00.000Z")
+      expect(slots).toHaveLength(47)
+    })
+
     it("shows the store's booking button only with bookings on and a service to book", async () => {
       const { headers, store } = await setup()
       const flag = async () => (await api.get("/store/sellers/glowbyada", store)).data.store.bookings

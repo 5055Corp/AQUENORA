@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useStore } from '../store';
-import { DAY_NAMES, DAYS, hoursText, type Day, type Pickup } from '../pickup';
+import { ALL_DAY, DAY_NAMES, DAYS, hoursText, is24h, type Day, type Pickup } from '../pickup';
 
 /** Seller settings for in-store pickup: shop address, area, opening hours and instructions. */
 export function PickupSettings() {
@@ -68,8 +68,13 @@ export function PickupSettings() {
 
           <fieldset className="pickup-hours">
             <legend className="ob-label">Opening hours</legend>
+            <button type="button" className="btn-sm hours-all24" aria-pressed={DAYS.every(d => is24h(draft.hours[d]))}
+              onClick={() => change({ hours: Object.fromEntries(DAYS.map(d => [d, ALL_DAY])) as Pickup['hours'] })}>
+              {DAYS.every(d => is24h(draft.hours[d])) ? '✓ Open 24 hours, every day' : 'Open 24 hours, every day'}
+            </button>
             {DAYS.map(day => {
               const h = draft.hours[day];
+              const allDay = is24h(h);
               return (
                 <div key={day} className="pickup-day">
                   <label className="pickup-day-name">
@@ -77,17 +82,23 @@ export function PickupSettings() {
                       onChange={e => setDay(day, e.target.checked ? { open: '09:00', close: '18:00' } : null)} />
                     {DAY_NAMES[day]}
                   </label>
-                  {h ? (
+                  {h && (
+                    <label className="hours-24">
+                      <input type="checkbox" checked={allDay} aria-label={`${DAY_NAMES[day]}: open 24 hours`}
+                        onChange={e => setDay(day, e.target.checked ? ALL_DAY : { open: '09:00', close: '18:00' })} />
+                      24 hours
+                    </label>
+                  )}
+                  {h && !allDay && (
                     <span className="pickup-times">
                       <input type="time" className="field" aria-label={`${DAY_NAMES[day]} opens`} value={h.open}
                         onChange={e => e.target.value && setDay(day, { ...h, open: e.target.value })} />
                       <span aria-hidden="true">to</span>
-                      <input type="time" className="field" aria-label={`${DAY_NAMES[day]} closes`} value={h.close}
+                      <input type="time" className="field" aria-label={`${DAY_NAMES[day]} closes`} value={h.close === '24:00' ? '23:59' : h.close}
                         onChange={e => e.target.value && setDay(day, { ...h, close: e.target.value })} />
                     </span>
-                  ) : (
-                    <span className="pickup-closed">{hoursText(null)}</span>
                   )}
+                  {!h && <span className="pickup-closed">{hoursText(null)}</span>}
                 </div>
               );
             })}

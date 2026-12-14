@@ -29,20 +29,37 @@ export function HoursEditor({ hours, onChange }: { hours: Hours; onChange: (h: H
     const iv = draft[d][0] ?? { from: '09:00', to: '18:00' };
     setDraft({ ...draft, [d]: [{ ...iv, [which]: v }] });
   };
+  const all24 = WEEK.every(([d]) => draft[d].length === 1 && draft[d][0].from === '00:00' && draft[d][0].to === '24:00');
+  const set24 = (d: Day, on: boolean) => onChange({ ...draft, [d]: [on ? { from: '00:00', to: '24:00' } : { from: '09:00', to: '18:00' }] });
   return (
     <div className="card biz-card">
+      <button type="button" className="btn-sm hours-all24" aria-pressed={all24}
+        onClick={() => onChange(Object.fromEntries(WEEK.map(([d]) => [d, [{ from: '00:00', to: '24:00' }]])) as Hours)}>
+        {all24 ? '✓ Open 24 hours, every day' : 'Open 24 hours, every day'}
+      </button>
       {WEEK.map(([d, label]) => {
         const iv = draft[d][0];
+        const allDay = !!iv && iv.from === '00:00' && iv.to === '24:00';
         return (
           <div className="biz-hours" key={d}>
-            <span className="biz-day">{label}</span>
-            {iv ? (
+            <span className="biz-day hours-day">
+              {label}
+              {iv && (
+                <label className="hours-24">
+                  <input type="checkbox" checked={allDay} aria-label={`${label}: open 24 hours`} onChange={e => set24(d, e.target.checked)} />
+                  24h
+                </label>
+              )}
+            </span>
+            {iv && !allDay && (
               <span className="biz-times">
                 <input type="time" className="field" value={iv.from} aria-label={`${label} starts`} onChange={e => setTime(d, 'from', e.target.value)} onBlur={() => onChange(draft)} />
                 <span>–</span>
-                <input type="time" className="field" value={iv.to} aria-label={`${label} ends`} onChange={e => setTime(d, 'to', e.target.value)} onBlur={() => onChange(draft)} />
+                <input type="time" className="field" value={iv.to === '24:00' ? '23:59' : iv.to} aria-label={`${label} ends`} onChange={e => setTime(d, 'to', e.target.value)} onBlur={() => onChange(draft)} />
               </span>
-            ) : <span className="biz-closed">Closed</span>}
+            )}
+            {allDay && <span className="biz-closed hours-24-text">Open 24 hours</span>}
+            {!iv && <span className="biz-closed">Closed</span>}
             <input type="checkbox" role="switch" className="biz-mini" checked={!!iv} aria-label={`Open on ${label}`} onChange={e => setDay(d, e.target.checked)} />
           </div>
         );

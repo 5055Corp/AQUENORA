@@ -29,6 +29,12 @@ export function defaultPickup(): Pickup {
 }
 
 const isTime = (v: unknown): v is string => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
+/** Closing times can also be "24:00": midnight at the end of the day. */
+const isClose = (v: unknown): v is string => v === '24:00' || isTime(v);
+
+/** Open all day and all night: 00:00 to 24:00. */
+export const ALL_DAY: Hours = { open: '00:00', close: '24:00' };
+export const is24h = (h: { open: string; close: string } | null | undefined) => !!h && h.open === '00:00' && h.close === '24:00';
 
 /** Checks pickup settings from the server or this browser; anything malformed falls back to defaults. */
 export function normalizePickup(raw: unknown): Pickup {
@@ -38,7 +44,7 @@ export function normalizePickup(raw: unknown): Pickup {
   const hours = {} as Pickup['hours'];
   for (const day of DAYS) {
     const h = r.hours?.[day];
-    hours[day] = h === null ? null : h && isTime(h.open) && isTime(h.close) && h.open < h.close ? { open: h.open, close: h.close } : d.hours[day];
+    hours[day] = h === null ? null : h && isTime(h.open) && isClose(h.close) && h.open < h.close ? { open: h.open, close: h.close } : d.hours[day];
   }
   return {
     enabled: r.enabled === true,
@@ -70,6 +76,7 @@ export function isOpenNow(p: Pickup, country: CountryId, now = new Date()): bool
 
 /** "09:00" -> "9am", "17:30" -> "5:30pm". */
 export function prettyTime(t: string): string {
+  if (t === '24:00') return 'midnight';
   const [h, m] = t.split(':').map(Number);
   const suffix = h >= 12 ? 'pm' : 'am';
   const hour = h % 12 === 0 ? 12 : h % 12;
@@ -77,5 +84,6 @@ export function prettyTime(t: string): string {
 }
 
 export function hoursText(h: Hours | null): string {
+  if (is24h(h)) return 'Open 24 hours';
   return h ? `${prettyTime(h.open)} – ${prettyTime(h.close)}` : 'Closed';
 }
