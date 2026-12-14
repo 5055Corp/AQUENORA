@@ -508,6 +508,20 @@ medusaIntegrationTestRunner({
       expect((await api.get("/admin/sellers?q=adire", { headers: admin })).data.sellers).toMatchObject([{ name: "Adire House", handle: "adirehouse" }])
       expect((await api.get("/admin/sellers?q=nothing-like-this", { headers: admin })).data.sellers).toEqual([])
       expect((await err(api.get("/admin/sellers?q=adire"))).status).toBe(401)
+      // Owner extras: the latest orders, signups, sales by category; seller filters, export, remind one.
+      expect(overview.recent_orders[0]).toMatchObject({ total: 28000, shop: { name: "Adire House" } })
+      expect(overview.signups).toHaveLength(14)
+      expect(overview.signups[13].count).toBe(1)
+      expect(overview.by_category[0]).toMatchObject({ name: "Fashion & clothing", orders: 1 })
+      const listed = (await api.get("/admin/sellers", { headers: admin })).data
+      expect(listed).toMatchObject({ total: 1, sellers: [{ handle: "adirehouse", orders: 1, empty: false }] })
+      expect(listed.sellers[0].products).toBeGreaterThan(0)
+      expect((await api.get("/admin/sellers?filter=new", { headers: admin })).data.total).toBe(1)
+      expect((await api.get("/admin/sellers?filter=empty", { headers: admin })).data.total).toBe(0)
+      const csv = await api.get("/admin/sellers/export", { headers: admin })
+      expect(csv.headers["content-type"]).toContain("text/csv")
+      expect(csv.data).toContain("Adire House,adirehouse.aquenora.com")
+      expect((await api.post(`/admin/nudges/${sellerId}`, {}, { headers: admin })).data).toEqual({ sent: 0, due: false })
     })
   },
 })

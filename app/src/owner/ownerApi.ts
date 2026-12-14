@@ -46,11 +46,20 @@ export interface Overview {
   period: 'month' | 'last' | 'all';
   sales: Money; commission: Money; orders: number;
   previous: { sales: Money; commission: Money; orders: number } | null;
-  sellers: { total: number; new: number; new_previous: number | null; pro: number; trial: number; suspended: number };
+  sellers: { total: number; new: number; new_previous: number | null; pro: number; trial: number; suspended: number; verified?: number };
+  /** The latest orders across AQUENORA (items total). */
+  recent_orders?: { id: string; display_id: number | null; created_at: string; currency: string; total: number; shop: { name: string; handle: string } | null }[];
+  /** Sales by the store's category. */
+  by_category?: { name: string; sales: Money; orders: number }[];
+  bookings?: number;
+  /** New sellers per day, the last 14 days. */
+  signups?: { date: string; count: number }[];
   top_stores: { id: string; name: string; handle: string; sales: Money; orders: number }[];
   needs_you: { verifications: number; disputes: number; escalated: number; reported_products: number };
 }
-export interface OwnerSeller { id: string; name: string; handle: string; email: string; country_code: string; verification_status: string; suspended_at: string | null; suspend_reason?: string | null; pro_paid_until?: string | null; created_at: string; category?: string; verification?: { type?: string; business_name?: string; cac_number?: string; id_type?: string; socials?: Record<string, string> } | null }
+export type SellerFilter = 'all' | 'new' | 'unverified' | 'pending' | 'empty' | 'pro' | 'paused';
+export interface OwnerSeller { id: string; name: string; handle: string; email: string; country_code: string; verification_status: string; suspended_at: string | null; suspend_reason?: string | null; pro_paid_until?: string | null; created_at: string; category?: string;
+  city?: string | null; whatsapp?: string | null; products?: number; services?: boolean; bookings?: boolean; orders?: number; last_order_at?: string | null; empty?: boolean; verification?: { type?: string; business_name?: string; cac_number?: string; id_type?: string; socials?: Record<string, string> } | null }
 /** A customer review a seller has reported (fake or abusive?). */
 export interface OwnerReviewReport { id: string; rating: number; body: string | null; name: string; item_title: string; posted_at: string | null; report_reason: string | null; seller: { id: string; name: string; handle: string } | null }
 export interface OwnerDispute { id: string; order_display_id: number; reason_label: string; status: string; messages: { from: string; text: string; at: string }[]; refund: { amount: number } | null; buyer_name: string; seller: { name: string; handle: string; email: string } | null; created_at: string }
@@ -67,7 +76,14 @@ export const ownerApi = {
   reviewReports: () => call<{ reports: OwnerReviewReport[] }>('/admin/review-reports'),
   moderateReview: (id: string, action: 'hide' | 'keep') => call(`/admin/review-reports/${id}`, { body: { action } }),
   reviewReport: (id: string, action: 'hide' | 'dismiss', reason?: string) => call(`/admin/reports/${id}`, { body: { action, ...(reason ? { reason } : {}) } }),
-  sellers: (q: string) => call<{ sellers: OwnerSeller[] }>(`/admin/sellers?q=${encodeURIComponent(q)}`),
+  sellers: (q: string, filter: SellerFilter = 'all') => call<{ total?: number; sellers: OwnerSeller[] }>(`/admin/sellers?q=${encodeURIComponent(q)}&filter=${filter}`),
+  remindOne: (id: string) => call<{ sent: number; due: boolean }>(`/admin/nudges/${encodeURIComponent(id)}`, { body: {} }),
+  /** The seller list as a spreadsheet (CSV file). */
+  async exportSellers(filter: SellerFilter): Promise<Blob> {
+    const res = await fetch(`${API_URL}/admin/sellers/export?filter=${filter}`, { headers: { authorization: `Bearer ${ownerToken()}` } });
+    if (!res.ok) throw new OwnerError(res.status, 'Could not make the spreadsheet.');
+    return res.blob();
+  },
   nudges: () => call<{ empty: number; products: number; services: number; verify: number; last_sent_at: string | null }>('/admin/nudges'),
   remindAll: () => call<{ sent: number; empty: number }>('/admin/nudges', { body: {} }),
   suspend: (id: string, suspend: boolean, reason?: string) => call(`/admin/sellers/${id}/suspend`, { body: { suspend, ...(reason ? { reason } : {}) } }),

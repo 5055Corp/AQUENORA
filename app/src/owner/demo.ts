@@ -7,7 +7,20 @@ export const DEMO_OVERVIEW: Overview = {
   period: 'month',
   sales: { ngn: 4_860_000 }, commission: { ngn: 243_000 }, orders: 182,
   previous: { sales: { ngn: 3_920_000 }, commission: { ngn: 196_000 }, orders: 149 },
-  sellers: { total: 64, new: 11, new_previous: 7, pro: 9, trial: 5, suspended: 1 },
+  sellers: { total: 64, new: 11, new_previous: 7, pro: 9, trial: 5, suspended: 1, verified: 41 },
+  bookings: 37,
+  signups: [1, 0, 2, 1, 3, 0, 1, 2, 4, 1, 0, 2, 3, 1].map((count, i) => ({ date: new Date(Date.now() - (13 - i) * 86400000).toISOString().slice(0, 10), count })),
+  recent_orders: [
+    { id: 'o1', display_id: 1044, created_at: new Date(Date.now() - 12 * 60000).toISOString(), currency: 'ngn', total: 28000, shop: { name: 'Adire House', handle: 'adirehouse' } },
+    { id: 'o2', display_id: 312, created_at: new Date(Date.now() - 95 * 60000).toISOString(), currency: 'ngn', total: 65000, shop: { name: "Grocery's & foods stores", handle: 'grocery' } },
+    { id: 'o3', display_id: 88, created_at: new Date(Date.now() - 5 * 3600000).toISOString(), currency: 'ngn', total: 120000, shop: { name: 'Crown & Strands', handle: 'crownstrands' } },
+  ],
+  by_category: [
+    { name: 'Fashion & clothing', sales: { ngn: 2_150_000 }, orders: 74 },
+    { name: 'Beauty & hair', sales: { ngn: 1_420_000 }, orders: 51 },
+    { name: 'Food & drinks', sales: { ngn: 690_000 }, orders: 38 },
+    { name: 'Home & decor', sales: { ngn: 600_000 }, orders: 19 },
+  ],
   top_stores: [
     { id: '1', name: 'Adire House', handle: 'adirehouse', sales: { ngn: 1_240_000 }, orders: 41 },
     { id: '2', name: 'Crown & Strands', handle: 'crownstrands', sales: { ngn: 980_000 }, orders: 22 },
@@ -17,11 +30,12 @@ export const DEMO_OVERVIEW: Overview = {
 };
 
 export const DEMO_SELLERS: OwnerSeller[] = [
-  { id: 's1', name: 'Zuri Naturals', handle: 'zurinaturals', email: 'hello@zurinaturals.ng', country_code: 'NG', verification_status: 'pending', suspended_at: null, created_at: day(2),
+  { id: 's1', name: 'Zuri Naturals', handle: 'zurinaturals', email: 'hello@zurinaturals.ng', country_code: 'NG', verification_status: 'pending', suspended_at: null, created_at: day(2), city: 'Lagos', category: 'Beauty & hair', products: 0, orders: 0, empty: true, whatsapp: '2348031234567',
     verification: { type: 'registered', business_name: 'Zuri Naturals Ltd', cac_number: 'RC 1876543', id_type: 'nin', socials: { instagram: 'zurinaturals' } } },
-  { id: 's2', name: 'Adire House', handle: 'adirehouse', email: 'shop@adirehouse.ng', country_code: 'NG', verification_status: 'verified', suspended_at: null, pro_paid_until: day(-20), created_at: day(120) },
-  { id: 's3', name: 'Crown & Strands', handle: 'crownstrands', email: 'crown@strands.com', country_code: 'GH', verification_status: 'verified', suspended_at: null, created_at: day(60) },
-  { id: 's4', name: 'Quick Gadgets', handle: 'quickgadgets', email: 'qg@mail.com', country_code: 'NG', verification_status: 'verified', suspended_at: day(3), suspend_reason: 'Refund not paid after AQUENORA decided', created_at: day(40) },
+  { id: 's2', name: 'Adire House', handle: 'adirehouse', email: 'shop@adirehouse.ng', country_code: 'NG', verification_status: 'verified', suspended_at: null, pro_paid_until: day(-20), created_at: day(120), city: 'Ibadan', category: 'Fashion & clothing', products: 14, orders: 41, last_order_at: day(0), whatsapp: '2348012345678' },
+  { id: 's3', name: 'Crown & Strands', handle: 'crownstrands', email: 'crown@strands.com', country_code: 'GH', verification_status: 'verified', suspended_at: null, created_at: day(60), city: 'Accra', category: 'Beauty & hair', products: 9, orders: 22, last_order_at: day(1) },
+  { id: 's4', name: 'Quick Gadgets', handle: 'quickgadgets', email: 'qg@mail.com', country_code: 'NG', verification_status: 'verified', suspended_at: day(3), suspend_reason: 'Refund not paid after AQUENORA decided', created_at: day(40), city: 'Kano', category: 'Home & decor', products: 6, orders: 3, last_order_at: day(20) },
+  { id: 's5', name: "Grocery's & foods stores", handle: 'grocery', email: 'anita@example.com', country_code: 'NG', verification_status: 'unverified', suspended_at: null, created_at: day(4), city: 'Lagos', category: 'Food & drinks', products: 10, orders: 2, last_order_at: day(1) },
 ];
 
 export const DEMO_DISPUTES: OwnerDispute[] = [{

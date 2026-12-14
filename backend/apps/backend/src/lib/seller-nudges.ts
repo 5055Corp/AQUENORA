@@ -117,8 +117,8 @@ export function dueStep(s: Pick<Row, "created_at" | "nudges">, mode: "schedule" 
   return sent.some((x) => x.step === step[0]) ? null : step[0]
 }
 
-export async function sendNudges(container: MedusaContainer, mode: "schedule" | "now", now = Date.now()): Promise<{ sent: number; empty: number }> {
-  const shops = await emptyShops(container)
+export async function sendNudges(container: MedusaContainer, mode: "schedule" | "now", now = Date.now(), onlyId?: string): Promise<{ sent: number; empty: number }> {
+  const shops = (await emptyShops(container)).filter((x) => !onlyId || x.id === onlyId)
   const sellers = container.resolve<SellerModuleService>(SELLER_MODULE)
   const notifications = container.resolve(Modules.NOTIFICATION)
   let sent = 0

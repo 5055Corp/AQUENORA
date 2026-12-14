@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { LIVE } from '../api';
 import {
   FULL_ADMIN_URL, ownerApi, ownerSignOut,
-  type Money, type Overview, type OwnerDispute, type OwnerReport, type OwnerReviewReport, type OwnerSeller,
+  type Money, type Overview, type OwnerDispute, type OwnerReport, type OwnerReviewReport, type OwnerSeller, type SellerFilter,
 } from './ownerApi';
 import { DEMO_DISPUTES, DEMO_OVERVIEW, DEMO_REPORTS, DEMO_REVIEW_REPORTS, DEMO_SELLERS } from './demo';
 import './owner.css';
@@ -85,6 +85,8 @@ function OverviewTab({ onTodo, say }: { onTodo: () => void; say: (m: string) => 
             <Stat label="Your commission" value={money(o.commission)} accent />
             <Stat label="Orders" value={String(o.orders)} sub={o.previous ? `${o.previous.orders} the period before` : undefined} />
             <Stat label="New sellers" value={String(o.sellers.new)} sub={o.sellers.new_previous != null ? `${o.sellers.new_previous} the period before` : undefined} />
+            {o.bookings != null && <Stat label="Bookings" value={String(o.bookings)} sub="Appointments booked" />}
+            {o.sellers.verified != null && <Stat label="Verified sellers" value={String(o.sellers.verified)} sub={`of ${o.sellers.total}`} />}
           </div>
           <section className="ow-card">
             <h3>Sellers</h3>
@@ -96,6 +98,30 @@ function OverviewTab({ onTodo, say }: { onTodo: () => void; say: (m: string) => 
             </div>
           </section>
           <RemindCard say={say} />
+          {!!o.signups?.length && <Signups days={o.signups} />}
+          {!!o.recent_orders?.length && (
+            <section className="ow-card">
+              <h3>Latest orders</h3>
+              <ul className="ow-feed">
+                {o.recent_orders.map(r => (
+                  <li key={r.id}>
+                    <span><b>{r.shop?.name ?? 'A shop'}</b><small>#{r.display_id ?? '—'} · {ago(r.created_at)}</small></span>
+                    <b>{money({ [r.currency]: r.total })}</b>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          {!!o.by_category?.length && (
+            <section className="ow-card">
+              <h3>Sales by category</h3>
+              <ul className="ow-feed">
+                {o.by_category.map(c => (
+                  <li key={c.name}><span>{c.name}<small>{c.orders} orders</small></span><b>{money(c.sales)}</b></li>
+                ))}
+              </ul>
+            </section>
+          )}
           <section className="ow-card">
             <h3>Top stores</h3>
             {o.top_stores.length === 0 && <p className="ow-muted">No sales in this period yet.</p>}
@@ -150,6 +176,31 @@ function RemindCard({ say }: { say: (m: string) => void }) {
           ))}
         </>
       )}
+    </section>
+  );
+}
+
+/** "12 min ago", "3 h ago", "2 days ago". */
+const ago = (iso: string) => {
+  const m = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
+  return m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago`;
+};
+
+/** New sellers per day, last 14 days, as bars. */
+function Signups({ days }: { days: { date: string; count: number }[] }) {
+  const max = Math.max(1, ...days.map(d => d.count));
+  const total = days.reduce((a, d) => a + d.count, 0);
+  return (
+    <section className="ow-card">
+      <h3>New sellers, last 14 days <small className="ow-muted">· {total}</small></h3>
+      <div className="ow-bars" role="img" aria-label={`${total} new sellers in the last 14 days`}>
+        {days.map(d => (
+          <span key={d.date} title={`${d.date}: ${d.count}`}>
+            <i style={{ height: `${(d.count / max) * 100}%` }} />
+          </span>
+        ))}
+      </div>
+      <div className="ow-bars-x"><span>{new Date(days[0].date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</span><span>Today</span></div>
     </section>
   );
 }
@@ -337,20 +388,55 @@ function ReviewReportItem({ r, done }: { r: OwnerReviewReport; done: (m: string)
   );
 }
 
+const FILTERS: [SellerFilter, string][] = [['all', 'All'], ['new', 'New this week'], ['unverified', 'Not verified'], ['pending', 'Waiting for check'], ['empty', 'Nothing to sell'], ['pro', 'Pro'], ['paused', 'Paused']];
+
 function SellersTab({ say }: { say: (m: string) => void }) {
   const [q, setQ] = useState('');
   const [query, setQuery] = useState('');
-  const { data, error, setData } = useLoad(() => ownerApi.sellers(query).then(r => r.sellers), DEMO_SELLERS, [query]);
-  const shown = LIVE ? data : data?.filter(s => !query || `${s.name} ${s.handle} ${s.email}`.toLowerCase().includes(query.toLowerCase()));
+  const [filter, setFilter] = useState<SellerFilter>('all');
+  const demoMatch = (s: OwnerSeller) => {
+    const now = Date.now();
+    switch (filter) {
+      case 'new': return now - new Date(s.created_at).getTime() < 7 * 86400000;
+      case 'unverified': return s.verification_status === 'unverified' || s.verification_status === 'rejected';
+      case 'pending': return s.verification_status === 'pending';
+      case 'empty': return !!s.empty && !s.suspended_at;
+      case 'pro': return !!s.pro_paid_until && new Date(s.pro_paid_until).getTime() > now;
+      case 'paused': return !!s.suspended_at;
+      default: return true;
+    }
+  };
+  const { data, error, setData } = useLoad(() => ownerApi.sellers(query, filter).then(r => ({ list: r.sellers, total: r.total ?? r.sellers.length })), { list: DEMO_SELLERS, total: DEMO_SELLERS.length }, [query, filter]);
+  const shown = LIVE ? data?.list : data?.list.filter(s => (!query || `${s.name} ${s.handle} ${s.email} ${s.city ?? ''}`.toLowerCase().includes(query.toLowerCase())) && demoMatch(s));
+  const total = LIVE ? data?.total : shown?.length;
+  const exportCsv = async () => {
+    try {
+      const blob = LIVE ? await ownerApi.exportSellers(filter) : new Blob(['Shop,Web address\n' + DEMO_SELLERS.map(s => `${s.name},${s.handle}.aquenora.com`).join('\n')], { type: 'text/csv' });
+      const name = `aquenora-sellers-${new Date().toISOString().slice(0, 10)}.csv`;
+      const file = new File([blob], name, { type: 'text/csv' });
+      const nav = navigator as Navigator & { canShare?: (d: { files: File[] }) => boolean };
+      if (window.matchMedia?.('(pointer: coarse)').matches && nav.canShare?.({ files: [file] })) { await nav.share({ files: [file] }).catch(() => {}); return; }
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+    } catch (e) { say(errText(e)); }
+  };
   return (
     <>
       <form className="ow-search" onSubmit={e => { e.preventDefault(); setQuery(q.trim()); }}>
-        <input className="field" type="search" placeholder="Shop name, web address or email" value={q} onChange={e => setQ(e.target.value)} />
+        <input className="field" type="search" placeholder="Shop, web address, email or city" value={q} onChange={e => setQ(e.target.value)} />
         <button type="submit" className="btn-dark btn-sm">Find</button>
       </form>
+      <div className="ow-chips ow-filters" role="group" aria-label="Show">
+        {FILTERS.map(([k, l]) => <button key={k} type="button" className={filter === k ? 'on' : ''} aria-pressed={filter === k} onClick={() => setFilter(k)}>{l}</button>)}
+      </div>
+      <div className="ow-listhead">
+        <span className="ow-muted">{total ?? '…'} {total === 1 ? 'store' : 'stores'}</span>
+        <button type="button" className="link-btn" onClick={exportCsv}>⬇ Spreadsheet</button>
+      </div>
       {error && <div className="form-error">{error}</div>}
       {shown?.length === 0 && <p className="ow-muted">No stores found.</p>}
-      {shown?.map(s => <SellerItem key={s.id} s={s} say={say} onChange={n => setData(list => list?.map(x => (x.id === s.id ? n : x)) ?? null)} />)}
+      {shown?.map(s => <SellerItem key={s.id} s={s} say={say} onChange={n => setData(d => d && { ...d, list: d.list.map(x => (x.id === s.id ? n : x)) })} />)}
     </>
   );
 }
@@ -362,6 +448,7 @@ function SellerItem({ s, say, onChange }: { s: OwnerSeller; say: (m: string) => 
   const [error, setError] = useState('');
   const paused = !!s.suspended_at;
   const pro = !!s.pro_paid_until && new Date(s.pro_paid_until).getTime() > Date.now();
+  const unverified = s.verification_status === 'unverified' || s.verification_status === 'rejected';
   const toggle = async () => {
     if (!paused && !reason.trim()) return setError('Write the reason (the seller is emailed it).');
     setBusy(true);
@@ -374,24 +461,39 @@ function SellerItem({ s, say, onChange }: { s: OwnerSeller; say: (m: string) => 
     } catch (e) { setError(errText(e)); }
     setBusy(false);
   };
+  const remind = async () => {
+    try {
+      const r = LIVE ? await ownerApi.remindOne(s.id) : { sent: 1, due: true };
+      say(r.sent ? `Reminder sent to ${s.name}` : r.due ? `${s.name} was already reminded today` : `${s.name} has nothing to be reminded about`);
+    } catch (e) { say(errText(e)); }
+  };
+  const place = [s.city, s.country_code].filter(Boolean).join(', ');
+  const what = s.bookings ? (s.services ? 'takes bookings' : 'no services yet') : `${s.products ?? 0} ${s.products === 1 ? 'product' : 'products'}`;
   return (
     <article className="ow-card ow-item">
       <button type="button" className="ow-seller" onClick={() => setOpen(v => !v)} aria-expanded={open}>
         <span>
           <b>{s.name}</b>
-          <small>{s.handle}.aquenora.com · {s.country_code}</small>
+          <small>{place ? `📍 ${place} · ` : ''}{s.category ?? ''}</small>
+          {s.products != null && <small>{what} · {s.orders ?? 0} {s.orders === 1 ? 'order' : 'orders'}{s.last_order_at ? ` · last ${new Date(s.last_order_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}` : ''}</small>}
         </span>
         <span className="ow-tags">
           {paused && <span className="ow-tag warn">Paused</span>}
           {s.verification_status === 'verified' ? <span className="ow-tag ok">Verified</span> : <span className="ow-tag">{s.verification_status}</span>}
           {pro && <span className="ow-tag pro">Pro</span>}
+          {s.empty && !paused && <span className="ow-tag warn">Empty</span>}
         </span>
       </button>
       {open && (
         <div className="ow-seller-more">
-          <div className="ow-muted">{s.email} · joined {new Date(s.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</div>
+          <div className="ow-muted">{s.handle}.aquenora.com · {s.email} · joined {new Date(s.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</div>
           {paused && s.suspend_reason && <div className="ow-paused">Paused: {s.suspend_reason}</div>}
-          <a className="link-btn" href={`https://${s.handle}.aquenora.com`} target="_blank" rel="noopener">Open store ↗</a>
+          <div className="ow-actions-row">
+            <a className="btn-sm ow-act" href={`mailto:${s.email}`}>✉ Email</a>
+            {s.whatsapp && <a className="btn-sm ow-act" href={`https://wa.me/${s.whatsapp}`} target="_blank" rel="noopener">WhatsApp</a>}
+            <a className="btn-sm ow-act" href={`https://${s.handle}.aquenora.com`} target="_blank" rel="noopener">Open store ↗</a>
+            {(s.empty || unverified) && !paused && <button type="button" className="btn-sm ow-act" onClick={remind}>🔔 Remind</button>}
+          </div>
           {!paused && <input className="field ow-text" placeholder="Reason for pausing (emailed to the seller)" value={reason} onChange={e => { setReason(e.target.value); setError(''); }} />}
           {error && <div className="form-error">{error}</div>}
           <button type="button" className={'btn-dark btn-sm ' + (paused ? 'ow-go' : 'ow-danger')} onClick={toggle} disabled={busy}>{paused ? 'Open the store again' : 'Pause this store'}</button>
