@@ -289,9 +289,11 @@ function useStoreValue(settings: Settings) {
 
   /** Loads the seller's store and products, then opens the dashboard. */
   const loadStore = async (token: string) => {
-    const [{ seller }, { products }, { orders }, plan] = await Promise.all([api.me(token), api.products(token), api.orders(token), api.plan(token)]);
+    // A team member's login can't see the plan (owner only), so that one is allowed to fail.
+    const [{ seller, staff }, { products }, { orders }, plan] = await Promise.all([api.me(token), api.products(token), api.orders(token), api.plan(token).catch(() => null)]);
     set({
       ...fromSeller(seller),
+      staffName: staff?.name ?? '',
       token,
       products: products.map(toProduct),
       orders: orders.map(toOrder),
@@ -362,6 +364,33 @@ function useStoreValue(settings: Settings) {
     }
   };
   const resendDeviceCode = () => askDeviceCode(s.token);
+
+  /** The invited person (now logged in with the invited email) joins the owner's shop. Returns an error, or ''. */
+  const joinTeam = async (): Promise<string> => {
+    set({ busy: true });
+    try {
+      await api.joinTeam(s.token, s.staffInvite);
+      // The old login token was issued before joining; the refreshed one opens the shop.
+      const { token } = await api.refresh(s.token);
+      try { localStorage.removeItem('aq-staff'); } catch { /* storage unavailable */ }
+      set({ token, staffInvite: '' });
+      await loadStore(token);
+      flash('Welcome to the team.');
+      return '';
+    } catch (e) {
+      set({ busy: false });
+      if (e instanceof ApiError && e.status === 404) {
+        try { localStorage.removeItem('aq-staff'); } catch { /* storage unavailable */ }
+      }
+      return e instanceof Error ? e.message : 'Something went wrong. Please try again.';
+    }
+  };
+
+  /** "Not now": forget the team invite and carry on setting up an own shop. */
+  const skipTeamInvite = () => {
+    try { localStorage.removeItem('aq-staff'); } catch { /* storage unavailable */ }
+    set({ staffInvite: '' });
+  };
 
   const retryLoad = () => {
     set({ loadError: '' });
@@ -657,7 +686,7 @@ function useStoreValue(settings: Settings) {
     : demoPlan(s.country, s.demoTrialEndsAt, s.demoDomain, slug);
 
   const refreshPlan = async () => {
-    if (!LIVE) return;
+    if (!LIVE || s.staffName) return;
     try {
       set({ plan: await api.plan(s.token) });
     } catch (e) {
@@ -910,7 +939,7 @@ function useStoreValue(settings: Settings) {
     pickup, savePickup, savePayout,
     s, set, settings, toast, flash, isMobile, framed, country, fmt, fromUsd, slug, shopNameShown, storeUrl,
     products, toggleHelp, advanceOrder, copyLink, shareWhatsApp, startOver,
-    design, setDesign, planInfo, refreshPlan, startTrial, requestUpgrade, setAutoRenew, connectDomain, checkDomain, removeDomain, live: LIVE, submitAuth, confirmDevice, resendDeviceCode, finishOnboarding, addProduct, importProducts, setProductCost, publishDesign, logOut, deleteAccount, setListed, saveCity, saveSizeGuide, retryLoad, submitVerification, disputeAction, setCollections, saveBookings, saveBookingEmail,
+    design, setDesign, planInfo, refreshPlan, startTrial, requestUpgrade, setAutoRenew, connectDomain, checkDomain, removeDomain, live: LIVE, submitAuth, confirmDevice, resendDeviceCode, finishOnboarding, addProduct, importProducts, setProductCost, publishDesign, logOut, deleteAccount, setListed, saveCity, saveSizeGuide, retryLoad, joinTeam, skipTeamInvite, submitVerification, disputeAction, setCollections, saveBookings, saveBookingEmail,
     showHints: settings.showHelpHints,
     h1Size: isMobile ? '30px' : '40px',
   };

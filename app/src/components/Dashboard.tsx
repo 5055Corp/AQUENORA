@@ -1,3 +1,4 @@
+import { OwnerOnly } from './TeamLogins';
 import type { ReactNode } from 'react';
 import { NAV, type Tab } from '../data';
 import { useStore } from '../store';
@@ -104,11 +105,11 @@ export function Dashboard() {
           {s.tab === 'home' && <Home />}
           {s.tab === 'orders' && <Orders />}
           {s.tab === 'products' && <Products />}
-          {s.tab === 'money' && <Money />}
-          {s.tab === 'customers' && <Customers />}
+          {s.tab === 'money' && (s.staffName ? <OwnerOnly title="Financials" /> : <Money />)}
+          {s.tab === 'customers' && (s.staffName ? <OwnerOnly title="Buyers" /> : <Customers />)}
           {s.tab === 'business' && <Business />}
           {s.tab === 'design' && <ThemeEditor />}
-          {s.tab === 'plan' && SELL_PRO_HERE && <Plan />}
+          {s.tab === 'plan' && SELL_PRO_HERE && (s.staffName ? <OwnerOnly title="Plan" /> : <Plan />)}
           {s.tab === 'settings' && <Settings />}
         </div>
 

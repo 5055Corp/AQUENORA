@@ -2,6 +2,7 @@ import { useStore } from './store';
 import { Onboarding } from './components/Onboarding';
 import { Dashboard } from './components/Dashboard';
 import { Auth, DeviceCode, Loading } from './components/Auth';
+import { JoinTeam } from './components/TeamLogins';
 
 export default function App() {
   const { s, framed, toast } = useStore();
@@ -17,7 +18,7 @@ export default function App() {
         {s.screen === 'auth' && <Auth />}
         {s.screen === 'loading' && <Loading />}
         {s.screen === 'device' && <DeviceCode />}
-        {s.screen === 'onboarding' && <Onboarding />}
+        {s.screen === 'onboarding' && (s.staffInvite ? <JoinTeam /> : <Onboarding />)}
         {s.screen === 'app' && <Dashboard />}
         {toast && <div className="toast" role="status">{toast}</div>}
       </div>
