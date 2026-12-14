@@ -44,6 +44,10 @@ Change **Version** (1.0 → 1.1) for a new App Store release.
 The app talks to `https://api.aquenora.com` from the origin `capacitor://localhost`, so the
 backend's `STORE_CORS`, `AUTH_CORS` and `SELLER_CORS` must each include `capacitor://localhost`.
 
+The owner area (signing in with AQUENORA's admin login in the app) also calls `/admin`, so
+`ADMIN_CORS` must include `capacitor://localhost` and `https://app.aquenora.com` as well as
+`https://api.aquenora.com`, e.g. `https://api.aquenora.com,https://app.aquenora.com,capacitor://localhost`.
+
 ## Push notifications (from version 1.2)
 
 Sellers get a notification for a new order, a problem reported on an order, a buyer's reply,

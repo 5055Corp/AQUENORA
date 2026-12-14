@@ -60,8 +60,11 @@ export function AccountLogin({ startSeller, onShopper, onSeller, onBack, initial
     } catch (err) {
       // AQUENORA's own admin login opens the owner area instead (nothing to see for anyone else).
       // The admin email is checked exactly as typed (and in lower case), the same way the web admin does.
-      if (!signup && (await tryOwnerSignIn(email.trim(), password))) return openOwnerArea();
-      setError(err instanceof Error ? err.message : 'Something went wrong. Please try again.');
+      const owner = signup ? 'no' : await tryOwnerSignIn(email.trim(), password);
+      if (owner === 'ok') return openOwnerArea();
+      setError(owner === 'unreachable' && err instanceof Error && /match/i.test(err.message)
+        ? "Couldn't check the AQUENORA admin login from this app. If this is the admin login, try again in a minute or use app.aquenora.com in Safari."
+        : err instanceof Error ? err.message : 'Something went wrong. Please try again.');
       setBusy(false);
     }
   };
@@ -96,13 +99,14 @@ export function AccountLogin({ startSeller, onShopper, onSeller, onBack, initial
               </label>
             )}
             <label className="acc-label">Email
-              <input className="acc-input" type="email" inputMode="email" autoComplete="email" value={email}
+              <input className="acc-input" type="email" inputMode="email" autoComplete="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={email}
                 onChange={e => { setEmail(e.target.value); setError(''); }} placeholder="you@example.com" />
             </label>
             {mode !== 'forgot' && (
               <label className="acc-label">Password
                 <span className="acc-pass">
-                  <input className="acc-input" type={show ? 'text' : 'password'} autoComplete={signup ? 'new-password' : 'current-password'}
+                  {/* With "Show" on, the iPhone treats it as normal text: no capital first letter, autocorrect or smart quotes. */}
+                  <input className="acc-input" type={show ? 'text' : 'password'} autoComplete={signup ? 'new-password' : 'current-password'} autoCapitalize="none" autoCorrect="off" spellCheck={false}
                     value={password} onChange={e => { setPassword(e.target.value); setError(''); }} placeholder={signup ? 'At least 8 characters' : ''} />
                   <button type="button" className="acc-show" onClick={() => setShow(v => !v)} aria-label={show ? 'Hide password' : 'Show password'}>{show ? 'Hide' : 'Show'}</button>
                 </span>
