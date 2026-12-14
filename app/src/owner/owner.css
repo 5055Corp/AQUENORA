@@ -69,3 +69,6 @@
 .ow-signin .field { border-radius: 12px; padding: 12px; font: inherit; }
 .ow-wide { min-height: 48px; border-radius: 999px; }
 .ow-row-stats.ow-3 { grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.ow-peek { border: 0; font: inherit; font-weight: 700; font-size: 13px; cursor: pointer; background: transparent; color: #cdbcf2; box-shadow: inset 0 0 0 1.5px #cdbcf2; }
+/* Over the shopping side while the owner looks at it */
+.ow-back { position: fixed; z-index: 1000; top: calc(env(safe-area-inset-top, 0px) + 10px); right: 12px; border: 0; border-radius: 999px; padding: 9px 14px; background: #cdbcf2; color: #0A0612; font: inherit; font-weight: 800; font-size: 13px; box-shadow: 0 6px 18px rgba(0,0,0,.25); cursor: pointer; }
