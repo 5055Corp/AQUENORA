@@ -2,6 +2,7 @@ import http from "node:http"
 import type { AddressInfo } from "node:net"
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 import { Modules } from "@medusajs/framework/utils"
+import { tamper } from "../helpers/tamper"
 
 jest.setTimeout(120 * 1000)
 const password = "supersecret123"
@@ -130,7 +131,7 @@ medusaIntegrationTestRunner({
       expect((await api.get(`/store/orders/track/${paid.track_token}`, store)).data.downloads.files[0].left).toBe(0)
       // Another order's link, or a file not in the order: no.
       expect((await err(api.get(`/downloads/${paid.track_token}?file=nope`, store))).status).toBe(404)
-      expect((await err(api.get(`/downloads/${paid.track_token.slice(0, -2)}xx?file=${encodeURIComponent(file.id)}`, store))).status).toBe(404)
+      expect((await err(api.get(`/downloads/${tamper(paid.track_token)}?file=${encodeURIComponent(file.id)}`, store))).status).toBe(404)
     })
   },
 })

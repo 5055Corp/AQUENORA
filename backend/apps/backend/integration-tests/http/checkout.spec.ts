@@ -4,6 +4,7 @@ import type { AddressInfo } from "node:net"
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 import { Modules } from "@medusajs/framework/utils"
 import { remindAbandonedBagsWorkflow } from "../../src/workflows/abandoned-bags"
+import { tamper } from "../helpers/tamper"
 
 jest.setTimeout(120 * 1000)
 const password = "supersecret123"
@@ -252,7 +253,7 @@ medusaIntegrationTestRunner({
       expect(tracked.order.items[0]).toMatchObject({ title: "Wig (20 inch, Blonde)", note: "Medium cap, baby hairs please" })
       expect(tracked.store).toMatchObject({ name: "Adire House", handle: "adirehouse" })
       expect(JSON.stringify(tracked)).not.toMatch(/buyer@example|5 Allen|801 234/i)
-      expect((await err(api.get(`/store/orders/track/${verified.track_token.slice(0, -2)}xx`, store))).status).toBe(404)
+      expect((await err(api.get(`/store/orders/track/${tamper(verified.track_token)}`, store))).status).toBe(404)
       // The buyer got an "order confirmed" email from orders@ with the tracking link.
       const mail = (await getContainer().resolve(Modules.NOTIFICATION).listNotifications({ to: "buyer@example.com" }))
         .find((n: { template: string }) => n.template === "aquenora-order-confirmed") as unknown as { from?: string; data: { subject: string; text: string } }
@@ -451,7 +452,7 @@ medusaIntegrationTestRunner({
       expect((await err(api.post(`/store/orders/track/${token}/dispute`, { reason: "damaged", message: "Again" }, store))).status).toBe(400)
       expect((await err(api.patch(`/store/orders/track/${token}/dispute`, { action: "escalate" }, store))).status).toBe(400)
       // A tampered link can't see or open anything.
-      expect((await err(api.post(`/store/orders/track/${token.slice(0, -2)}xx/dispute`, { reason: "damaged", message: "Hello" }, store))).status).toBe(404)
+      expect((await err(api.post(`/store/orders/track/${tamper(token)}/dispute`, { reason: "damaged", message: "Hello" }, store))).status).toBe(404)
 
       // The seller sees it, opens the photo, replies, then marks it refunded.
       const [mine] = (await api.get("/sellers/me/disputes", { headers })).data.disputes
