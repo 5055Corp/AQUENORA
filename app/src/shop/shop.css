@@ -162,3 +162,11 @@
 .sh-rowsec .sh-row { margin: 0 -18px; padding: 0 18px 4px; }
 .sh-rowsec .sh-mini { width: 132px; }
 .sh-mini small { font-size: 11.5px; color: var(--s-muted, #6d6580); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* ♡ Saved for later */
+.sh-cardwrap { position: relative; display: flex; }
+.sh-cardwrap > .sh-p { flex: 1; }
+.sh-mini-wrap { flex-shrink: 0; }
+.sh-heart { position: absolute; top: 6px; right: 6px; width: 34px; height: 34px; border-radius: 999px; border: 0; background: rgba(255,255,255,.92); display: grid; place-items: center; cursor: pointer; box-shadow: 0 1px 4px rgba(0,0,0,.18); padding: 0; }
+.sh-heart path { fill: none; stroke: #14101c; stroke-width: 1.8; }
+.sh-heart.on path { fill: #e0245e; stroke: #e0245e; }
+.sh-backlink { margin-bottom: 8px; }

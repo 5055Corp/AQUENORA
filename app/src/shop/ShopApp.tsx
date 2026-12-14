@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { ApiError, STORE_DOMAIN } from '../api';
 import { CATEGORIES, COUNTRIES, SERVICE_CATEGORY } from '../data';
 import { placeText } from '../cities';
+import { useSaved, type SavedItem } from './saved';
 import * as persist from '../persist';
 import { goToSide } from '../side';
 import { Mark } from '../components/Logo';
@@ -125,6 +126,7 @@ export function ShopApp() {
             onSellerLogin={() => (sellerLoggedIn ? goToSide('sell') : setLogin({ seller: true, mode: 'login' }))}
             onOrders={() => setTab('orders')}
             onLogOut={logOut}
+            onStore={h => openStore(h)}
           />
         )}
       </main>
@@ -187,6 +189,22 @@ function ProductPhoto({ p, className }: { p: MarketProduct; className: string })
   );
 }
 
+/** ♡ on a product card: save it for later (kept on this phone). */
+function Heart({ item }: { item: Omit<SavedItem, 'saved_at'> }) {
+  const { has, toggle } = useSaved();
+  const on = has(item.id);
+  return (
+    <button type="button" className={'sh-heart' + (on ? ' on' : '')} aria-pressed={on} aria-label={on ? `Remove ${item.title} from saved` : `Save ${item.title} for later`} onClick={() => toggle(item)}>
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 20s-7-4.4-9.2-8.6C1.2 8.2 3 5 6.2 5c2 0 3.3 1.1 3.8 2.2.5-1.1 1.8-2.2 3.8-2.2C17 5 18.8 8.2 17.2 11.4 15 15.6 12 20 12 20z" transform="translate(2 0)" /></svg>
+    </button>
+  );
+}
+
+const saveOf = (p: MarketProduct, store: { handle: string; name: string; country_code?: string }) => ({
+  id: p.id, title: p.title, price: p.price, currency_code: p.currency_code, image: p.image,
+  store: { handle: store.handle, name: store.name, country_code: store.country_code ?? '' },
+});
+
 // ---------------- Home ----------------
 
 function Home({ onSearch, onCategory, onStore, onSell }: {
@@ -194,6 +212,7 @@ function Home({ onSearch, onCategory, onStore, onSell }: {
 }) {
   const [data, setData] = useState<ShopHome | null>(null);
   const [error, setError] = useState('');
+  const saved = useSaved();
   const load = useCallback(() => {
     setError('');
     shopHome().then(setData, e => setError(e instanceof Error ? e.message : 'Could not load AQUENORA.'));
@@ -238,6 +257,25 @@ function Home({ onSearch, onCategory, onStore, onSell }: {
           </>
         )}
 
+        {saved.list.length > 0 && (
+          <section className="sh-rowsec">
+            <div className="sh-rowhead"><h2 className="sh-h">♡ Saved for later</h2></div>
+            <div className="sh-row">
+              {saved.list.slice(0, 12).map(p => (
+                <div key={p.id} className="sh-cardwrap sh-mini-wrap">
+                  <button type="button" className="sh-mini" onClick={() => onStore(p.store.handle)}>
+                    <div className="sh-mini-img"><img src={p.image} alt={p.title} loading="lazy" /></div>
+                    <b>{p.title}</b>
+                    <span>{money(p.price, p.store.country_code, p.currency_code)}</span>
+                    <small>{p.store.name}</small>
+                  </button>
+                  <Heart item={p} />
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
         {data && data.trending.length > 0 && (
           <>
             <h2 className="sh-h">New on AQUENORA</h2>
@@ -245,14 +283,17 @@ function Home({ onSearch, onCategory, onStore, onSell }: {
               {data.trending.slice(0, 4).map(p => {
                 const s = storeOf(p.store.handle);
                 return (
-                  <button type="button" key={p.id} className="sh-p" onClick={() => onStore(p.store.handle)}>
-                    <ProductPhoto p={p} className="sh-p-img" />
-                    <span className="sh-p-t">
-                      <b>{p.title}</b>
-                      <span>{money(p.price, s?.country_code ?? '', p.currency_code)}</span>
-                      <small>{p.store.name}</small>
-                    </span>
-                  </button>
+                  <div key={p.id} className="sh-cardwrap">
+                    <button type="button" className="sh-p" onClick={() => onStore(p.store.handle)}>
+                      <ProductPhoto p={p} className="sh-p-img" />
+                      <span className="sh-p-t">
+                        <b>{p.title}</b>
+                        <span>{money(p.price, s?.country_code ?? '', p.currency_code)}</span>
+                        <small>{p.store.name}</small>
+                      </span>
+                    </button>
+                    <Heart item={saveOf(p, { ...p.store, country_code: s?.country_code })} />
+                  </div>
                 );
               })}
             </div>
@@ -287,12 +328,15 @@ function Home({ onSearch, onCategory, onStore, onSell }: {
               <div className="sh-rowhead"><h2 className="sh-h">{short}</h2><button type="button" className="sh-seeall" onClick={() => onCategory(c)}>See all ›</button></div>
               <div className="sh-row">
                 {row.products.map(p => (
-                  <button type="button" key={p.id} className="sh-mini" onClick={() => onStore(p.store.handle)}>
-                    <ProductPhoto p={p} className="sh-mini-img" />
-                    <b>{p.title}</b>
-                    <span>{money(p.price, p.store.country_code, p.currency_code)}</span>
-                    <small>{p.store.name}</small>
-                  </button>
+                  <div key={p.id} className="sh-cardwrap sh-mini-wrap">
+                    <button type="button" className="sh-mini" onClick={() => onStore(p.store.handle)}>
+                      <ProductPhoto p={p} className="sh-mini-img" />
+                      <b>{p.title}</b>
+                      <span>{money(p.price, p.store.country_code, p.currency_code)}</span>
+                      <small>{p.store.name}</small>
+                    </button>
+                    <Heart item={saveOf(p, p.store)} />
+                  </div>
                 ))}
               </div>
             </section>
@@ -412,11 +456,14 @@ function Search({ value, onChange, focus, onStore }: {
                 </button>
                 <div className="sh-row">
                   {s.matches.map(p => (
-                    <button type="button" key={p.id} className="sh-mini" onClick={() => onStore(s.handle, result.query)}>
-                      <ProductPhoto p={p} className="sh-mini-img" />
-                      <b>{p.title}</b>
-                      <span>{money(p.price, s.country_code, p.currency_code)}</span>
-                    </button>
+                    <div key={p.id} className="sh-cardwrap sh-mini-wrap">
+                      <button type="button" className="sh-mini" onClick={() => onStore(s.handle, result.query)}>
+                        <ProductPhoto p={p} className="sh-mini-img" />
+                        <b>{p.title}</b>
+                        <span>{money(p.price, s.country_code, p.currency_code)}</span>
+                      </button>
+                      <Heart item={saveOf(p, s)} />
+                    </div>
                   ))}
                 </div>
                 {s.match_count > s.matches.length && (
@@ -548,11 +595,40 @@ function Orders({ shopper, onLogin, onExpired }: { shopper: Shopper | null; onLo
 
 // ---------------- Account ----------------
 
-function Account({ shopper, sellerLoggedIn, onLogin, onSell, onSellerLogin, onOrders, onLogOut }: {
+function Account({ shopper, sellerLoggedIn, onLogin, onSell, onSellerLogin, onOrders, onLogOut, onStore }: {
   shopper: Shopper | null; sellerLoggedIn: boolean;
   onLogin: (mode: 'login' | 'signup') => void; onSell: () => void; onSellerLogin: () => void; onOrders: () => void; onLogOut: () => void;
+  onStore: (handle: string) => void;
 }) {
   const site = STORE_DOMAIN ? `https://app.${STORE_DOMAIN}` : '';
+  const { list } = useSaved();
+  const [savedOpen, setSavedOpen] = useState(false);
+  if (savedOpen) {
+    return (
+      <>
+        <PageTitle>Saved for later</PageTitle>
+        <div className="sh-body">
+          <button type="button" className="sh-seeall sh-backlink" onClick={() => setSavedOpen(false)}>‹ Account</button>
+          {list.length === 0 && <p className="sh-hint">Tap ♡ on anything you like and it shows up here.</p>}
+          <div className="sh-grid">
+            {list.map(p => (
+              <div key={p.id} className="sh-cardwrap">
+                <button type="button" className="sh-p" onClick={() => onStore(p.store.handle)}>
+                  <div className="sh-p-img"><img src={p.image} alt={p.title} loading="lazy" /></div>
+                  <span className="sh-p-t">
+                    <b>{p.title}</b>
+                    <span>{money(p.price, p.store.country_code, p.currency_code)}</span>
+                    <small>{p.store.name}</small>
+                  </span>
+                </button>
+                <Heart item={p} />
+              </div>
+            ))}
+          </div>
+        </div>
+      </>
+    );
+  }
   return (
     <>
       <div className="sh-acct">
@@ -573,6 +649,7 @@ function Account({ shopper, sellerLoggedIn, onLogin, onSell, onSellerLogin, onOr
         )}
         <SellCard onSell={onSell} cta={sellerLoggedIn ? 'Go to my store →' : 'Start selling →'} />
         <div className="sh-list">
+          <button type="button" className="sh-li" onClick={() => setSavedOpen(true)}>♡ Saved for later{list.length ? ` (${list.length})` : ''} <span>›</span></button>
           <button type="button" className="sh-li" onClick={onOrders}>My orders <span>›</span></button>
           <a className="sh-li" href={`${site}/support`} target="_blank" rel="noopener">Help &amp; support <span>›</span></a>
           <a className="sh-li" href={`${site}/help`} target="_blank" rel="noopener">Help centre <span>›</span></a>
