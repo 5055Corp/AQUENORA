@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ApiError, STORE_DOMAIN } from '../api';
-import { CATEGORIES, COUNTRIES } from '../data';
+import { CATEGORIES, COUNTRIES, SERVICE_CATEGORY } from '../data';
+import { placeText } from '../cities';
 import * as persist from '../persist';
 import { goToSide } from '../side';
 import { Mark } from '../components/Logo';
@@ -24,7 +25,16 @@ const CATEGORY_LOOK: Record<string, { short: string }> = {
   'Home & decor': { short: 'Home' },
   'Art & crafts': { short: 'Art' },
   'Digital products': { short: 'Digital' },
+  [SERVICE_CATEGORY]: { short: 'Services' },
 };
+
+/** The category pills, in order: Services after Beauty, Art at the end. */
+const SHOP_CATEGORIES = [
+  ...CATEGORIES.filter(c => c === 'Fashion & clothing' || c === 'Beauty & hair'),
+  SERVICE_CATEGORY,
+  ...CATEGORIES.filter(c => !['Fashion & clothing', 'Beauty & hair', 'Art & crafts'].includes(c)),
+  'Art & crafts',
+];
 
 /** Prices in the store's own money (₦45,000; GH₵300). */
 function money(amount: number, country: string, currency: string) {
@@ -32,7 +42,8 @@ function money(amount: number, country: string, currency: string) {
   if (c && country !== 'DI') return c.sym + Math.round(amount).toLocaleString();
   return formatMoney(amount, currency.toUpperCase());
 }
-const place = (country: string) => (country === 'DI' ? 'Diaspora' : COUNTRIES.find(c => c.id === country)?.name ?? '');
+/** "Ibadan, Nigeria", or just the country. */
+const place = (country: string, city?: string | null) => placeText(city, country === 'DI' ? (city ? '' : 'Diaspora') : COUNTRIES.find(c => c.id === country)?.name ?? '');
 
 // Store names, remembered for the Basket tab (bags are kept per store by the store page).
 const NAMES_KEY = 'aquenora-store-names';
@@ -200,7 +211,7 @@ function Home({ onSearch, onCategory, onStore, onSell }: {
       <div className="sh-body">
         <nav className="sh-cats" aria-label="Shop by category">
           <button type="button" className="sh-cat on" aria-current="true">All</button>
-          {CATEGORIES.map(c => (
+          {SHOP_CATEGORIES.map(c => (
             <button type="button" key={c} className="sh-cat" onClick={() => onCategory(c)}>
               {CATEGORY_LOOK[c]?.short ?? c}
             </button>
@@ -219,7 +230,7 @@ function Home({ onSearch, onCategory, onStore, onSell }: {
                   <StoreBanner store={s} height={84} />
                   <span className="sh-scard-meta">
                     <StoreLogo store={s} />
-                    <span className="sh-t"><b>{s.name} <span className="sh-tick" title="Verified seller" aria-label="Verified seller">✓</span></b><small>{CATEGORY_LOOK[s.category]?.short ?? s.category} · {place(s.country_code)}</small></span>
+                    <span className="sh-t"><b>{s.name} <span className="sh-tick" title="Verified seller" aria-label="Verified seller">✓</span></b><small>{CATEGORY_LOOK[s.category]?.short ?? s.category} · {place(s.country_code, s.city)}</small></span>
                   </span>
                 </button>
               ))}
@@ -318,7 +329,7 @@ function Search({ value, onChange, focus, onStore }: {
           onSubmit={() => run(typed, value.category)} />
         <div className="sh-chips" role="group" aria-label="Category">
           <button type="button" aria-pressed={!value.category} className={!value.category ? 'on' : ''} onClick={() => onChange({ ...value, category: '' })}>All</button>
-          {CATEGORIES.map(c => (
+          {SHOP_CATEGORIES.map(c => (
             <button type="button" key={c} aria-pressed={value.category === c} className={value.category === c ? 'on' : ''} onClick={() => onChange({ ...value, category: value.category === c ? '' : c })}>
               {CATEGORY_LOOK[c]?.short ?? c}
             </button>
@@ -334,7 +345,9 @@ function Search({ value, onChange, focus, onStore }: {
             <p className="sh-count" role="status">
               {result.total_products
                 ? `${result.total_products} ${result.total_products === 1 ? 'result' : 'results'} in ${result.stores.length} ${result.stores.length === 1 ? 'store' : 'stores'}`
-                : `No results${result.query ? ` for “${result.query}”` : ''} yet. Try another word.`}
+                : result.stores.length
+                  ? `${result.stores.length} ${result.stores.length === 1 ? 'store' : 'stores'}`
+                  : `No results${result.query ? ` for “${result.query}”` : ''} yet. Try another word.`}
             </p>
             {result.stores.map(s => (
               <section key={s.handle} className="sh-res">
@@ -342,7 +355,7 @@ function Search({ value, onChange, focus, onStore }: {
                   <StoreBanner store={s} height={62} />
                   <span className="sh-res-meta">
                     <StoreLogo store={s} />
-                    <span className="sh-t"><b>{s.name} <span className="sh-tick" title="Verified seller" aria-label="Verified seller">✓</span></b><small>{place(s.country_code)}{s.sells_abroad ? ' · Ships abroad' : ''}</small></span>
+                    <span className="sh-t"><b>{s.name} <span className="sh-tick" title="Verified seller" aria-label="Verified seller">✓</span></b><small>{place(s.country_code, s.city)}{s.sells_abroad ? ' · Ships abroad' : ''}</small></span>
                     <span className="sh-visit">Visit store ›</span>
                   </span>
                 </button>

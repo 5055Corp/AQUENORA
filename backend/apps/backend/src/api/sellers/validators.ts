@@ -16,11 +16,19 @@ const handle = z
   .max(40)
   .regex(/^[a-zA-Z0-9-]+$/, "Use letters and numbers only")
 
+/** City or town ("Ibadan"); empty means not set. */
+const city = z
+  .string()
+  .max(60)
+  .transform((s) => s.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim())
+  .transform((s) => s || null)
+
 export const CreateSellerSchema = z.object({
   name: shopName,
   handle: handle.optional(),
   category: z.string().trim().min(1).max(60).optional(),
   country_code: z.enum(SELLER_COUNTRIES).optional(),
+  city: city.optional(),
   sells_abroad: z.boolean().optional(),
   /** The web address of the seller who invited them (from an invite link). Ignored if unknown. */
   referral: z.string().trim().max(40).optional(),
@@ -33,6 +41,7 @@ export const UpdateSellerSchema = z
     handle,
     category: z.string().trim().min(1).max(60),
     country_code: z.enum(SELLER_COUNTRIES),
+    city: city.nullable(),
     sells_abroad: z.boolean(),
     theme: z.enum(["harmattan", "lagos", "savanna"]),
     accent: z.enum(["terracotta", "leaf", "indigo", "hibiscus"]),

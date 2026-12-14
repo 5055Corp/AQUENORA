@@ -6,6 +6,7 @@ export const SELLER_FIELDS = [
   "handle",
   "category",
   "country_code",
+  "city",
   "currency_code",
   "sells_abroad",
   "paystack_subaccount_code",

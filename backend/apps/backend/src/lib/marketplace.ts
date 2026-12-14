@@ -1,6 +1,8 @@
 import type { MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { paymentsBlocker } from "./checkout"
+import { SELLER_MODULE } from "../modules/seller"
+import type SellerModuleService from "../modules/seller/service"
 
 /**
  * AQUENORA's shopping side: search across stores, and the shop home page.
@@ -28,6 +30,8 @@ type RawSeller = {
   handle: string
   category: string
   country_code: string
+  city?: string | null
+  booking_settings?: { enabled?: boolean } | null
   currency_code: string
   sells_abroad: boolean
   theme: string
@@ -59,6 +63,9 @@ export type MarketStore = {
   name: string
   category: string
   country_code: string
+  city: string | null
+  /** Takes bookings (Services & bookings). */
+  bookings: boolean
   currency_code: string
   sells_abroad: boolean
   theme: string
@@ -72,7 +79,7 @@ export type MarketStore = {
 type Listed = { store: MarketStore; products: MarketProduct[] }
 
 const SELLER_FIELDS = [
-  "id", "name", "handle", "category", "country_code", "currency_code", "sells_abroad",
+  "id", "name", "handle", "category", "country_code", "city", "currency_code", "sells_abroad", "booking_settings",
   "theme", "accent", "font", "design", "paystack_subaccount_code", "verification_status", "suspended_at", "marketplace_listed", "created_at",
   "products.id", "products.title", "products.description", "products.status", "products.thumbnail",
   "products.images.url", "products.images.rank", "products.metadata", "products.created_at",
@@ -109,6 +116,10 @@ function toMarketProduct(p: RawProduct, currency: string): MarketProduct | null 
 export async function listedStores(container: MedusaContainer): Promise<Listed[]> {
   const query = container.resolve(ContainerRegistrationKeys.QUERY)
   const { data } = await query.graph({ entity: "seller", fields: SELLER_FIELDS })
+  // Service providers taking bookings are listed even with no products: customers book their services.
+  const bookable = new Set(
+    ((await container.resolve<SellerModuleService>(SELLER_MODULE).listBookingServices({ active: true }, { select: ["seller_id"] })) as unknown as { seller_id: string }[]).map((x) => x.seller_id)
+  )
   const out: Listed[] = []
   for (const raw of data as unknown as RawSeller[]) {
     if (raw.marketplace_listed === false) continue
@@ -117,13 +128,15 @@ export async function listedStores(container: MedusaContainer): Promise<Listed[]
       .flatMap((p) => (p ? [toMarketProduct(p, raw.currency_code)] : []))
       .filter((p): p is MarketProduct => !!p)
       .sort((a, b) => b.created_at.localeCompare(a.created_at))
-    if (!products.length) continue
+    const takesBookings = !!raw.booking_settings?.enabled && bookable.has(raw.id)
+    if (!products.length && !takesBookings) continue
     out.push({
       store: {
         handle: raw.handle,
         name: raw.name,
         category: raw.category,
         country_code: raw.country_code,
+        city: raw.city ?? null,
         currency_code: raw.currency_code,
         sells_abroad: raw.sells_abroad,
         theme: raw.theme,
@@ -131,6 +144,7 @@ export async function listedStores(container: MedusaContainer): Promise<Listed[]
         font: raw.font,
         design: raw.design ?? null,
         product_count: products.length,
+        bookings: takesBookings,
       },
       products,
     })
@@ -172,7 +186,8 @@ export function search(listed: Listed[], q: string, category?: string) {
         .sort((a, b) => b.s - a.s || b.p.created_at.localeCompare(a.p.created_at))
       return { store: l.store, matches: scored.map((x) => x.p), best: scored.reduce((m, x) => Math.max(m, x.s), 0) }
     })
-    .filter((g) => g.matches.length > 0)
+    // Browsing a category (no words): service providers show even without products.
+    .filter((g) => g.matches.length > 0 || (!words.length && g.store.bookings))
     .sort((a, b) => b.best - a.best || b.matches.length - a.matches.length)
   return {
     query: q,

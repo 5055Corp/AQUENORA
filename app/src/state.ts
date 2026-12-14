@@ -14,6 +14,8 @@ export interface State {
   category: string;
   shopName: string;
   country: CountryId;
+  /** City or town, e.g. "Ibadan" ('' = not set). */
+  city: string;
   productName: string;
   productPrice: string;
   /** Signup: how long the first service takes (service providers only). */
@@ -112,6 +114,7 @@ export function initialState(settings: Settings): State {
     category: 'Fashion & clothing',
     shopName: 'Adire House',
     country: 'NG',
+    city: '',
     productName: 'Indigo adire kimono',
     productPrice: '28000',
     serviceMinutes: 60,

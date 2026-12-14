@@ -53,6 +53,7 @@ import { Logo, Mark } from '../components/Logo';
 import { DAY_NAMES, DAYS, hoursText, is24h, isOpenNow, normalizePickup, shopNow, type Pickup } from '../pickup';
 import { homeCountry, normalizeShipping, optionsFor, type Shipping } from '../shipping';
 import { WORLD, WORLD_BY_CODE } from '../countries';
+import { placeText } from '../cities';
 import { convert, currencyChoices, formatMoney, guessBuyerCountry, loadCurrency, saveCurrency, sellerCurrency, useRates } from './currency';
 
 export interface StoreData {
@@ -81,6 +82,8 @@ export interface StoreData {
   bookings: boolean;
   /** Star rating from customer reviews (count 0 = none yet). */
   rating: { average: number; count: number };
+  /** "Ibadan, Nigeria" ('' when the seller hasn't added a city). */
+  location: string;
 }
 
 type Load =
@@ -125,6 +128,7 @@ function demoStore(): StoreData {
     shipsFrom: homeCountry(s.country, normalizeShipping(s.shipping)),
     bookings: !!s.bookings?.enabled,
     rating: { average: summarize(DEMO_REVIEWS).average, count: DEMO_REVIEWS.length },
+    location: s.city ? placeText(s.city, country.id === 'DI' ? '' : country.name) : '',
   };
 }
 
@@ -166,6 +170,7 @@ export async function liveStore(handle: string): Promise<StoreData> {
     verified: store.verified === true,
     bookings: store.bookings === true,
     rating: store.rating ?? { average: 0, count: 0 },
+    location: store.city ? placeText(store.city, store.country_code === 'DI' ? '' : liveCountryName(store.country_code)) : '',
     collections: store.collections ?? [],
     shipping: normalizeShipping({ from: null, options: store.shipping?.options ?? [] }),
     shipsFrom: store.shipping?.ships_from ?? (store.country_code === 'DI' ? null : store.country_code),
@@ -742,6 +747,7 @@ export function Store({ data, embedded }: { data: StoreData; embedded?: Embedded
         name={data.name}
         verified={data.verified}
         rating={data.rating}
+        location={data.location}
         ratingFor={productRating}
         onRating={() => document.getElementById('reviews')?.scrollIntoView({ behavior: 'smooth' })}
         toolbar={data.items.length > 1 || data.bookings ? (

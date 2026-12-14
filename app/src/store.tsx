@@ -51,6 +51,7 @@ function fromSeller(se: ApiSeller): Partial<State> {
     email: se.email,
     category: se.category,
     country: se.country_code,
+    city: se.city ?? '',
     intl: se.sells_abroad,
     theme: se.theme,
     accent: Math.max(0, ACCENT_KEYS.indexOf(se.accent)),
@@ -199,6 +200,20 @@ function useStoreValue(settings: Settings) {
     } catch (e) {
       set({ listed: before });
       fail(e);
+    }
+  };
+
+  /** Saves the seller's city ("Ibadan"; '' clears it). Returns an error message, or '' when saved. */
+  const saveCity = async (city: string): Promise<string> => {
+    const before = s.city;
+    set({ city });
+    if (!LIVE) return '';
+    try {
+      await api.updateMe(s.token, { city: city || null });
+      return '';
+    } catch (e) {
+      set({ city: before });
+      return e instanceof Error ? e.message : 'Could not save your city.';
     }
   };
 
@@ -390,7 +405,7 @@ function useStoreValue(settings: Settings) {
     set({ busy: true, nameError: '' });
     try {
       let token = s.token;
-      const details = { name: s.shopName.trim(), category: s.category, country_code: s.country, sells_abroad: s.intl };
+      const details = { name: s.shopName.trim(), category: s.category, country_code: s.country, ...(s.city.trim() ? { city: s.city.trim() } : {}), sells_abroad: s.intl };
       if (!sellerIdFromToken(token)) {
         await api.createSeller(token, { ...details, ...(s.referral ? { referral: s.referral } : {}) });
         try { localStorage.removeItem('aq-ref'); } catch { /* storage unavailable */ }
@@ -875,7 +890,7 @@ function useStoreValue(settings: Settings) {
     pickup, savePickup, savePayout,
     s, set, settings, toast, flash, isMobile, framed, country, fmt, fromUsd, slug, shopNameShown, storeUrl,
     products, toggleHelp, advanceOrder, copyLink, shareWhatsApp, startOver,
-    design, setDesign, planInfo, refreshPlan, startTrial, requestUpgrade, setAutoRenew, connectDomain, checkDomain, removeDomain, live: LIVE, submitAuth, confirmDevice, resendDeviceCode, finishOnboarding, addProduct, importProducts, setProductCost, publishDesign, logOut, deleteAccount, setListed, retryLoad, submitVerification, disputeAction, setCollections, saveBookings, saveBookingEmail,
+    design, setDesign, planInfo, refreshPlan, startTrial, requestUpgrade, setAutoRenew, connectDomain, checkDomain, removeDomain, live: LIVE, submitAuth, confirmDevice, resendDeviceCode, finishOnboarding, addProduct, importProducts, setProductCost, publishDesign, logOut, deleteAccount, setListed, saveCity, retryLoad, submitVerification, disputeAction, setCollections, saveBookings, saveBookingEmail,
     showHints: settings.showHelpHints,
     h1Size: isMobile ? '30px' : '40px',
   };
