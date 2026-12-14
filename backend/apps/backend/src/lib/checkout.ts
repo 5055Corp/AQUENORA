@@ -432,10 +432,10 @@ async function confirmLocked(container: MedusaContainer, reference: string): Pro
   const query = container.resolve(ContainerRegistrationKeys.QUERY)
   const { data: rows } = await query.graph({
     entity: "seller",
-    fields: ["id", "name", "handle", "country_code"],
+    fields: ["id", "name", "handle", "country_code", "design"],
     filters: { id: checkout.seller_id },
   })
-  const seller = rows[0] as unknown as { id: string; name: string; handle: string; country_code: string }
+  const seller = rows[0] as unknown as { id: string; name: string; handle: string; country_code: string; design?: unknown }
   summary.seller_handle = seller.handle
   const cardCountry = tx.authorization?.country_code?.toUpperCase()
   const international = !!cardCountry && seller.country_code !== "DI" && cardCountry !== seller.country_code
@@ -510,7 +510,7 @@ async function orderRef(container: MedusaContainer, id: string) {
 /** "Order confirmed" email with the tracking link. A failed email never undoes the order. */
 async function emailBuyer(
   container: MedusaContainer,
-  input: { seller: { name: string; handle: string }; data: CheckoutData; order: { id: string; display_id: number }; currency: string }
+  input: { seller: { name: string; handle: string; design?: unknown }; data: CheckoutData; order: { id: string; display_id: number }; currency: string }
 ) {
   try {
     const days = Math.max(0, ...input.data.items.map((i) => i.made_to_order_days ?? 0))
@@ -528,6 +528,7 @@ async function emailBuyer(
       trackUrl: trackUrl(input.seller.handle, input.order.id),
       downloads: input.data.items.some((i) => i.digital),
       digitalOnly: input.data.fulfillment === "digital",
+      whatsapp: (input.seller.design as { social?: { whatsapp?: string } } | null | undefined)?.social?.whatsapp || null,
     })
     await container.resolve(Modules.NOTIFICATION).createNotifications({
       to: input.data.email,
