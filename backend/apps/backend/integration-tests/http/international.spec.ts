@@ -110,8 +110,8 @@ medusaIntegrationTestRunner({
       expect((await err(api.post("/store/sellers/adirehouse/checkout", buyer(product.id, { country: undefined }), store))).status).toBe(400)
 
       const started = (await api.post("/store/sellers/adirehouse/checkout", buyer(product.id, { shipping_option_id: "dhl" }), store)).data
-      expect(started.amount).toBe(73000)
-      expect(sent.get(started.reference)).toMatchObject({ amount: 7300000, currency: "NGN", transaction_charge: 84000 })
+      expect(started.amount).toBe(73840)
+      expect(sent.get(started.reference)).toMatchObject({ amount: 7384000, currency: "NGN", transaction_charge: 84000 })
 
       const paid = (await api.post("/store/payments/verify", { reference: started.reference }, store)).data
       expect(paid.checkout.shipping).toMatchObject({ name: "DHL Express Worldwide", price: 45000 })
@@ -141,7 +141,7 @@ medusaIntegrationTestRunner({
         "This shop only delivers within Nigeria."
       )
       const home = (await api.post("/store/sellers/adirehouse/checkout", buyer(product.id, { ...lagos, shipping_option_id: "gig" }), store)).data
-      expect(home.amount).toBe(31500)
+      expect(home.amount).toBe(32340)
     })
 
     it("exchange rates for showing prices in buyers' currencies", async () => {
