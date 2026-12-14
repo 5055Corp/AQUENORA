@@ -1219,3 +1219,9 @@ button.ob-photo { width: 100%; cursor: pointer; font: inherit; font-family: var(
 .sf-chips button.on { background: var(--ink); color: var(--bg, #fff); border-color: var(--ink); }
 .sf-actions .btn-dark { padding: 12px 30px; border-radius: 999px; font-size: 15px; }
 .sf-actions .btn-dark:disabled { opacity: .45; }
+.ship-cutoff-row { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+.ship-cutoff-row input { width: 20px; height: 20px; margin-top: 2px; accent-color: var(--ink); flex: none; }
+.ship-cutoff-row span { display: flex; flex-direction: column; gap: 2px; font-size: 14.5px; }
+.ship-cutoff-row small { color: var(--muted); font-size: 12.5px; }
+.ship-cutoff-time { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; font-size: 14px; font-weight: 600; }
+.ship-cutoff-time input { font: inherit; padding: 8px 10px; border-radius: 10px; min-height: 40px; }

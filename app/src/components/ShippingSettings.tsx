@@ -99,6 +99,18 @@ export function ShippingSettings() {
             </div>
           </fieldset>
 
+          <div className="ship-set ship-cutoff">
+            <label className="ship-cutoff-row">
+              <input type="checkbox" checked={!!draft.cutoff} onChange={e => setDraft(d => ({ ...d, cutoff: e.target.checked ? '14:00' : null }))} />
+              <span><b>Same-day cut-off</b><small>For food and fresh items: orders after this time are prepared the next day. Buyers see how long is left.</small></span>
+            </label>
+            {draft.cutoff && (
+              <label className="ship-cutoff-time">Same-day orders until
+                <input type="time" className="field" value={draft.cutoff} onChange={e => e.target.value && setDraft(d => ({ ...d, cutoff: e.target.value }))} />
+              </label>
+            )}
+          </div>
+
           <div className="ship-set">
             <div className="ob-label">Delivery options</div>
             {draft.options.length === 0 && (

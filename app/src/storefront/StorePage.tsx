@@ -51,7 +51,7 @@ import { fromPrice, photosFor, pickedFromLabels, priceFor, stockFor, variesInPri
 import { TAGLINE } from '../brand';
 import { Logo, Mark } from '../components/Logo';
 import { DAY_NAMES, DAYS, hoursText, is24h, isOpenNow, normalizePickup, shopNow, type Pickup } from '../pickup';
-import { homeCountry, normalizeShipping, optionsFor, type Shipping } from '../shipping';
+import { cutoffText, homeCountry, normalizeShipping, optionsFor, type Shipping } from '../shipping';
 import { WORLD, WORLD_BY_CODE } from '../countries';
 import { placeText } from '../cities';
 import { convert, currencyChoices, formatMoney, guessBuyerCountry, loadCurrency, saveCurrency, sellerCurrency, useRates } from './currency';
@@ -172,7 +172,7 @@ export async function liveStore(handle: string): Promise<StoreData> {
     rating: store.rating ?? { average: 0, count: 0 },
     location: store.city ? placeText(store.city, store.country_code === 'DI' ? '' : liveCountryName(store.country_code)) : '',
     collections: store.collections ?? [],
-    shipping: normalizeShipping({ from: null, options: store.shipping?.options ?? [], excluded: store.shipping?.excluded ?? [] }),
+    shipping: normalizeShipping({ from: null, options: store.shipping?.options ?? [], excluded: store.shipping?.excluded ?? [], cutoff: store.shipping?.cutoff ?? null }),
     shipsFrom: store.shipping?.ships_from ?? (store.country_code === 'DI' ? null : store.country_code),
   };
 }
@@ -634,6 +634,8 @@ export function Store({ data, embedded }: { data: StoreData; embedded?: Embedded
   // Delivery options for the buyer's country. No options at all: the shop arranges delivery at home.
   const delivering = how === 'delivery';
   const abroad = !!buyer.country && buyer.country !== data.shipsFrom;
+  // Same-day cut-off (food shops): how long is left today, by the shop's clock.
+  const cutoff = data.shipping.cutoff ? cutoffText(data.shipping.cutoff, shopNow(data.country).time) : null;
   const shipOptions = delivering && buyer.country ? optionsFor(data.shipping, data.shipsFrom, buyer.country) : [];
   const arranged = delivering && !abroad && data.shipping.options.length === 0;
   const blocked = delivering && !!buyer.country && (abroad && !data.sellsAbroad ? 'abroad-off' : !arranged && shipOptions.length === 0 ? 'no-option' : '');
@@ -893,6 +895,7 @@ export function Store({ data, embedded }: { data: StoreData; embedded?: Embedded
               <h2>Your bag</h2>
               <button type="button" className="sp-close" style={{ color: cardInk }} onClick={closeBag} aria-label="Close bag">×</button>
             </div>
+            {cutoff && <p className={'sp-cutoff' + (cutoff.sameDay ? ' on' : '')} role="status">🕑 {cutoff.text}</p>}
             {lines.length === 0 ? (
               <p className="sp-bag-empty">Your bag is empty.</p>
             ) : (

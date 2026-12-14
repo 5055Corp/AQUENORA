@@ -93,11 +93,15 @@ medusaIntegrationTestRunner({
       const form = { layout: "dhl", paper: "label", fields: { values: true, phone: true, email: false, dropoff: true, signature: false }, logo: true, note: "Fragile", ready: true }
       expect((await api.post("/sellers/me", { shipping: { from, options: [dhl, local], form } }, { headers })).data.seller.shipping.form).toEqual(form)
       expect(await bad({ from, options: [], form: { ...form, layout: "pigeon" } })).toBe(400)
-      await api.post("/sellers/me", { shipping: { from, options: [dhl, local] } }, { headers })
+      // Same-day cut-off for food shops.
+      expect((await api.post("/sellers/me", { shipping: { from, options: [], cutoff: "14:00" } }, { headers })).data.seller.shipping.cutoff).toBe("14:00")
+      expect(await bad({ from, options: [], cutoff: "2pm" })).toBe(400)
+      // Switching it off sends null (saved settings are merged, so leaving it out keeps it).
+      expect((await api.post("/sellers/me", { shipping: { from, options: [dhl, local], cutoff: null } }, { headers })).data.seller.shipping.cutoff).toBeNull()
 
       // Buyers see the options, not the seller's ship-from address.
       const pub = (await api.get("/store/sellers/adirehouse", store)).data.store
-      expect(pub.shipping).toEqual({ ships_from: "NG", options: saved.options, excluded: [] })
+      expect(pub.shipping).toEqual({ ships_from: "NG", options: saved.options, excluded: [], cutoff: null })
       expect(JSON.stringify(pub)).not.toContain("106104")
     })
 

@@ -851,6 +851,7 @@ function useStoreValue(settings: Settings) {
       // Unticked countries (Where you ship) and the shipping form settings ride along.
       ...(next.excluded ? { excluded: next.excluded } : {}),
       ...(next.form ? { form: { ...next.form, note: next.form.note.trim() } } : {}),
+      ...(next.cutoff !== undefined ? { cutoff: next.cutoff } : {}),
     };
     if (!LIVE) {
       set({ shipping: clean });
