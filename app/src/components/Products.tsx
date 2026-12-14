@@ -23,6 +23,7 @@ export function Products() {
   const [addError, setAddError] = useState('');
   // Physical item or digital download (files / a link the buyer gets after paying).
   const [digital, setDigital] = useState<Digital | null>(null);
+  const [kind, setKind] = useState<{ category: string | null; subcategory: string | null }>({ category: null, subcategory: null });
 
   const add = async (e?: FormEvent) => {
     e?.preventDefault();
@@ -32,10 +33,11 @@ export function Products() {
     setAddError('');
     const clean = cleanSettings(extras);
     const ok = digital
-      ? await addProduct(newImages, { digital: { files: digital.files, link: digital.link?.trim() || null } })
-      : await addProduct(newImages, { options: clean.options, madeToOrderDays: clean.madeToOrderDays, notePrompt: clean.notePrompt });
+      ? await addProduct(newImages, { ...kind, digital: { files: digital.files, link: digital.link?.trim() || null } })
+      : await addProduct(newImages, { ...kind, options: clean.options, madeToOrderDays: clean.madeToOrderDays, notePrompt: clean.notePrompt });
     if (ok) {
       setNewImages([]);
+      setKind({ category: null, subcategory: null });
       setExtras(emptyExtras);
       setMore(false);
       setDigital(null);
@@ -84,6 +86,7 @@ export function Products() {
           <button type="submit" className="btn-dark" disabled={s.busy}>{s.busy ? 'Adding…' : 'Add'}</button>
         </div>
         <div className="ctl-note">Cost = what one costs you to make or buy. It's only for your Financials page; customers never see it.</div>
+        <CategoryPicker value={kind} onChange={setKind} />
         <PhotoStrip images={newImages} onChange={imgs => { setNewImages(imgs); return ''; }} busy={s.busy} />
         {digital ? (
           <DigitalEditor value={digital} onChange={setDigital} />

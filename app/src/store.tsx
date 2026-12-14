@@ -452,7 +452,7 @@ function useStoreValue(settings: Settings) {
   /** The product list with demo cost prices fixed in place, so later edits don't shift them. */
   const withCosts = () => products.map((p, i) => ({ ...p, cost: LIVE ? p.cost ?? null : demoCost(p, i) }));
 
-  const addProduct = async (images: string[] = [], extras: { options?: ProductOptions | null; madeToOrderDays?: number | null; notePrompt?: string; digital?: import('./api').Digital | null } = {}) => {
+  const addProduct = async (images: string[] = [], extras: { options?: ProductOptions | null; madeToOrderDays?: number | null; notePrompt?: string; digital?: import('./api').Digital | null; category?: string | null; subcategory?: string | null } = {}) => {
     const name = s.newName.trim();
     if (!name) return;
     const price = Number(s.newPrice) || 0;
@@ -460,7 +460,7 @@ function useStoreValue(settings: Settings) {
     const options = extras.options ?? null;
     if (!LIVE) {
       const stock = options?.stock_per_choice ? options.groups[0].choices.reduce((a, c) => a + (c.stock ?? 0), 0) : 1;
-      set({ products: [{ name, price, stock, cost, images, options, madeToOrderDays: extras.madeToOrderDays ?? null, notePrompt: extras.notePrompt || null, digital: extras.digital ?? null }, ...withCosts()], newName: '', newPrice: '', newCost: '' });
+      set({ products: [{ name, price, stock, cost, images, options, madeToOrderDays: extras.madeToOrderDays ?? null, notePrompt: extras.notePrompt || null, digital: extras.digital ?? null, category: extras.category ?? null, subcategory: extras.subcategory ?? null }, ...withCosts()], newName: '', newPrice: '', newCost: '' });
       flash('Product added to your store');
       return true;
     }
@@ -476,6 +476,8 @@ function useStoreValue(settings: Settings) {
         ...(extras.madeToOrderDays ? { made_to_order_days: extras.madeToOrderDays } : {}),
         ...(extras.notePrompt ? { note_prompt: extras.notePrompt } : {}),
         ...(extras.digital ? { digital: extras.digital } : {}),
+        ...(extras.category ? { category: extras.category } : {}),
+        ...(extras.subcategory ? { subcategory: extras.subcategory } : {}),
       });
       set(st => ({
         products: [toProduct(product), ...(st.products ?? [])],
