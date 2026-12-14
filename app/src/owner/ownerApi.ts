@@ -67,7 +67,7 @@ export interface Visits {
 }
 export type SellerFilter = 'all' | 'new' | 'unverified' | 'pending' | 'empty' | 'pro' | 'paused';
 export interface OwnerSeller { id: string; name: string; handle: string; email: string; country_code: string; verification_status: string; suspended_at: string | null; suspend_reason?: string | null; pro_paid_until?: string | null; created_at: string; category?: string;
-  city?: string | null; whatsapp?: string | null; products?: number; services?: boolean; bookings?: boolean; orders?: number; last_order_at?: string | null; empty?: boolean; verification?: { type?: string; business_name?: string; cac_number?: string; id_type?: string; socials?: Record<string, string> } | null }
+  city?: string | null; whatsapp?: string | null; products?: number; services?: boolean; bookings?: boolean; orders?: number; last_order_at?: string | null; empty?: boolean; verification?: { submitted_at?: string; type?: string; business_name?: string; cac_number?: string; id_type?: string; socials?: Record<string, string> } | null }
 /** A customer review a seller has reported (fake or abusive?). */
 export interface OwnerReviewReport { id: string; rating: number; body: string | null; name: string; item_title: string; posted_at: string | null; report_reason: string | null; seller: { id: string; name: string; handle: string } | null }
 export interface OwnerDispute { id: string; order_display_id: number; reason_label: string; status: string; messages: { from: string; text: string; at: string }[]; refund: { amount: number } | null; buyer_name: string; seller: { name: string; handle: string; email: string } | null; created_at: string }
@@ -76,6 +76,9 @@ export interface OwnerReport { report_id: string; count: number; reasons: Record
 export const ownerApi = {
   overview: (period: Overview['period']) => call<Overview>(`/admin/overview?period=${period}`),
   verifications: () => call<{ sellers: OwnerSeller[] }>('/admin/verifications?status=pending'),
+  /** This iPhone gets owner alerts, e.g. "a business sent in verification". */
+  savePushToken: (token: string) => call<{ saved: boolean }>('/admin/push-token', { body: { token } }),
+  forgetPushToken: (token: string) => call<{ saved: boolean }>('/admin/push-token', { method: 'DELETE', body: { token } }),
   documents: (id: string) => call<{ documents: { id: string; kind: string; mime_type: string }[] }>(`/admin/verifications/${id}`),
   reviewVerification: (id: string, decision: 'approve' | 'reject', reason?: string) => call(`/admin/verifications/${id}`, { body: { decision, ...(reason ? { reason } : {}) } }),
   disputes: () => call<{ disputes: OwnerDispute[] }>('/admin/disputes?status=escalated'),

@@ -57,10 +57,25 @@ medusaIntegrationTestRunner({
       expect(sent.status).toBe("pending")
       expect(sent.details.socials).toEqual({ instagram: "new.shop" })
       expect(sent).not.toHaveProperty("documents")
+      // AQUENORA's admin inbox hears about it straight away.
+      const alerts = async () => ((await getContainer().resolve(Modules.NOTIFICATION).listNotifications({ template: "aquenora-verification-alert" })) as unknown as { to: string; data: { subject: string; text: string } }[])
+      expect((await alerts()).map((n) => n.data.subject)).toEqual([expect.stringMatching(/^New verification: /)])
+      expect((await alerts())[0].to).toBe(process.env.ADMIN_ALERT_EMAIL || process.env.SUPPORT_EMAIL || "support@aquenora.com")
+      expect((await alerts())[0].data.text).toContain("Individual seller")
 
       // AQUENORA reviews: the list, the private documents, then a rejection with a reason.
       const adminHeaders = await admin()
       expect(await status(api.get("/admin/verifications"))).toBe(401)
+      // The owner's iPhone signs up for alerts (pushes go out only when Apple keys are set).
+      const phone = "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f9"
+      expect(await status(api.post("/admin/push-token", { token: phone }))).toBe(401)
+      expect(await status(api.post("/admin/push-token", { token: "x" }, { headers: adminHeaders }))).toBe(400)
+      await api.post("/admin/push-token", { token: phone }, { headers: adminHeaders })
+      const [owner] = await getContainer().resolve(Modules.USER).listUsers({}, { select: ["metadata"] })
+      expect((owner.metadata as { push_tokens: { token: string }[] }).push_tokens.map((t) => t.token)).toEqual([phone])
+      await api.delete("/admin/push-token", { headers: adminHeaders, data: { token: phone } })
+      const [after] = await getContainer().resolve(Modules.USER).listUsers({}, { select: ["metadata"] })
+      expect((after.metadata as { push_tokens: unknown[] }).push_tokens).toEqual([])
       const list = (await api.get("/admin/verifications", { headers: adminHeaders })).data.sellers
       expect(list.map((s: { id: string }) => s.id)).toEqual([seller.id])
       const docs = (await api.get(`/admin/verifications/${seller.id}`, { headers: adminHeaders })).data.documents

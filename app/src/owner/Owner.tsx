@@ -2,7 +2,7 @@
 // Opens when AQUENORA's admin email and password are used on the normal login screen.
 import { useCallback, useEffect, useState } from 'react';
 import { LIVE } from '../api';
-import { IOS_APP } from '../native';
+import { IOS_APP, startPush, stopPush } from '../native';
 import {
   FULL_ADMIN_URL, ownerApi, ownerSignOut,
   type Money, type Overview, type Visits, type OwnerDispute, type OwnerReport, type OwnerReviewReport, type OwnerSeller, type SellerFilter,
@@ -24,6 +24,14 @@ export function OwnerArea({ onSignedOut, onShopperView }: { onSignedOut: () => v
   const [tab, setTab] = useState<OwnerTab>('overview');
   const [flash, setFlash] = useState('');
   const say = useCallback((m: string) => { setFlash(m); setTimeout(() => setFlash(''), 2600); }, []);
+  const waiting = useWaitingVerifications(tab === 'todo', say);
+  // On the iPhone app, this phone gets a push when a business sends in verification; tapping it opens To do.
+  useEffect(() => { if (IOS_APP && LIVE) startPush(t => ownerApi.savePushToken(t), t => { if (t === 'todo') setTab('todo'); }); }, []);
+  const signOut = async () => {
+    await stopPush(t => ownerApi.forgetPushToken(t));
+    ownerSignOut();
+    onSignedOut();
+  };
   return (
     <div className="ow" role="dialog" aria-modal="true" aria-label="AQUENORA owner">
       <header className="ow-top">
@@ -33,18 +41,60 @@ export function OwnerArea({ onSignedOut, onShopperView }: { onSignedOut: () => v
       </header>
       <nav className="ow-tabs" role="tablist">
         {([['overview', 'Overview'], ['todo', 'To do'], ['sellers', 'Sellers']] as const).map(([k, l]) => (
-          <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>
+          <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>
+            {l}{k === 'todo' && waiting.count > 0 && <span className="ow-badge" aria-label={`${waiting.count} to verify`}>{waiting.count}</span>}
+          </button>
         ))}
       </nav>
+      {waiting.fresh.length > 0 && tab !== 'todo' && (
+        <button type="button" className="ow-new" onClick={() => setTab('todo')}>
+          <span aria-hidden="true">🔔</span>
+          <span><b>{waiting.fresh.length === 1 ? `${waiting.fresh[0].name} sent in verification` : `${waiting.fresh.length} businesses sent in verification`}</b><small>Tap to check their documents</small></span>
+          <i aria-hidden="true">›</i>
+        </button>
+      )}
       <main className="ow-body">
         {tab === 'overview' && <OverviewTab onTodo={() => setTab('todo')} say={say} />}
         {tab === 'todo' && <TodoTab say={say} />}
         {tab === 'sellers' && <SellersTab say={say} />}
-        <button type="button" className="ow-signout" onClick={() => { ownerSignOut(); onSignedOut(); }}>Sign out</button>
+        <button type="button" className="ow-signout" onClick={signOut}>Sign out</button>
       </main>
       {flash && <div className="toast" role="status">{flash}</div>}
     </div>
   );
+}
+
+const SEEN_KEY = 'aq-owner-verify-seen';
+const seenAt = () => { try { return localStorage.getItem(SEEN_KEY) ?? ''; } catch { return ''; } };
+
+/**
+ * Businesses waiting for verification, checked every minute while the owner area is open.
+ * "fresh" = sent in since the owner last opened To do; a new one arriving also pops a message.
+ */
+function useWaitingVerifications(viewing: boolean, say: (m: string) => void) {
+  const [list, setList] = useState<OwnerSeller[]>(LIVE ? [] : DEMO_SELLERS.filter(s => s.verification_status === 'pending'));
+  const [seen, setSeen] = useState(seenAt);
+  useEffect(() => {
+    if (!LIVE) return;
+    let known: Set<string> | null = null;
+    const check = () => ownerApi.verifications().then(({ sellers }) => {
+      const arrived = known ? sellers.filter(s => !known!.has(s.id)) : [];
+      if (arrived.length) say(arrived.length === 1 ? `🔔 ${arrived[0].name} sent in verification` : `🔔 ${arrived.length} businesses sent in verification`);
+      known = new Set(sellers.map(s => s.id));
+      setList(sellers);
+    }).catch(() => {});
+    check();
+    const t = setInterval(check, 60000);
+    return () => clearInterval(t);
+  }, [say]);
+  useEffect(() => {
+    if (!viewing) return;
+    const now = new Date().toISOString();
+    try { localStorage.setItem(SEEN_KEY, now); } catch { /* storage unavailable */ }
+    setSeen(now);
+  }, [viewing]);
+  const fresh = list.filter(s => (s.verification?.submitted_at ?? s.created_at) > seen);
+  return { count: list.length, fresh };
 }
 
 function useLoad<T>(load: () => Promise<T>, demo: T, deps: unknown[]) {

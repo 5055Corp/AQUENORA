@@ -6,7 +6,7 @@
 import { createPrivateKey, sign } from "node:crypto"
 import http2 from "node:http2"
 import type { MedusaContainer } from "@medusajs/framework/types"
-import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
+import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 import { SELLER_MODULE } from "../modules/seller"
 import type SellerModuleService from "../modules/seller/service"
 
@@ -86,5 +86,29 @@ export async function pushToSeller(container: MedusaContainer, sellerId: string,
     }
   } catch (e) {
     container.resolve(ContainerRegistrationKeys.LOGGER).warn(`Push notification not sent: ${e instanceof Error ? e.message : e}`)
+  }
+}
+
+/** A push token as the iPhone app sends it (APNs device tokens are hex). */
+export const validPushToken = (t: unknown): t is string => typeof t === "string" && /^[A-Za-z0-9:_-]{20,256}$/.test(t)
+
+/**
+ * Tells AQUENORA's owner (every admin login whose iPhone opened the owner area), e.g. "a business sent
+ * in verification". Never throws.
+ */
+export async function pushToOwners(container: MedusaContainer, msg: PushMessage): Promise<void> {
+  if (!pushEnabled()) return
+  try {
+    const users = container.resolve(Modules.USER)
+    const admins = await users.listUsers({}, { select: ["id", "metadata"], take: 50 })
+    for (const u of admins) {
+      const meta = (u.metadata ?? {}) as { push_tokens?: PushToken[] }
+      const tokens = (meta.push_tokens ?? []).map((t) => t.token)
+      if (!tokens.length) continue
+      const dead = await sendToApple(tokens, msg)
+      if (dead.length) await users.updateUsers({ id: u.id, metadata: { ...meta, push_tokens: (meta.push_tokens ?? []).filter((t) => !dead.includes(t.token)) } })
+    }
+  } catch (e) {
+    container.resolve(ContainerRegistrationKeys.LOGGER).warn(`Owner push not sent: ${e instanceof Error ? e.message : e}`)
   }
 }
