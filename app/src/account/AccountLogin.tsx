@@ -99,13 +99,14 @@ export function AccountLogin({ startSeller, onShopper, onSeller, onBack, initial
               </label>
             )}
             <label className="acc-label">Email
-              <input className="acc-input" type="email" inputMode="email" autoComplete="email" value={email}
+              <input className="acc-input" type="email" inputMode="email" autoComplete="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={email}
                 onChange={e => { setEmail(e.target.value); setError(''); }} placeholder="you@example.com" />
             </label>
             {mode !== 'forgot' && (
               <label className="acc-label">Password
                 <span className="acc-pass">
-                  <input className="acc-input" type={show ? 'text' : 'password'} autoComplete={signup ? 'new-password' : 'current-password'}
+                  {/* With "Show" on, the iPhone treats it as normal text: no capital first letter, autocorrect or smart quotes. */}
+                  <input className="acc-input" type={show ? 'text' : 'password'} autoComplete={signup ? 'new-password' : 'current-password'} autoCapitalize="none" autoCorrect="off" spellCheck={false}
                     value={password} onChange={e => { setPassword(e.target.value); setError(''); }} placeholder={signup ? 'At least 8 characters' : ''} />
                   <button type="button" className="acc-show" onClick={() => setShow(v => !v)} aria-label={show ? 'Hide password' : 'Show password'}>{show ? 'Hide' : 'Show'}</button>
                 </span>

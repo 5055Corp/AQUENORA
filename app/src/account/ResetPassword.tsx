@@ -48,7 +48,7 @@ export function ResetPassword() {
             {email && <p className="acc-help">For {email}</p>}
             <label className="acc-label">New password
               <span className="acc-pass">
-                <input className="acc-input" type={show ? 'text' : 'password'} autoComplete="new-password" value={password}
+                <input className="acc-input" type={show ? 'text' : 'password'} autoComplete="new-password" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={password}
                   onChange={e => { setPassword(e.target.value); setError(''); }} placeholder="At least 8 characters" />
                 <button type="button" className="acc-show" onClick={() => setShow(v => !v)}>{show ? 'Hide' : 'Show'}</button>
               </span>
