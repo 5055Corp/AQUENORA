@@ -77,6 +77,8 @@ export const ownerApi = {
   moderateReview: (id: string, action: 'hide' | 'keep') => call(`/admin/review-reports/${id}`, { body: { action } }),
   reviewReport: (id: string, action: 'hide' | 'dismiss', reason?: string) => call(`/admin/reports/${id}`, { body: { action, ...(reason ? { reason } : {}) } }),
   sellers: (q: string, filter: SellerFilter = 'all') => call<{ total?: number; sellers: OwnerSeller[] }>(`/admin/sellers?q=${encodeURIComponent(q)}&filter=${filter}`),
+  /** "We're here to help" email + notification to a group of sellers. */
+  helpMessage: (audience: 'all' | 'empty' | 'unverified' | 'new') => call<{ sent: number; skipped: number; matched: number }>('/admin/help-message', { body: { audience } }),
   remindOne: (id: string) => call<{ sent: number; due: boolean }>(`/admin/nudges/${encodeURIComponent(id)}`, { body: {} }),
   /** The seller list as a spreadsheet (CSV file). */
   async exportSellers(filter: SellerFilter): Promise<Blob> {

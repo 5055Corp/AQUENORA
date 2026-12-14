@@ -163,6 +163,22 @@ export function Home() {
         </div>
       </section>
 
+      {/* Still setting up: AQUENORA can help, or build the store / booking page for them. */}
+      {doneCount < total && (
+        <section className="card help-card">
+          <div className="help-card-text">
+            <b>Need a hand? 💜</b>
+            <span>{svc
+              ? 'Send us your services, prices and a few photos and we’ll set up your booking page for you. Stuck on anything in the app? We’re here to help.'
+              : 'Send us your product photos and prices and we’ll set up your store for you. Stuck on anything in the app? We’re here to help.'}</span>
+          </div>
+          <div className="share-btns">
+            <a className="btn-dark btn-sm" href={`mailto:support@aquenora.com?subject=${encodeURIComponent(`Please set up my ${svc ? 'booking page' : 'store'}: ${s.shopName}`)}&body=${encodeURIComponent(`Hi AQUENORA,\n\nPlease help me set up my ${svc ? 'booking page' : 'store'}. I'll send my ${svc ? 'services, prices and photos' : 'product photos, prices and logo'}.\n\nMy shop: ${s.shopName}\nPhone/WhatsApp: \n`)}`}>{svc ? 'Build my booking page' : 'Build my store for me'}</a>
+            <a className="ob-back btn-sm" href={`mailto:support@aquenora.com?subject=${encodeURIComponent(`Help with ${s.shopName}`)}`}>Get help</a>
+          </div>
+        </section>
+      )}
+
       <div className="stats">
         {stats.map(st => (
           <div key={st.label} className="card stat">

@@ -1,6 +1,7 @@
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 import { Modules } from "@medusajs/framework/utils"
 import { dueStep, sendNudges } from "../../src/lib/seller-nudges"
+import { sendHelpMessage } from "../../src/lib/help-message"
 
 jest.setTimeout(120 * 1000)
 const password = "supersecret123"
@@ -66,6 +67,18 @@ medusaIntegrationTestRunner({
       // Sent for verification: no more reminders while AQUENORA checks.
       await sellerModule.updateSellers({ id: empty.seller.id, verification_status: "pending" })
       expect(await sendNudges(getContainer(), "now", Date.now() + 10 * DAY)).toEqual({ sent: 0, empty: 0 })
+    })
+
+    it("'We're here to help': offers support and to build the store, not twice in 3 days", async () => {
+      await shop("empty@example.com", "Mama Put Kitchen")
+      const full = await shop("full@example.com", "Adire House")
+      await api.post("/sellers/me/products", { title: "Wrap", price: 5000 }, { headers: full.headers })
+      expect(await sendHelpMessage(getContainer(), "empty")).toEqual({ sent: 1, skipped: 0, matched: 1 })
+      const list = await getContainer().resolve(Modules.NOTIFICATION).listNotifications({ template: "aquenora-help" })
+      expect(list.map((n) => [n.to, (n.data as { subject: string }).subject])).toEqual([["empty@example.com", "We're here to help with Mama Put Kitchen"]])
+      expect((list[0].data as { html: string }).html).toContain("Build my store for me")
+      expect(await sendHelpMessage(getContainer(), "all")).toEqual({ sent: 1, skipped: 1, matched: 2 })
+      expect(await sendHelpMessage(getContainer(), "all", Date.now() + 4 * DAY)).toEqual({ sent: 2, skipped: 0, matched: 2 })
     })
 
     it("service providers with no services get an 'add your first service' reminder", async () => {
