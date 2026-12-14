@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { matchesFilter, nextStep, ORDER_FILTERS, STATUS, type Order } from '../data';
 import { WORLD_BY_CODE } from '../countries';
-import { ShipmentForm } from './ShipmentForm';
+import { ShipmentForm, useOrderPdf } from './ShipmentForm';
 import { useStore } from '../store';
 import { PickupSettings } from './PickupSettings';
 import { WhereYouShip } from './WhereYouShip';
@@ -10,9 +10,10 @@ import { OrderProblem } from './OrderProblem';
 import { Bookings } from './Bookings';
 
 export function Orders() {
-  const { s, set, fmt, fromUsd, advanceOrder, h1Size } = useStore();
+  const { s, set, fmt, fromUsd, advanceOrder, h1Size, shipping } = useStore();
   const shown = s.orders.filter(o => matchesFilter(o, s.filter));
   const [sheet, setSheet] = useState<Order | null>(null);
+  const orderPdf = useOrderPdf();
   const closeSheet = useCallback(() => setSheet(null), []);
   // Service providers: Orders | Bookings. Everyone else just sees their orders, as before.
   const bookingsOn = !!s.bookings?.enabled;
@@ -91,9 +92,11 @@ export function Orders() {
                   {o.fulfillment === 'pickup' && <span className="pill pill-pickup">Pickup</span>}
                 </span>
                 <span className="order-pills">
-                  {o.fulfillment !== 'pickup' && o.status !== 'canceled' && (
+                  {o.fulfillment !== 'pickup' && o.status !== 'canceled' && (shipping.form?.ready && o.status === 'new' ? (
+                    <button type="button" className="btn-sm ship-form-btn" onClick={() => orderPdf(o)}>📄 Shipping form PDF</button>
+                  ) : (
                     <button type="button" className="btn-sm ship-form-btn" onClick={() => setSheet(o)}>Shipping form</button>
-                  )}
+                  ))}
                   {step && (
                     <button type="button" className="btn-dark btn-sm" onClick={() => advanceOrder(o.id)}>{step.action}</button>
                   )}
