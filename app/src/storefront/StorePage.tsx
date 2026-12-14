@@ -400,12 +400,9 @@ export function Store({ data, embedded }: { data: StoreData; embedded?: Embedded
   // Buyers can see prices in their own currency (display only).
   const rates = useRates();
   const homeCur = sellerCurrency(data.country);
-  const [cur, setCur] = useState<string>(() => {
-    const saved = loadCurrency();
-    if (saved) return saved;
-    const guess = guessBuyerCountry();
-    return (guess && WORLD_BY_CODE.get(guess)?.currency) || homeCur;
-  });
+  // Prices start in the shop's own currency (Naira for Nigerian shops): that's what the buyer is charged.
+  // A phone set to "English (US)" doesn't mean the buyer is in the US, so we never switch on our own.
+  const [cur, setCur] = useState<string>(() => loadCurrency() ?? homeCur);
   const showCur = cur === homeCur || convert(1, homeCur, cur, rates) != null ? cur : homeCur;
   const foreign = showCur !== homeCur;
   /** Prices as the buyer sees them. */
@@ -480,7 +477,7 @@ export function Store({ data, embedded }: { data: StoreData; embedded?: Embedded
   const [stage, setStage] = useState<'bag' | 'details'>('bag');
   const [buyer, setBuyer] = useState<Buyer>(() => {
     const b = loadBuyer();
-    return b.country ? b : { ...b, country: guessBuyerCountry() ?? data.shipsFrom ?? '' };
+    return b.country ? b : { ...b, country: data.shipsFrom ?? guessBuyerCountry() ?? '' };
   });
   const [shipId, setShipId] = useState('');
   const [showErrors, setShowErrors] = useState(false);
