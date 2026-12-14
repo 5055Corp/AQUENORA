@@ -1,7 +1,7 @@
 import { MedusaError } from "@medusajs/framework/utils"
 import { createStep, createWorkflow, StepResponse, transform, when, WorkflowResponse } from "@medusajs/framework/workflows-sdk"
 import { updateProductsWorkflow, updateProductVariantsWorkflow, useQueryGraphStep } from "@medusajs/medusa/core-flows"
-import { optionMetadata, type ProductOptions } from "../lib/product-options"
+import { checkSubcategory, optionMetadata, type ProductOptions } from "../lib/product-options"
 
 export type UpdateSellerProductInput = {
   seller_id: string
@@ -22,6 +22,8 @@ export type UpdateSellerProductInput = {
   note_prompt?: string | null
   digital?: { files: { id: string; name: string; size: number; mime: string }[]; link?: string | null } | null
   collections?: string[]
+  category?: string | null
+  subcategory?: string | null
 }
 
 type OwnedProduct = {
@@ -51,6 +53,7 @@ const prepareSellerProductUpdateStep = createStep(
     if (input.collections !== undefined) {
       metadata.collections = input.collections
     }
+    if (input.subcategory) checkSubcategory(input.category !== undefined ? input.category : (metadata.category as string | null), input.subcategory)
     // Options last: with stock per choice, the product's stock is the total of its choices.
     Object.assign(metadata, optionMetadata(input))
     return new StepResponse({

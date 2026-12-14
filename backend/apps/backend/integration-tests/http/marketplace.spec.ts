@@ -36,6 +36,30 @@ medusaIntegrationTestRunner({
       return { headers: { "x-publishable-api-key": key.token } }
     }
 
+    it("products in other categories: a grocery store's bedsheets show under Home → Bedding", async () => {
+      const opts = await store()
+      const shop = await seller("anita@example.com", "Grocery Store", "Food & drinks")
+      await shop.canPay()
+      await shop.product("Peanut")
+      const sheets = await shop.product("Black bedsheets")
+      type Res = { status: number; data: { message: string } }
+      const err = (p: Promise<unknown>): Promise<Res> => p.then(() => ({ status: 200, data: { message: "" } }), (e) => e.response)
+      expect((await err(api.post(`/sellers/me/products/${sheets.id}`, { category: "Home & decor", subcategory: "Snacks" }, { headers: shop.headers }))).status).toBe(400)
+      expect((await err(api.post(`/sellers/me/products/${sheets.id}`, { category: "Cars" }, { headers: shop.headers }))).status).toBe(400)
+      const saved = (await api.post(`/sellers/me/products/${sheets.id}`, { category: "Home & decor", subcategory: "Bedding" }, { headers: shop.headers })).data.product
+      expect(saved).toMatchObject({ category: "Home & decor", subcategory: "Bedding" })
+      const titles = async (q: string) => (await api.get(`/store/marketplace?${q}`, opts)).data
+      const home = await titles("category=Home%20%26%20decor")
+      expect(home.stores.map((x: { matches: { title: string }[] }) => x.matches.map((m) => m.title))).toEqual([["Black bedsheets"]])
+      expect(home.subcategories).toEqual([{ name: "Bedding", count: 1 }])
+      expect((await titles("category=Home%20%26%20decor&sub=Kitchen%20%26%20utensils")).stores).toEqual([])
+      const food = await titles("category=Food%20%26%20drinks")
+      expect(food.stores[0].matches.map((m: { title: string }) => m.title)).toEqual(["Peanut"])
+      // A new product with its category straight away.
+      const pot = (await api.post("/sellers/me/products", { title: "Pot", price: 9000, category: "Home & decor", subcategory: "Kitchen & utensils" }, { headers: shop.headers })).data.product
+      expect(pot).toMatchObject({ category: "Home & decor", subcategory: "Kitchen & utensils" })
+    })
+
     it("shows the seller's city, and lists service providers with services but no products", async () => {
       const opts = await store()
       const shop = await seller("adire@example.com", "Adire House")

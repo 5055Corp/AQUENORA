@@ -1,3 +1,4 @@
+import { productCategory } from "./categories"
 import type { MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { paymentsBlocker } from "./checkout"
@@ -55,6 +56,9 @@ export type MarketProduct = {
   image: string
   photo_count: number
   digital: boolean
+  /** The product's category (its own, or the store's) and subcategory ("Bedding"), if set. */
+  category: string
+  subcategory: string | null
   created_at: string
 }
 
@@ -88,7 +92,7 @@ const SELLER_FIELDS = [
 
 import { digitalOf, fromPrice, madeToOrderDays, readOptions } from "./product-options"
 
-function toMarketProduct(p: RawProduct, currency: string): MarketProduct | null {
+function toMarketProduct(p: RawProduct, currency: string): (Omit<MarketProduct, "category"> & { category: string | null }) | null {
   if (p.status !== "published") return null
   if (p.metadata?.hidden_by_aquenora) return null
   if (!madeToOrderDays(p.metadata) && !digitalOf(p.metadata) && Number(p.metadata?.stock ?? 0) <= 0) return null
@@ -108,6 +112,7 @@ function toMarketProduct(p: RawProduct, currency: string): MarketProduct | null 
     currency_code: currency,
     image,
     photo_count: Math.max(images.length, 1),
+    ...productCategory(p.metadata),
     created_at: new Date(p.created_at).toISOString(),
   }
 }
@@ -126,7 +131,8 @@ export async function listedStores(container: MedusaContainer): Promise<Listed[]
     if (paymentsBlocker(raw)) continue
     const products = (raw.products ?? [])
       .flatMap((p) => (p ? [toMarketProduct(p, raw.currency_code)] : []))
-      .filter((p): p is MarketProduct => !!p)
+      .filter((p) => !!p)
+      .map((p) => ({ ...p!, category: p!.category ?? raw.category }) as MarketProduct)
       .sort((a, b) => b.created_at.localeCompare(a.created_at))
     const takesBookings = !!raw.booking_settings?.enabled && bookable.has(raw.id)
     if (!products.length && !takesBookings) continue
@@ -175,12 +181,15 @@ function score(words: string[], p: MarketProduct, store: MarketStore): number {
 export const SEARCH_MATCHES_PER_STORE = 6
 
 /** Search results grouped by store: stores with the most (and best) matches first. */
-export function search(listed: Listed[], q: string, category?: string) {
+export function search(listed: Listed[], q: string, category?: string, subcategory?: string) {
   const words = searchWords(q)
+  const inCategory = (p: MarketProduct) => !category || (p.category === category && (!subcategory || p.subcategory === subcategory))
   const groups = listed
-    .filter((l) => !category || l.store.category === category)
+    // Browsing Services: service providers (their store category).
+    .filter((l) => !category || l.products.some(inCategory) || (l.store.bookings && l.store.category === category))
     .map((l) => {
       const scored = l.products
+        .filter(inCategory)
         .map((p) => ({ p, s: words.length ? score(words, p, l.store) : 1 }))
         .filter((x) => x.s > 0)
         .sort((a, b) => b.s - a.s || b.p.created_at.localeCompare(a.p.created_at))
@@ -189,8 +198,12 @@ export function search(listed: Listed[], q: string, category?: string) {
     // Browsing a category (no words): service providers show even without products.
     .filter((g) => g.matches.length > 0 || (!words.length && g.store.bookings))
     .sort((a, b) => b.best - a.best || b.matches.length - a.matches.length)
+  // Subcategories with products in this category (for the pills under it).
+  const subs = new Map<string, number>()
+  if (category) for (const l of listed) for (const p of l.products) if (p.category === category && p.subcategory) subs.set(p.subcategory, (subs.get(p.subcategory) ?? 0) + 1)
   return {
     query: q,
+    subcategories: [...subs.entries()].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count),
     total_products: groups.reduce((n, g) => n + g.matches.length, 0),
     stores: groups.map((g) => ({
       ...g.store,
@@ -203,7 +216,8 @@ export function search(listed: Listed[], q: string, category?: string) {
 /** The shop home page: categories, featured stores and newest products. */
 export function home(listed: Listed[]) {
   const counts = new Map<string, number>()
-  for (const l of listed) counts.set(l.store.category, (counts.get(l.store.category) ?? 0) + 1)
+  // Stores per category: a store counts in every category it sells in.
+  for (const l of listed) for (const c of new Set([l.store.category, ...l.products.map((p) => p.category)])) counts.set(c, (counts.get(c) ?? 0) + 1)
   const hasLook = (s: MarketStore) => !!(s.design && (s.design.logo || (s.design.banner as { image?: unknown } | undefined)?.image))
   const featured = [...listed]
     .sort((a, b) => Number(hasLook(b.store)) - Number(hasLook(a.store)) || b.products.length - a.products.length)

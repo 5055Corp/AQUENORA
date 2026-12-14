@@ -1,3 +1,4 @@
+import { SUBCATEGORIES } from '../categories';
 import { IOS_APP } from '../native';
 // One AQUENORA account (email + password) for shopping and for selling, plus the shopping
 // side's server calls (search, home, orders). The seller dashboard's own calls are in api.ts.
@@ -140,6 +141,8 @@ export interface SearchResult {
   query: string;
   total_products: number;
   stores: (MarketStore & { match_count: number; matches: MarketProduct[] })[];
+  /** Types in the chosen category that have products ("Bedding": 4). */
+  subcategories?: { name: string; count: number }[];
 }
 export interface ShopHome {
   categories: { name: string; count: number }[];
@@ -169,11 +172,12 @@ export const shopHome = (): Promise<ShopHome> =>
     ? call<ShopHome>('/store/marketplace/home').then(h => ({ ...h, trending: noDigital(h.trending), categories: IOS_APP ? h.categories.filter(c => c.name !== 'Digital products') : h.categories }))
     : Promise.resolve(EMPTY_HOME);
 
-export function shopSearch(q: string, category?: string): Promise<SearchResult> {
-  if (!LIVE) return Promise.resolve({ query: q, total_products: 0, stores: [] });
+export function shopSearch(q: string, category?: string, sub?: string): Promise<SearchResult> {
+  if (!LIVE) return Promise.resolve({ query: q, total_products: 0, stores: [], subcategories: (SUBCATEGORIES[category ?? ''] ?? []).map(name => ({ name, count: 0 })) });
   const p = new URLSearchParams();
   if (q) p.set('q', q);
   if (category) p.set('category', category);
+  if (sub) p.set('sub', sub);
   return call<SearchResult>(`/store/marketplace?${p}`).then(r => {
     if (!IOS_APP) return r;
     const stores = r.stores.map(s => ({ ...s, matches: noDigital(s.matches), match_count: s.match_count - (s.matches.length - noDigital(s.matches).length) })).filter(s => s.matches.length || !r.query);

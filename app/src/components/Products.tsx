@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
-import type { Product } from '../data';
+import { SERVICE_CATEGORY, type Product } from '../data';
+import { PRODUCT_CATEGORIES, SUBCATEGORIES } from '../categories';
 import { demoCost } from '../demo';
 import { useStore } from '../store';
 import { PhotoStrip } from './PhotoStrip';
@@ -227,6 +228,7 @@ function EditProductSheet({ index, product: p, cost, sym, onClose }: {
   const [extras, setExtras] = useState<OptionSettings>({ options: p.options ?? null, madeToOrderDays: p.madeToOrderDays ?? null, notePrompt: p.notePrompt ?? '' });
   const [collections, setCollections] = useState<string[]>(p.collections ?? []);
   const [digital, setDigital] = useState<Digital | null>(p.digital ?? null);
+  const [kind, setKind] = useState({ category: p.category ?? null, subcategory: p.subcategory ?? null });
   const perChoice = !!extras.options?.stock_per_choice;
   const digits = (v: string) => v.replace(/[^0-9]/g, '');
 
@@ -244,6 +246,7 @@ function EditProductSheet({ index, product: p, cost, sym, onClose }: {
       description,
       cost: costValue.trim() === '' ? null : Number(costValue),
       collections,
+      ...kind,
       digital: { files: digital.files, link: digital.link?.trim() || null },
     }) : await editProduct(index, {
       ...(p.digital ? { digital: null } : {}),
@@ -257,6 +260,7 @@ function EditProductSheet({ index, product: p, cost, sym, onClose }: {
       madeToOrderDays: clean.madeToOrderDays,
       notePrompt: clean.notePrompt,
       collections,
+      ...kind,
     });
     setBusy(false);
     if (msg) setError(msg);
@@ -316,6 +320,7 @@ function EditProductSheet({ index, product: p, cost, sym, onClose }: {
             <label className="ob-label"><span>Cost price ({sym}) <span className="pe-opt">(optional, only you see it)</span></span>
               <input className="field ob-input" inputMode="numeric" value={costValue} placeholder="What one costs you" onChange={e => setCostValue(digits(e.target.value))} />
             </label>
+            <CategoryPicker value={kind} onChange={setKind} />
             <CollectionPicker value={collections} onChange={setCollections} />
             {digital ? <DigitalEditor value={digital} onChange={setDigital} /> : <OptionsEditor value={extras} onChange={setExtras} sym={sym} basePrice={Number(price) || 0} />}
             <PhotoStrip images={p.images ?? []} onChange={imgs => setProductImages(index, imgs)} />
@@ -329,6 +334,31 @@ function EditProductSheet({ index, product: p, cost, sym, onClose }: {
           </>
         )}
       </form>
+    </div>
+  );
+}
+
+/** "Category" and "Type": where the product shows in AQUENORA shopping (default: the store's category). */
+function CategoryPicker({ value, onChange }: { value: { category: string | null; subcategory: string | null }; onChange: (v: { category: string | null; subcategory: string | null }) => void }) {
+  const { s } = useStore();
+  const own = s.category === SERVICE_CATEGORY ? '' : s.category;
+  const category = value.category ?? own;
+  const types = SUBCATEGORIES[category] ?? [];
+  return (
+    <div className="vf-two pe-kind">
+      <label className="ob-label">Category
+        <select className="field ob-input" value={category} onChange={e => onChange({ category: e.target.value === own ? null : e.target.value || null, subcategory: null })}>
+          {!own && <option value="">Choose…</option>}
+          {PRODUCT_CATEGORIES.map(c => <option key={c} value={c}>{c}{c === own ? ' (your store)' : ''}</option>)}
+        </select>
+      </label>
+      <label className="ob-label"><span>Type <span className="pe-opt">(optional)</span></span>
+        <select className="field ob-input" value={value.subcategory ?? ''} disabled={!types.length}
+          onChange={e => onChange({ category: value.category ?? (category || null), subcategory: e.target.value || null })}>
+          <option value="">{types.length ? 'Choose…' : '—'}</option>
+          {types.map(t => <option key={t} value={t}>{t}</option>)}
+        </select>
+      </label>
     </div>
   );
 }

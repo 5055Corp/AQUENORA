@@ -151,6 +151,7 @@ type RawProduct = {
  * differ by entry point (seller.products vs product).
  */
 import { digitalOf, digitalPreview, fromPrice, madeToOrderDays, notePrompt, readOptions } from "../../lib/product-options"
+import { productCategory } from "../../lib/categories"
 
 /** A product as its seller sees it (owner: the downloads too) or as buyers see it (file names only). */
 export function toSellerProduct(raw: unknown, owner = false) {
@@ -182,6 +183,7 @@ export function toSellerProduct(raw: unknown, owner = false) {
     options: readOptions(p.metadata),
     made_to_order_days: madeToOrderDays(p.metadata),
     note_prompt: notePrompt(p.metadata),
+    ...productCategory(p.metadata),
     /** Digital download: the seller sees the files and link; buyers only names and sizes. */
     digital: owner ? digitalOf(p.metadata) : digitalPreview(digitalOf(p.metadata)),
     /** Lowest price with options ("From ₦45,000"); the same as price without. */

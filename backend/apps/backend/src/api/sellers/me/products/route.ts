@@ -1,3 +1,4 @@
+import { checkSubcategory } from "../../../../lib/product-options"
 import type { AuthenticatedMedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { createSellerProductWorkflow } from "../../../../workflows/create-seller-product"
@@ -21,6 +22,7 @@ export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse) 
 
 /** POST /sellers/me/products: add a product, priced in the seller's currency. */
 export async function POST(req: AuthenticatedMedusaRequest<CreateSellerProductBody>, res: MedusaResponse) {
+  checkSubcategory(req.validatedBody.category, req.validatedBody.subcategory)
   const { result } = await createSellerProductWorkflow(req.scope).run({
     input: { seller_id: req.auth_context.actor_id, ...req.validatedBody },
   })
