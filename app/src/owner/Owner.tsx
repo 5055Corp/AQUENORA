@@ -98,6 +98,7 @@ function OverviewTab({ onTodo, say }: { onTodo: () => void; say: (m: string) => 
             </div>
           </section>
           <RemindCard say={say} />
+          <HelpCard say={say} />
           {!!o.signups?.length && <Signups days={o.signups} />}
           {!!o.recent_orders?.length && (
             <section className="ow-card">
@@ -175,6 +176,40 @@ function RemindCard({ say }: { say: (m: string) => void }) {
             <button type="button" className="btn-dark btn-sm" onClick={() => setSure(true)}>Remind all now</button>
           ))}
         </>
+      )}
+    </section>
+  );
+}
+
+/** "We're here to help": tell sellers to contact support, or offer to build their store / booking page. */
+function HelpCard({ say }: { say: (m: string) => void }) {
+  const [audience, setAudience] = useState<'all' | 'empty' | 'unverified' | 'new'>('empty');
+  const [sure, setSure] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const send = async () => {
+    setBusy(true);
+    try {
+      const r = LIVE ? await ownerApi.helpMessage(audience) : { sent: 4, skipped: 0, matched: 4 };
+      say(r.sent ? `Sent to ${r.sent} ${r.sent === 1 ? 'seller' : 'sellers'}${r.skipped ? ` (${r.skipped} got it in the last 3 days)` : ''}` : r.matched ? 'They all got it in the last 3 days' : 'No sellers in that group');
+    } catch (e) { say(errText(e)); }
+    setBusy(false);
+    setSure(false);
+  };
+  const groups: [typeof audience, string][] = [['empty', 'Nothing to sell yet'], ['unverified', 'Not verified'], ['new', 'New this week'], ['all', 'Everyone']];
+  return (
+    <section className="ow-card">
+      <h3>Offer help to sellers</h3>
+      <p className="ow-muted">Email and notify sellers: “Having trouble with the app? Reply and we'll sort it out. Want us to build your store or booking page? Send us your photos and prices.” Each seller gets it at most once every 3 days.</p>
+      <div className="ow-chips ow-filters" role="radiogroup" aria-label="Who gets it">
+        {groups.map(([k, l]) => <button key={k} type="button" role="radio" aria-checked={audience === k} className={audience === k ? 'on' : ''} onClick={() => { setAudience(k); setSure(false); }}>{l}</button>)}
+      </div>
+      {sure ? (
+        <div className="ow-actions">
+          <button type="button" className="btn-dark btn-sm" disabled={busy} onClick={send}>{busy ? 'Sending…' : `Yes, send to ${groups.find(g => g[0] === audience)![1].toLowerCase()}`}</button>
+          <button type="button" className="btn-sm" onClick={() => setSure(false)}>Cancel</button>
+        </div>
+      ) : (
+        <button type="button" className="btn-dark btn-sm" onClick={() => setSure(true)}>Send “We're here to help”</button>
       )}
     </section>
   );

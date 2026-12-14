@@ -1225,3 +1225,7 @@ button.ob-photo { width: 100%; cursor: pointer; font: inherit; font-family: var(
 .ship-cutoff-row small { color: var(--muted); font-size: 12.5px; }
 .ship-cutoff-time { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; font-size: 14px; font-weight: 600; }
 .ship-cutoff-time input { font: inherit; padding: 8px 10px; border-radius: 10px; min-height: 40px; }
+.help-card { display: flex; flex-direction: column; gap: 12px; border: 1.5px solid #e3d8fb; background: #faf7ff; padding: 16px; border-radius: 16px; margin: 12px 0; }
+.help-card-text { display: flex; flex-direction: column; gap: 4px; font-size: 14px; line-height: 1.45; }
+.help-card-text b { font-size: 15.5px; }
+.help-card a { text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
