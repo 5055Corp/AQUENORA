@@ -73,6 +73,8 @@ export interface OwnerReviewReport { id: string; rating: number; body: string | 
 export interface OwnerDispute { id: string; order_display_id: number; reason_label: string; status: string; messages: { from: string; text: string; at: string }[]; refund: { amount: number } | null; buyer_name: string; seller: { name: string; handle: string; email: string } | null; created_at: string }
 export interface OwnerReport { report_id: string; count: number; reasons: Record<string, number>; notes: string[]; product: { id: string; title: string; thumbnail: string | null; hidden: boolean } | null; seller: { id: string; name: string; handle: string } | null }
 
+export interface OwnerNews { id: string; title: string; summary: string; audience: string; subject: string; eligible: number; sent: number; waiting: number }
+
 export const ownerApi = {
   overview: (period: Overview['period']) => call<Overview>(`/admin/overview?period=${period}`),
   verifications: () => call<{ sellers: OwnerSeller[] }>('/admin/verifications?status=pending'),
@@ -89,6 +91,9 @@ export const ownerApi = {
   reviewReport: (id: string, action: 'hide' | 'dismiss', reason?: string) => call(`/admin/reports/${id}`, { body: { action, ...(reason ? { reason } : {}) } }),
   sellers: (q: string, filter: SellerFilter = 'all') => call<{ total?: number; sellers: OwnerSeller[] }>(`/admin/sellers?q=${encodeURIComponent(q)}&filter=${filter}`),
   /** "We're here to help" email + notification to a group of sellers. */
+  /** Feature announcements ("News for sellers"). */
+  news: () => call<{ news: OwnerNews[] }>('/admin/news'),
+  sendNews: (id: string, test = false) => call<{ sent: number; skipped: number; matched: number; test: boolean }>('/admin/news', { body: { id, ...(test ? { test: true } : {}) } }),
   helpMessage: (audience: 'all' | 'empty' | 'unverified' | 'new') => call<{ sent: number; skipped: number; matched: number }>('/admin/help-message', { body: { audience } }),
   visits: (days = 14) => call<Visits>(`/admin/visits?days=${days}`),
   /** Email offers (never a phone notification): invite 3 friends, or try Pro free. */

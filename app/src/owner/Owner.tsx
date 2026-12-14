@@ -5,7 +5,7 @@ import { LIVE } from '../api';
 import { IOS_APP, startPush, stopPush } from '../native';
 import {
   FULL_ADMIN_URL, ownerApi, ownerSignOut,
-  type Money, type Overview, type Visits, type OwnerDispute, type OwnerReport, type OwnerReviewReport, type OwnerSeller, type SellerFilter,
+  type Money, type OwnerNews, type Overview, type Visits, type OwnerDispute, type OwnerReport, type OwnerReviewReport, type OwnerSeller, type SellerFilter,
 } from './ownerApi';
 import { DEMO_DISPUTES, DEMO_OVERVIEW, DEMO_REPORTS, DEMO_REVIEW_REPORTS, DEMO_SELLERS } from './demo';
 import './owner.css';
@@ -150,6 +150,7 @@ function OverviewTab({ onTodo, say }: { onTodo: () => void; say: (m: string) => 
           </section>
           <VisitsCard />
           <RemindCard say={say} />
+          <NewsCard say={say} />
           <HelpCard say={say} />
           <OffersCard say={say} />
           {!!o.signups?.length && <Signups days={o.signups} />}
@@ -322,6 +323,53 @@ function OffersCard({ say }: { say: (m: string) => void }) {
           ) : (
             <button type="button" className="btn-dark btn-sm" onClick={() => setSure(o.k)}>Send offer</button>
           )}
+        </div>
+      ))}
+    </section>
+  );
+}
+
+/** News for sellers: send a feature announcement (email + push) to the sellers it's for, once each. */
+function NewsCard({ say }: { say: (m: string) => void }) {
+  const demo: OwnerNews[] = [{ id: 'rate-card', title: 'Rate card and package photos', summary: 'Service providers can show their rate card and photos on each package, and clients book straight from them.', audience: 'service providers', subject: 'New: show your rate card and let clients book from it 📸', eligible: 12, sent: 0, waiting: 12 }];
+  const { data, setData } = useLoad(() => ownerApi.news().then(r => r.news), demo, []);
+  const [sure, setSure] = useState('');
+  const [busy, setBusy] = useState('');
+  const send = async (n: OwnerNews, test: boolean) => {
+    setBusy(n.id + (test ? ':test' : ''));
+    try {
+      const r = LIVE ? await ownerApi.sendNews(n.id, test) : { sent: test ? 1 : n.waiting, skipped: 0, matched: n.eligible, test };
+      if (test) say('Test sent to the AQUENORA inbox');
+      else {
+        say(r.sent ? `Sent to ${r.sent} ${n.audience}` : 'They all have it already');
+        setData(list => list?.map(x => (x.id === n.id ? { ...x, sent: x.sent + r.sent, waiting: Math.max(0, x.waiting - r.sent) } : x)) ?? null);
+      }
+    } catch (e) { say(errText(e)); }
+    setBusy('');
+    setSure('');
+  };
+  if (!data?.length) return null;
+  return (
+    <section className="ow-card">
+      <h3>News for sellers</h3>
+      <p className="ow-muted">Tell sellers about new features: an email and a phone notification. Each seller gets each one once.</p>
+      {data.map(n => (
+        <div key={n.id} className="ow-news">
+          <b>{n.title}</b>
+          <small>{n.summary}</small>
+          <small className="ow-news-subj">Email: “{n.subject}”</small>
+          <small>{n.waiting > 0 ? `${n.waiting} ${n.audience} will get it` : `All ${n.eligible} ${n.audience} have it`}{n.sent > 0 && n.waiting > 0 ? ` (${n.sent} already have it)` : ''}</small>
+          {n.waiting > 0 && (sure === n.id ? (
+            <div className="ow-actions">
+              <button type="button" className="btn-dark btn-sm" disabled={!!busy} onClick={() => send(n, false)}>{busy === n.id ? 'Sending…' : `Yes, send to ${n.waiting} ${n.audience}`}</button>
+              <button type="button" className="btn-sm" onClick={() => setSure('')}>Cancel</button>
+            </div>
+          ) : (
+            <div className="ow-actions">
+              <button type="button" className="btn-dark btn-sm" onClick={() => setSure(n.id)}>Send to {n.audience}</button>
+              <button type="button" className="btn-sm" disabled={!!busy} onClick={() => send(n, true)}>{busy === n.id + ':test' ? 'Sending…' : 'Send me a test'}</button>
+            </div>
+          ))}
         </div>
       ))}
     </section>
