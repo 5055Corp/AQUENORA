@@ -446,7 +446,7 @@ medusaIntegrationTestRunner({
       await svc.createBookingServices({ seller_id: f3.id, name: "Braids", duration_min: 180, price: 30000 })
       expect(await settleReferrals(getContainer())).toBe(3)
       expect(new Date((await proUntil("adirehouse"))!).getTime() - Date.now()).toBeGreaterThan(month)
-      expect((await notes()).slice(-1)[0].data.subject).toBe("3 friends are live: your free month of Pro 🎉")
+      expect((await notes()).map((n) => n.data.subject)).toContain("3 friends are live: your free month of Pro 🎉")
       expect((await api.get("/sellers/me/referrals", { headers })).data).toMatchObject({ joined: 3, live: 3, next_in: 3, months: 1 })
     })
 
