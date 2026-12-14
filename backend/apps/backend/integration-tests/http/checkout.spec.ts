@@ -2,6 +2,7 @@ import http from "node:http"
 import crypto from "node:crypto"
 import type { AddressInfo } from "node:net"
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
+import { settleReferrals } from "../../src/lib/referrals"
 import { Modules } from "@medusajs/framework/utils"
 import { remindAbandonedBagsWorkflow } from "../../src/workflows/abandoned-bags"
 import { tamper } from "../helpers/tamper"
@@ -404,39 +405,49 @@ medusaIntegrationTestRunner({
       expect((await sellers.listSellers({ handle: "adirehouse" }))[0].push_tokens).toEqual([])
     })
 
-    it("referrals: both sellers get a free Pro month after the invited store's first sale", async () => {
-      const { headers, store } = await setup()
-      // A new seller signs up from Adire House's invite link.
-      const reg = await api.post("/auth/seller/emailpass/register", { email: "new@example.com", password })
-      await api.post("/sellers", { name: "Kente Corner", referral: "adirehouse" }, { headers: { authorization: `Bearer ${reg.data.token}` } })
+    it("referrals: each invited shop that goes live gets a free Pro month; the inviter gets one for every 3", async () => {
+      const { headers } = await setup()
       const sellers = getContainer().resolve("seller") as { listSellers: (f: unknown) => Promise<{ id: string; pro_paid_until: Date | null }[]>; updateSellers: (d: unknown) => Promise<unknown> }
-      const [kente] = await sellers.listSellers({ handle: "kentecorner" })
-      await sellers.updateSellers({ id: kente.id, verification_status: "verified" })
-      const login = await api.post("/auth/seller/emailpass", { email: "new@example.com", password })
-      const kh = { headers: { authorization: `Bearer ${login.data.token}` } }
-      expect((await api.get("/sellers/me/referrals", { headers })).data).toMatchObject({ joined: 1, rewarded: 0 })
+      const notes = async () => (await getContainer().resolve(Modules.NOTIFICATION).listNotifications({ template: "aquenora-referral-reward" })) as unknown as { to: string; data: { subject: string } }[]
+      const proUntil = async (handle: string) => (await sellers.listSellers({ handle }))[0].pro_paid_until
+      const month = 27 * 86400000
+      // Friends sign up from Adire House's invite link.
+      const friend = async (n: number) => {
+        const email = `friend${n}@example.com`
+        const reg = await api.post("/auth/seller/emailpass/register", { email, password })
+        await api.post("/sellers", { name: `Friend Shop ${n}`, referral: "adirehouse" }, { headers: { authorization: `Bearer ${reg.data.token}` } })
+        const h = { headers: { authorization: `Bearer ${(await api.post("/auth/seller/emailpass", { email, password })).data.token}` } }
+        const [row] = await sellers.listSellers({ handle: `friendshop${n}` })
+        return { id: row.id, h, handle: `friendshop${n}` }
+      }
+      const f1 = await friend(1)
+      expect((await api.get("/sellers/me/referrals", { headers })).data).toMatchObject({ joined: 1, live: 0, next_in: 3, months: 0 })
       expect((await api.get("/sellers/me/referrals", { headers })).data.link).toContain("ref=adirehouse")
 
-      await api.post("/sellers/me/payouts", { bank_code: "044", account_number: "0123456789" }, kh)
-      const cloth = (await api.post("/sellers/me/products", { title: "Kente cloth", price: 20000, stock: 5 }, kh)).data.product
-      const pay = async () => {
-        const started = (await api.post("/store/sellers/kentecorner/checkout", { ...buyer(cloth.id, 1), return_url: "https://kentecorner.aquenora.test/" }, store)).data
-        await api.post("/store/payments/verify", { reference: started.reference }, store)
-      }
-      await pay()
-      const pro = async (h: { headers: Record<string, string> }) => (await api.get("/sellers/me/plan", h)).data
-      const month = 27 * 86400000
-      for (const h of [kh, { headers }]) {
-        const { plan } = await pro(h)
-        expect(plan.id ?? plan.name ?? "pro").toBeTruthy()
-        expect(new Date(plan.pro_paid_until).getTime() - Date.now()).toBeGreaterThan(month)
-      }
-      expect((await api.get("/sellers/me/referrals", { headers })).data).toMatchObject({ joined: 1, rewarded: 1 })
-      const mails = (await getContainer().resolve(Modules.NOTIFICATION).listNotifications({ template: "aquenora-referral-reward" })) as unknown as { to: string }[]
-      expect(mails.map((m) => m.to).sort()).toEqual(["new@example.com", "shop@example.com"])
-      // Only once.
-      await pay()
-      expect(await getContainer().resolve(Modules.NOTIFICATION).listNotifications({ template: "aquenora-referral-reward" })).toHaveLength(2)
+      // Not live yet: verified but nothing to sell.
+      await sellers.updateSellers({ id: f1.id, verification_status: "verified" })
+      expect(await settleReferrals(getContainer())).toBe(0)
+      // A product: live. The friend gets a free month; the inviter hears 2 more to go.
+      await api.post("/sellers/me/products", { title: "Kente cloth", price: 20000, stock: 5 }, f1.h)
+      expect(await settleReferrals(getContainer())).toBe(2)
+      expect(new Date((await proUntil(f1.handle))!).getTime() - Date.now()).toBeGreaterThan(month)
+      expect(await proUntil("adirehouse")).toBeNull()
+      expect((await notes()).map((n) => n.data.subject)).toEqual(["Your shop is live: a free month of AQUENORA Pro 🎉", "Friend Shop 1 is live on AQUENORA: 2 more for your free month"])
+      // Nothing twice.
+      expect(await settleReferrals(getContainer())).toBe(0)
+
+      // Two more friends go live (one is a service provider): the inviter's free month.
+      const f2 = await friend(2)
+      const f3 = await friend(3)
+      for (const f of [f2, f3]) await sellers.updateSellers({ id: f.id, verification_status: "verified" })
+      await api.post("/sellers/me/products", { title: "Wrap", price: 5000, stock: 2 }, f2.h)
+      const svc = getContainer().resolve("seller") as { createBookingServices: (d: unknown) => Promise<unknown> }
+      await sellers.updateSellers({ id: f3.id, booking_settings: { enabled: true } })
+      await svc.createBookingServices({ seller_id: f3.id, name: "Braids", duration_min: 180, price: 30000 })
+      expect(await settleReferrals(getContainer())).toBe(3)
+      expect(new Date((await proUntil("adirehouse"))!).getTime() - Date.now()).toBeGreaterThan(month)
+      expect((await notes()).slice(-1)[0].data.subject).toBe("3 friends are live: your free month of Pro 🎉")
+      expect((await api.get("/sellers/me/referrals", { headers })).data).toMatchObject({ joined: 3, live: 3, next_in: 3, months: 1 })
     })
 
     it("disputes: buyer reports, seller refunds directly, buyer confirms; AQUENORA can step in and moderate", async () => {

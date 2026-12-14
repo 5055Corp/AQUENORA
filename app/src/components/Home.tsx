@@ -6,6 +6,7 @@ import { api, type VisitStats } from '../api';
 import { useStore } from '../store';
 import { demoVisits, visitChange, VisitsCards } from './Visits';
 import { VerifyStatus } from './Verify';
+import { InviteCard } from './InviteCard';
 import { daysLeft, formatPrice } from '../plan';
 
 type Key = 'store' | 'product' | 'pay' | 'design' | 'share' | 'order';
@@ -162,6 +163,9 @@ export function Home() {
           })}
         </div>
       </section>
+
+      {/* Set up: bring friends (3 live shops = a free month for everyone, see InviteCard). */}
+      {checklist.find(x => x.k === 'product')?.done && <InviteCard compact />}
 
       {/* Still setting up: AQUENORA can help, or build the store / booking page for them. */}
       {doneCount < total && (

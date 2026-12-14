@@ -88,6 +88,8 @@ export const ownerApi = {
   /** "We're here to help" email + notification to a group of sellers. */
   helpMessage: (audience: 'all' | 'empty' | 'unverified' | 'new') => call<{ sent: number; skipped: number; matched: number }>('/admin/help-message', { body: { audience } }),
   visits: (days = 14) => call<Visits>(`/admin/visits?days=${days}`),
+  /** Email offers (never a phone notification): invite 3 friends, or try Pro free. */
+  sendOffer: (offer: 'referral' | 'pro') => call<{ sent: number; skipped: number; matched: number }>('/admin/offers', { body: { offer } }),
   remindOne: (id: string) => call<{ sent: number; due: boolean }>(`/admin/nudges/${encodeURIComponent(id)}`, { body: {} }),
   /** The seller list as a spreadsheet (CSV file). */
   async exportSellers(filter: SellerFilter): Promise<Blob> {
