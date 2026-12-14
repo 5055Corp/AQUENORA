@@ -242,7 +242,7 @@ function Home({ onSearch, onCategory, onStore, onSell }: {
           <>
             <h2 className="sh-h">New on AQUENORA</h2>
             <div className="sh-grid">
-              {data.trending.map(p => {
+              {data.trending.slice(0, 4).map(p => {
                 const s = storeOf(p.store.handle);
                 return (
                   <button type="button" key={p.id} className="sh-p" onClick={() => onStore(p.store.handle)}>
@@ -258,6 +258,46 @@ function Home({ onSearch, onCategory, onStore, onSell }: {
             </div>
           </>
         )}
+
+        {/* A row per category, in the same order as the pills. */}
+        {data && SHOP_CATEGORIES.map(c => {
+          const short = CATEGORY_LOOK[c]?.short ?? c;
+          if (c === SERVICE_CATEGORY) {
+            const list = data.services ?? [];
+            return list.length > 0 && (
+              <section key={c} className="sh-rowsec">
+                <div className="sh-rowhead"><h2 className="sh-h">{short}</h2><button type="button" className="sh-seeall" onClick={() => onCategory(c)}>See all ›</button></div>
+                <div className="sh-stores">
+                  {list.map(st => (
+                    <button type="button" key={st.handle} className="sh-scard" onClick={() => onStore(st.handle)}>
+                      <StoreBanner store={st} height={84} />
+                      <span className="sh-scard-meta">
+                        <StoreLogo store={st} />
+                        <span className="sh-t"><b>{st.name}</b><small>Book online · {place(st.country_code, st.city)}</small></span>
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </section>
+            );
+          }
+          const row = data.rows?.find(r => r.category === c);
+          return row && (
+            <section key={c} className="sh-rowsec">
+              <div className="sh-rowhead"><h2 className="sh-h">{short}</h2><button type="button" className="sh-seeall" onClick={() => onCategory(c)}>See all ›</button></div>
+              <div className="sh-row">
+                {row.products.map(p => (
+                  <button type="button" key={p.id} className="sh-mini" onClick={() => onStore(p.store.handle)}>
+                    <ProductPhoto p={p} className="sh-mini-img" />
+                    <b>{p.title}</b>
+                    <span>{money(p.price, p.store.country_code, p.currency_code)}</span>
+                    <small>{p.store.name}</small>
+                  </button>
+                ))}
+              </div>
+            </section>
+          );
+        })}
 
         {data && data.featured.length === 0 && (
           <div className="sh-empty">

@@ -148,6 +148,10 @@ export interface ShopHome {
   categories: { name: string; count: number }[];
   featured: MarketStore[];
   trending: (MarketProduct & { store: { handle: string; name: string } })[];
+  /** A row of newest products per category. */
+  rows?: { category: string; products: (MarketProduct & { store: { handle: string; name: string; country_code: string } })[] }[];
+  /** Service providers taking bookings. */
+  services?: MarketStore[];
 }
 export interface ShopperOrder {
   id: string;
@@ -169,7 +173,12 @@ const noDigital = <T extends { digital?: boolean }>(list: T[]) => (IOS_APP ? lis
 
 export const shopHome = (): Promise<ShopHome> =>
   LIVE
-    ? call<ShopHome>('/store/marketplace/home').then(h => ({ ...h, trending: noDigital(h.trending), categories: IOS_APP ? h.categories.filter(c => c.name !== 'Digital products') : h.categories }))
+    ? call<ShopHome>('/store/marketplace/home').then(h => ({
+        ...h,
+        trending: noDigital(h.trending),
+        categories: IOS_APP ? h.categories.filter(c => c.name !== 'Digital products') : h.categories,
+        rows: (h.rows ?? []).filter(r => !(IOS_APP && r.category === 'Digital products')).map(r => ({ ...r, products: noDigital(r.products) })).filter(r => r.products.length),
+      }))
     : Promise.resolve(EMPTY_HOME);
 
 export function shopSearch(q: string, category?: string, sub?: string): Promise<SearchResult> {
