@@ -222,6 +222,8 @@ export interface ApiProduct {
   from_price?: number;
   /** Ids of the store's collections this product is in. */
   collections?: string[];
+  category?: string | null;
+  subcategory?: string | null;
   /** Hidden from buyers by AQUENORA, with the reason. */
   hidden?: boolean;
   hidden_reason?: string | null;
@@ -762,12 +764,12 @@ export const api = {
     request<{ seller: ApiSeller }>('/sellers/me', { body, token }),
 
   products: (token: string) => request<{ products: ApiProduct[] }>('/sellers/me/products', { token }),
-  addProduct: (token: string, body: { title: string; price: number; stock?: number; cost_price?: number; images?: string[]; options?: import('./options').ProductOptions | null; made_to_order_days?: number | null; note_prompt?: string | null; collections?: string[]; digital?: Digital | null }) =>
+  addProduct: (token: string, body: { title: string; price: number; stock?: number; cost_price?: number; images?: string[]; options?: import('./options').ProductOptions | null; made_to_order_days?: number | null; note_prompt?: string | null; collections?: string[]; digital?: Digital | null; category?: string | null; subcategory?: string | null }) =>
     request<{ product: ApiProduct }>('/sellers/me/products', { body, token }),
   /** Many products at once, from the seller's spreadsheet. */
   importProducts: (token: string, products: import('./productCsv').ImportRow[]) =>
     request<{ created: number; failed: { row: number; title: string; message: string }[] }>('/sellers/me/product-imports', { body: { products }, token }),
-  updateProduct: (token: string, id: string, body: { title?: string; price?: number; stock?: number; cost_price?: number | null; images?: string[]; description?: string; options?: import('./options').ProductOptions | null; made_to_order_days?: number | null; note_prompt?: string | null; collections?: string[]; digital?: Digital | null }) =>
+  updateProduct: (token: string, id: string, body: { title?: string; price?: number; stock?: number; cost_price?: number | null; images?: string[]; description?: string; options?: import('./options').ProductOptions | null; made_to_order_days?: number | null; note_prompt?: string | null; collections?: string[]; digital?: Digital | null; category?: string | null; subcategory?: string | null }) =>
     request<{ product: ApiProduct }>(`/sellers/me/products/${encodeURIComponent(id)}`, { body, token }),
   deleteProduct: (token: string, id: string) => request<{ id: string; deleted: true }>(`/sellers/me/products/${id}`, { token, method: 'DELETE' }),
   disputes: (token: string) => request<{ disputes: Dispute[] }>('/sellers/me/disputes', { token }),

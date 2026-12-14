@@ -42,7 +42,7 @@ async function dataUrlToFile(url: string): Promise<File> {
   return new File([blob], 'product.jpg', { type: blob.type || 'image/jpeg' });
 }
 
-const toProduct = (p: ApiProduct): Product => ({ id: p.id, name: p.title, price: p.price, stock: p.stock, cost: p.cost_price, images: p.images ?? [], description: p.description ?? null, options: p.options ?? null, madeToOrderDays: p.made_to_order_days ?? null, notePrompt: p.note_prompt ?? null, hiddenReason: p.hidden ? p.hidden_reason || 'It breaks AQUENORA rules.' : null, collections: p.collections ?? [], digital: p.digital && 'link' in p.digital ? p.digital : null });
+const toProduct = (p: ApiProduct): Product => ({ id: p.id, name: p.title, price: p.price, stock: p.stock, cost: p.cost_price, images: p.images ?? [], description: p.description ?? null, options: p.options ?? null, madeToOrderDays: p.made_to_order_days ?? null, notePrompt: p.note_prompt ?? null, hiddenReason: p.hidden ? p.hidden_reason || 'It breaks AQUENORA rules.' : null, collections: p.collections ?? [], digital: p.digital && 'link' in p.digital ? p.digital : null, category: p.category ?? null, subcategory: p.subcategory ?? null });
 
 function fromSeller(se: ApiSeller): Partial<State> {
   return {
@@ -531,7 +531,7 @@ function useStoreValue(settings: Settings) {
   };
 
   /** Saves changes to a product (name, price, stock, description, cost). Returns an error message, or '' when saved. */
-  const editProduct = async (index: number, changes: { name?: string; price?: number; stock?: number; description?: string; cost?: number | null; options?: ProductOptions | null; madeToOrderDays?: number | null; notePrompt?: string; collections?: string[]; digital?: import('./api').Digital | null }): Promise<string> => {
+  const editProduct = async (index: number, changes: { name?: string; price?: number; stock?: number; description?: string; cost?: number | null; options?: ProductOptions | null; madeToOrderDays?: number | null; notePrompt?: string; collections?: string[]; digital?: import('./api').Digital | null; category?: string | null; subcategory?: string | null }): Promise<string> => {
     const target = products[index];
     if (!target) return 'Product not found.';
     if (changes.name !== undefined && !changes.name.trim()) return 'Add a product name.';
@@ -560,6 +560,7 @@ function useStoreValue(settings: Settings) {
         ...(changes.notePrompt !== undefined ? { note_prompt: changes.notePrompt || null } : {}),
         ...(changes.collections !== undefined ? { collections: changes.collections } : {}),
         ...(changes.digital !== undefined ? { digital: changes.digital } : {}),
+        ...(changes.category !== undefined ? { category: changes.category, subcategory: changes.subcategory ?? null } : {}),
       });
       set(st => ({ products: (st.products ?? []).map(p => (p.id === product.id ? toProduct(product) : p)) }));
       flash('Product saved');

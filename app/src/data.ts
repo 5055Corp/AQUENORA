@@ -194,6 +194,9 @@ export interface Product {
   collections?: string[];
   /** A digital download (files and/or a link buyers get after paying). */
   digital?: import('./api').Digital | null;
+  /** Its own category (null = the store's) and type, e.g. Home & decor → Bedding. */
+  category?: string | null;
+  subcategory?: string | null;
 }
 
 export const HELP = {

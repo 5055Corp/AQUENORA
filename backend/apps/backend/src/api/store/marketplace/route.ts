@@ -15,5 +15,6 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
   if (!q && !category) {
     throw new MedusaError(MedusaError.Types.INVALID_DATA, "Type something to search for.")
   }
-  res.json(search(await listedStores(req.scope), q, category || undefined))
+  const sub = typeof req.query.sub === "string" ? req.query.sub.trim().slice(0, 60) : ""
+  res.json(search(await listedStores(req.scope), q, category || undefined, sub || undefined))
 }

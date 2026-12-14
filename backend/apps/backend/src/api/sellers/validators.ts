@@ -88,6 +88,8 @@ export const CreateSellerProductSchema = z.object({
   made_to_order_days: productOptionFields.made_to_order_days.optional(),
   note_prompt: productOptionFields.note_prompt.optional(),
   digital: productOptionFields.digital.optional(),
+  category: productOptionFields.category.optional(),
+  subcategory: productOptionFields.subcategory.optional(),
   collections: z.array(z.string().regex(/^[a-z0-9-]{1,40}$/)).max(20).optional(),
 })
 

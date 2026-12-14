@@ -32,6 +32,8 @@ export type CreateSellerProductInput = {
   note_prompt?: string | null
   digital?: { files: { id: string; name: string; size: number; mime: string }[]; link?: string | null } | null
   collections?: string[]
+  category?: string | null
+  subcategory?: string | null
 }
 
 /**

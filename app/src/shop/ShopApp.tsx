@@ -305,21 +305,25 @@ function Search({ value, onChange, focus, onStore }: {
   const [result, setResult] = useState<SearchResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  // A type inside the category ("Bedding"); cleared when the category changes.
+  const [sub, setSub] = useState('');
+  const [subs, setSubs] = useState<string[]>([]);
+  useEffect(() => { setSub(''); setSubs([]); }, [value.category]);
 
-  const run = useCallback((q: string, category: string) => {
+  const run = useCallback((q: string, category: string, type = '') => {
     if (!q.trim() && !category) { setResult(null); return; }
     setBusy(true);
     setError('');
-    shopSearch(q.trim(), category || undefined)
-      .then(r => { setResult(r); setBusy(false); })
+    shopSearch(q.trim(), category || undefined, type || undefined)
+      .then(r => { setResult(r); if (!type) setSubs((r.subcategories ?? []).map(x => x.name)); setBusy(false); })
       .catch(e => { setError(e instanceof Error ? e.message : 'Search failed.'); setBusy(false); });
   }, []);
 
   // Search as the shopper types (after a short pause), and when the category changes.
   useEffect(() => {
-    const t = window.setTimeout(() => run(value.q, value.category), value.q ? 350 : 0);
+    const t = window.setTimeout(() => run(value.q, value.category, sub), value.q ? 350 : 0);
     return () => window.clearTimeout(t);
-  }, [value.q, value.category, run]);
+  }, [value.q, value.category, sub, run]);
 
   return (
     <>
@@ -335,6 +339,13 @@ function Search({ value, onChange, focus, onStore }: {
             </button>
           ))}
         </div>
+        {value.category && subs.length > 0 && (
+          <div className="sh-chips sh-subs" role="group" aria-label={`Types of ${CATEGORY_LOOK[value.category]?.short ?? value.category}`}>
+            {subs.map(t => (
+              <button type="button" key={t} aria-pressed={sub === t} className={sub === t ? 'on' : ''} onClick={() => setSub(sub === t ? '' : t)}>{t}</button>
+            ))}
+          </div>
+        )}
       </header>
       <div className="sh-body">
         {error && <Problem message={error} onRetry={() => run(value.q, value.category)} />}

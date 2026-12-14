@@ -14,6 +14,7 @@
 import { MedusaError } from "@medusajs/framework/utils"
 import { z } from "@medusajs/framework/zod"
 import { isOwnFileUrl } from "./files"
+import { PRODUCT_CATEGORIES, SUBCATEGORIES } from "./categories"
 
 export const MAX_OPTION_GROUPS = 7
 export const MAX_CHOICES = 30
@@ -109,6 +110,17 @@ export const productOptionFields = {
   note_prompt: z.string().trim().max(120).nullable(),
   /** A digital download instead of a physical item (null = physical). */
   digital: DigitalSchema.nullable(),
+  /** The product's own category (null = the store's) and subcategory, e.g. Home & decor → Bedding. */
+  category: z.enum(PRODUCT_CATEGORIES as [string, ...string[]]).nullable(),
+  subcategory: z.string().max(60).nullable(),
+}
+
+/** A subcategory must belong to its category. */
+export function checkSubcategory(category: string | null | undefined, subcategory: string | null | undefined) {
+  if (!subcategory) return
+  if (!category || !SUBCATEGORIES[category]?.includes(subcategory)) {
+    throw new MedusaError(MedusaError.Types.INVALID_DATA, `Choose a type from the list for ${category ?? "this category"}.`)
+  }
 }
 
 /** Tidies options before saving: prices only on the first option, extras only on the rest. */
@@ -219,6 +231,8 @@ export function optionMetadata(input: {
   made_to_order_days?: number | null
   note_prompt?: string | null
   digital?: { files: Digital["files"]; link?: string | null } | null
+  category?: string | null
+  subcategory?: string | null
 }): Record<string, unknown> {
   const out: Record<string, unknown> = {}
   if (input.options !== undefined) {
@@ -228,6 +242,12 @@ export function optionMetadata(input: {
   }
   if (input.made_to_order_days !== undefined) out.made_to_order = input.made_to_order_days ?? null
   if (input.note_prompt !== undefined) out.note_prompt = input.note_prompt?.trim() || null
+  if (input.category !== undefined) {
+    out.category = input.category || null
+    // A new category clears a subcategory that doesn't belong to it.
+    if (input.subcategory === undefined) out.subcategory = null
+  }
+  if (input.subcategory !== undefined) out.subcategory = input.subcategory || null
   if (input.digital !== undefined) out.digital = input.digital ? { files: input.digital.files, link: input.digital.link ?? null } : null
   return out
 }
