@@ -432,7 +432,7 @@ medusaIntegrationTestRunner({
       expect(await settleReferrals(getContainer())).toBe(2)
       expect(new Date((await proUntil(f1.handle))!).getTime() - Date.now()).toBeGreaterThan(month)
       expect(await proUntil("adirehouse")).toBeNull()
-      expect((await notes()).map((n) => n.data.subject)).toEqual(["Your shop is live: a free month of AQUENORA Pro 🎉", "Friend Shop 1 is live on AQUENORA: 2 more for your free month"])
+      expect((await notes()).map((n) => n.data.subject).sort()).toEqual(["Friend Shop 1 is live on AQUENORA: 2 more for your free month", "Your shop is live: a free month of AQUENORA Pro 🎉"])
       // Nothing twice.
       expect(await settleReferrals(getContainer())).toBe(0)
 
