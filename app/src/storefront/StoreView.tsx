@@ -47,6 +47,8 @@ interface Props {
   /** Customer reviews' star rating (hidden until there's at least one). */
   rating?: { average: number; count: number };
   onRating?: () => void;
+  /** "Ibadan, Nigeria": where the seller is. */
+  location?: string;
   /** Each product's star rating from reviews (by item key). */
   ratingFor?: (key: string) => { average: number; count: number } | null;
 }
@@ -62,7 +64,7 @@ function mix(a: string, b: string, t: number) {
  * The store as buyers see it. The theme editor's preview and the public store page both draw
  * with this, so the preview always matches the real thing.
  */
-export function StoreView({ name, design: d, items, fmt, variant, narrow, bagCount = 0, onAdd, onOpenBag, onOpen, maxWidth, verified, toolbar, rating, onRating, ratingFor }: Props) {
+export function StoreView({ name, design: d, items, fmt, variant, narrow, bagCount = 0, onAdd, onOpenBag, onOpen, maxWidth, verified, toolbar, rating, onRating, ratingFor, location }: Props) {
   const page = variant === 'page';
   const { background: bg, text, accent, accent_text: onAccent, card } = d.colors;
   const cardText = cardTextOf(d);
@@ -108,6 +110,7 @@ export function StoreView({ name, design: d, items, fmt, variant, narrow, bagCou
               <b>{rating.average.toFixed(1)}</b> <span>· {rating.count} {rating.count === 1 ? 'review' : 'reviews'}</span>
             </button>
           )}
+          {location && <span className="sf-loc">📍 {location}</span>}
         </div>
         {page ? (
           <button type="button" className="sf-bag" style={{ color: text, borderRadius: btnRadius }} onClick={onOpenBag}>

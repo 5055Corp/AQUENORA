@@ -13,6 +13,8 @@ const Seller = model.define("seller", {
   category: model.text().default("Fashion & clothing"),
   // NG, GH, ZA, CI, SN, or DI for a diaspora seller abroad
   country_code: model.enum(["NG", "GH", "ZA", "CI", "SN", "DI"]).default("NG"),
+  // City or town, e.g. "Ibadan" (shown as "Ibadan, Nigeria").
+  city: model.text().nullable(),
   currency_code: model.text().default("ngn"),
   sells_abroad: model.boolean().default(true),
   // The seller's Paystack subaccount: sales settle to their bank, minus AQUENORA's commission and

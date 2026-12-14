@@ -1157,3 +1157,19 @@ button.ob-photo { width: 100%; cursor: pointer; font: inherit; font-family: var(
 .pickup-day .pickup-times, .pickup-day .pickup-closed { flex-basis: 100%; padding-left: 30px; }
 .biz-hours:has(.hours-day) { gap: 8px; }
 .biz-hours:has(.hours-day) .biz-times .field { font-size: 13px; padding: 7px 4px; }
+
+/* City picker */
+.city { display: flex; flex-direction: column; gap: 6px; margin-top: 14px; position: relative; }
+.city-input { width: 100%; font: inherit; font-size: 15px; font-weight: 400; padding: 12px 14px; border-radius: 10px; min-height: 46px; box-sizing: border-box; }
+.city-list { list-style: none; margin: 0; padding: 4px; border: 1.5px solid var(--dash, #ddd); border-radius: 12px; background: var(--card, #fff); max-height: 248px; overflow-y: auto; }
+.city-list button { width: 100%; text-align: left; background: none; border: 0; padding: 10px 10px; font: inherit; font-size: 15px; color: var(--ink); border-radius: 8px; cursor: pointer; min-height: 44px; }
+.city-list button:hover, .city-list [aria-selected="true"] button { background: var(--bg, #f6f3ee); }
+.city-hint { font-size: 12.5px; color: var(--muted); margin: 0; }
+.set-loc { flex-wrap: wrap; }
+.set-loc dd { flex: 1; min-width: 0; margin: 0; }
+.set-loc-line { display: flex; align-items: center; justify-content: flex-end; gap: 10px; text-align: right; }
+.set-loc-none { color: var(--muted); font-style: normal; }
+.set-loc:has(.set-loc-edit) dd { flex-basis: 100%; }
+.set-loc-edit .city { margin-top: 4px; }
+.set-loc-edit .ob-actions { justify-content: flex-end; margin-top: 10px; }
+.set-loc-edit { text-align: left; font-weight: 400; }

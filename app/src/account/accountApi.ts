@@ -114,6 +114,9 @@ export interface MarketStore {
   name: string;
   category: string;
   country_code: string;
+  city?: string | null;
+  /** Takes bookings (Services & bookings). */
+  bookings?: boolean;
   currency_code: string;
   sells_abroad: boolean;
   theme: string;

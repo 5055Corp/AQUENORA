@@ -64,6 +64,7 @@ export interface ApiSeller {
   handle: string;
   category: string;
   country_code: CountryId;
+  city?: string | null;
   currency_code: string;
   sells_abroad: boolean;
   paystack_subaccount_code: string | null;
@@ -443,7 +444,7 @@ export function sellerIdFromToken(token: string): string {
 const PUBLISHABLE_KEY: string = import.meta.env.VITE_MEDUSA_PUBLISHABLE_KEY ?? '';
 
 export interface PublicStore {
-  store: Pick<ApiSeller, 'id' | 'name' | 'handle' | 'category' | 'country_code' | 'currency_code' | 'sells_abroad' | 'theme' | 'accent' | 'font' | 'announcement' | 'design' | 'collections'> & { show_badge?: boolean; pickup?: unknown; accepts_payments?: boolean; service_fee_percent?: number; verified?: boolean; bookings?: boolean; rating?: { average: number; count: number }; shipping?: { ships_from: string | null; options: unknown[] } };
+  store: Pick<ApiSeller, 'id' | 'name' | 'handle' | 'category' | 'country_code' | 'city' | 'currency_code' | 'sells_abroad' | 'theme' | 'accent' | 'font' | 'announcement' | 'design' | 'collections'> & { show_badge?: boolean; pickup?: unknown; accepts_payments?: boolean; service_fee_percent?: number; verified?: boolean; bookings?: boolean; rating?: { average: number; count: number }; shipping?: { ships_from: string | null; options: unknown[] } };
   products: ApiProduct[];
 }
 
@@ -750,7 +751,7 @@ export const api = {
   forgetPushToken: (token: string, push: string) => request<{ saved: boolean }>('/sellers/me/push-token', { token, method: 'DELETE', body: { token: push } }),
   /** The seller's invite link and how many friends joined / made a first sale. */
   referrals: (token: string) => request<{ link: string; joined: number; rewarded: number }>('/sellers/me/referrals', { token }),
-  createSeller: (token: string, body: { name: string; category: string; country_code: CountryId; sells_abroad: boolean; referral?: string }) =>
+  createSeller: (token: string, body: { name: string; category: string; country_code: CountryId; city?: string; sells_abroad: boolean; referral?: string }) =>
     request<{ seller: ApiSeller }>('/sellers', { body, token }),
   me: (token: string) => request<{ seller: ApiSeller }>('/sellers/me', { token }),
   deleteAccount: (token: string) => request<{ deleted: true }>('/sellers/me', { method: 'DELETE', token }),

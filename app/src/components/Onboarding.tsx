@@ -5,6 +5,7 @@ import { COUNTRIES, HELP, SERVICE_CATEGORY, SERVICE_STEP, SIGNUP_CATEGORIES, STE
 import { useStore } from '../store';
 import { Help } from './Help';
 import { Logo } from './Logo';
+import { CityPicker } from './CityPicker';
 import { defaultBookingSettings } from '../bookings';
 
 const SELECTED = { borderColor: 'var(--ink)', background: '#fff' };
@@ -163,11 +164,12 @@ function StepCountry() {
           className="ob-country"
           aria-pressed={c.id === s.country}
           style={c.id === s.country ? SELECTED : UNSELECTED}
-          onClick={() => set({ country: c.id })}
+          onClick={() => set({ country: c.id, ...(c.id !== s.country ? { city: '' } : {}) })}
         >
           <span>{c.name}</span><span>{c.curName}</span>
         </button>
       ))}
+      <CityPicker key={s.country} country={s.country} value={s.city} onChange={city => set({ city })} />
     </div>
   );
 }

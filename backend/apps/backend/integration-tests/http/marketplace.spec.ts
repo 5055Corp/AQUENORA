@@ -36,6 +36,27 @@ medusaIntegrationTestRunner({
       return { headers: { "x-publishable-api-key": key.token } }
     }
 
+    it("shows the seller's city, and lists service providers with services but no products", async () => {
+      const opts = await store()
+      const shop = await seller("adire@example.com", "Adire House")
+      await shop.canPay()
+      await shop.product("Indigo kimono")
+      expect((await api.post("/sellers/me", { city: "  Ibadan " }, { headers: shop.headers })).data.seller.city).toBe("Ibadan")
+      expect((await api.get("/store/sellers/adirehouse", opts)).data.store.city).toBe("Ibadan")
+      const salon = await seller("glow@example.com", "Glow by Ada", "Services & bookings")
+      await salon.canPay()
+      const sellers = getContainer().resolve("seller") as { updateSellers: (d: unknown) => Promise<unknown>; createBookingServices: (d: unknown) => Promise<unknown> }
+      await sellers.updateSellers({ id: salon.seller.id, booking_settings: { enabled: true } })
+      const services = async () => (await api.get("/store/marketplace?category=Services%20%26%20bookings", opts)).data.stores.map((x: { handle: string }) => x.handle)
+      expect(await services()).toEqual([])
+      await sellers.createBookingServices({ seller_id: salon.seller.id, name: "Braids", duration_min: 180, price: 30000 })
+      expect(await services()).toEqual(["glowbyada"])
+      const fashion = (await api.get("/store/marketplace?category=Fashion%20%26%20clothing", opts)).data.stores
+      expect(fashion[0]).toMatchObject({ handle: "adirehouse", city: "Ibadan" })
+      // Clearing it.
+      expect((await api.post("/sellers/me", { city: "" }, { headers: shop.headers })).data.seller.city).toBeNull()
+    })
+
     it("finds products across stores, grouped by store, with only listed, payable stores and photographed products", async () => {
       const opts = await store()
       const adire = await seller("a@x.test", "Adire House")

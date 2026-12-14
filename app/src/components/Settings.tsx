@@ -3,6 +3,8 @@ import { useStore } from '../store';
 import { DeleteAccount } from './DeleteAccount';
 import { VerifyStatus } from './Verify';
 import { goToSide } from '../side';
+import { CityPicker } from './CityPicker';
+import { placeText } from '../cities';
 
 const SITE = 'https://app.aquenora.com';
 
@@ -21,6 +23,7 @@ export function Settings() {
         <h2 id="set-account" className="card-title">Account</h2>
         <dl className="set-list">
           <div className="set-row"><dt>Shop</dt><dd>{shopNameShown}</dd></div>
+          <LocationRow />
           <div className="set-row"><dt>Store link</dt><dd>{storeUrl.replace(/^https?:\/\//, '')}</dd></div>
           {s.email && <div className="set-row"><dt>Email</dt><dd>{s.email}</dd></div>}
         </dl>
@@ -75,5 +78,42 @@ export function Settings() {
 
       {deleting && <DeleteAccount storeUrl={storeUrl} onDelete={deleteAccount} onClose={() => setDeleting(false)} />}
     </>
+  );
+}
+
+/** Settings → Location: "Ibadan, Nigeria", with Change to pick another city. */
+function LocationRow() {
+  const { s, country, saveCity, flash } = useStore();
+  const [editing, setEditing] = useState(false);
+  const [city, setCity] = useState(s.city);
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    setBusy(true);
+    const err = await saveCity(city.trim());
+    setBusy(false);
+    if (err) return flash(err);
+    flash(city.trim() ? `Location saved: ${placeText(city.trim(), country.id === 'DI' ? '' : country.name)}` : 'Location removed');
+    setEditing(false);
+  };
+  return (
+    <div className="set-row set-loc">
+      <dt>Location</dt>
+      <dd>
+        {!editing ? (
+          <span className="set-loc-line">
+            <span>{s.city ? `📍 ${placeText(s.city, country.id === 'DI' ? '' : country.name)}` : <i className="set-loc-none">Add your city</i>}</span>
+            <button type="button" className="btn-sm pickup-edit" onClick={() => { setCity(s.city); setEditing(true); }}>{s.city ? 'Change' : 'Add'}</button>
+          </span>
+        ) : (
+          <div className="set-loc-edit">
+            <CityPicker country={s.country} value={city} onChange={setCity} label={`City or town in ${country.id === 'DI' ? 'your country' : country.name}`} />
+            <div className="ob-actions">
+              <button type="button" className="btn-sm pickup-edit" onClick={() => setEditing(false)}>Cancel</button>
+              <button type="button" className="btn-dark btn-sm" disabled={busy} onClick={save}>{busy ? 'Saving…' : 'Save'}</button>
+            </div>
+          </div>
+        )}
+      </dd>
+    </div>
   );
 }
