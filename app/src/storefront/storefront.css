@@ -359,3 +359,9 @@
 .sf-loc { display: block; font-size: 13.5px; opacity: .85; margin-top: 4px; }
 .sp-cutoff { margin: 0 0 10px; font-size: 13.5px; padding: 9px 12px; border-radius: 10px; background: rgba(0,0,0,.05); }
 .sp-cutoff.on { background: rgba(29,107,58,.1); color: #1d6b3a; font-weight: 600; }
+/* Booking page: stars */
+.bf-rating { margin: 0 0 14px; }
+.bf-rating-btn { display: flex; align-items: center; gap: 6px; width: 100%; background: none; border: 0; padding: 6px 0; font: inherit; font-size: 14px; color: inherit; cursor: pointer; text-align: left; }
+.bf-rating-more { margin-left: auto; font-weight: 700; font-size: 13px; text-decoration: underline; }
+.bf-reviews { margin-top: 6px; }
+.bf-svc-rating { color: #b7791f; font-weight: 700; }

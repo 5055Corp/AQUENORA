@@ -1,7 +1,8 @@
 // The customer side of bookings: book (service → day → time → details → pay), and their own booking page
 // (from the email link): pay the rest, tip, change, cancel, add to calendar.
 import { useEffect, useMemo, useState } from 'react';
-import { bookingApi, LIVE, type BookingPage, type CustomerBooking, type PayChoice, type AppliedDiscount } from '../api';
+import { bookingApi, LIVE, reviewApi, type BookingPage, type CustomerBooking, type PayChoice, type AppliedDiscount, type PublicReview } from '../api';
+import { ReviewItem, Stars, summarize } from './Reviews';
 import { checkCode, DiscountBox, forgetCode } from './Discount';
 import { cardTextOf, STORE_FONTS, type StoreDesign } from '../design';
 
@@ -41,6 +42,12 @@ export function useColours(d: StoreDesign) {
   return { bg: d.colors.background, ink: d.colors.text, card: d.colors.card, cardInk: cardTextOf(d), accent: d.colors.accent, onAccent: d.colors.accent_text, heading: STORE_FONTS[d.fonts.heading].family, body: STORE_FONTS[d.fonts.body].family };
 }
 
+const DEMO_BOOKING_REVIEWS: PublicReview[] = [
+  { id: 'br1', rating: 5, body: 'Best silk press I have had in Lagos. On time and so gentle.', name: 'Chioma E.', photo: null, item_title: 'Silk press', source: 'booking', product_ids: [], service_id: 'd1', staff_name: 'Tolu', posted_at: new Date(Date.now() - 3 * 86400000).toISOString(), reply: 'Thank you Chioma! See you next time 💛', replied_at: new Date().toISOString() },
+  { id: 'br2', rating: 5, body: 'My braids are neat and light. Ada is a star.', name: 'Bisi A.', photo: null, item_title: 'Knotless braids', source: 'booking', product_ids: [], service_id: 'd2', staff_name: 'Ada', posted_at: new Date(Date.now() - 9 * 86400000).toISOString(), reply: null, replied_at: null },
+  { id: 'br3', rating: 4, body: 'Lovely result, I waited 15 minutes past my time.', name: 'Funmi O.', photo: null, item_title: 'Silk press', source: 'booking', product_ids: [], service_id: 'd1', staff_name: 'Tolu', posted_at: new Date(Date.now() - 20 * 86400000).toISOString(), reply: null, replied_at: null },
+];
+
 export function BookingFlow({ handle, shopName, design, fmt, onBack }: Props) {
   const c = useColours(design);
   const [page, setPage] = useState<BookingPage | null>(LIVE ? null : DEMO_PAGE(shopName, handle));
@@ -62,6 +69,14 @@ export function BookingFlow({ handle, shopName, design, fmt, onBack }: Props) {
   useEffect(() => {
     if (LIVE) bookingApi.page(handle).then(setPage).catch(e => setError(e instanceof Error ? e.message : 'Could not load.'));
   }, [handle]);
+  // Customer reviews: the shop's stars at the top, each service's under its name.
+  const [reviews, setReviews] = useState<PublicReview[]>(LIVE ? [] : DEMO_BOOKING_REVIEWS);
+  const [showReviews, setShowReviews] = useState(false);
+  useEffect(() => {
+    if (LIVE) reviewApi.list(handle).then(r => setReviews(r.reviews)).catch(() => {});
+  }, [handle]);
+  const rating = summarize(reviews);
+  const ratingFor = (id: string) => { const list = reviews.filter(r => r.service_id === id); return list.length ? summarize(list) : null; };
   const svc = page?.services.find(s => s.id === svcId) ?? page?.services[0];
   const contact = svc?.payment === 'contact';
   useEffect(() => { if (svc && svc.pay_choices.length && !svc.pay_choices.includes(pay)) setPay(svc.pay_choices[0]); }, [svc, pay]);
@@ -124,10 +139,24 @@ export function BookingFlow({ handle, shopName, design, fmt, onBack }: Props) {
     <Shell c={c} title={shopName} onBack={step === 'details' ? () => setStep('pick') : onBack} backLabel={step === 'details' ? 'Change time' : undefined}>
       {step === 'pick' ? (
         <>
+          {rating.count > 0 && (
+            <div className="bf-rating">
+              <button type="button" className="bf-rating-btn" aria-expanded={showReviews} onClick={() => setShowReviews(v => !v)}>
+                <Stars value={rating.average} /> <b>{rating.average.toFixed(1)}</b> <span>· {rating.count} {rating.count === 1 ? 'review' : 'reviews'}</span>
+                <span className="bf-rating-more">{showReviews ? 'Hide' : 'Read'}</span>
+              </button>
+              {showReviews && (
+                <ul className="rv-list bf-reviews">
+                  {[...reviews].sort((a, b) => (b.source === 'booking' ? 1 : 0) - (a.source === 'booking' ? 1 : 0)).slice(0, 5).map(r => <ReviewItem key={r.id} r={r} shopInk={c.cardInk} />)}
+                </ul>
+              )}
+            </div>
+          )}
           <div className="bf-step">1 · Choose a service</div>
           {page.services.map(s => (
             <button type="button" key={s.id} className={'bf-opt' + (s.id === svc.id ? ' on' : '')} style={s.id === svc.id ? { borderColor: c.accent, background: tint(c.accent) } : undefined} onClick={() => setSvcId(s.id)}>
               <span><b>{s.name}</b>
+                {ratingFor(s.id) && <small className="bf-svc-rating">★ {ratingFor(s.id)!.average.toFixed(1)} ({ratingFor(s.id)!.count})</small>}
                 {s.description && <small className="bf-desc">{s.description}</small>}
                 <small>{s.payment === 'contact' ? 'Contact to book' : mins(s.duration_min)}</small></span>
               <b className="bf-price">{s.payment === 'contact' ? (s.price > 0 ? <><small>from</small>{fmt(s.price)}</> : <small>Ask for a price</small>) : fmt(s.price)}</b>
