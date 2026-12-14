@@ -17,6 +17,8 @@ const BookingService = model.define("booking_service", {
   payment: model.enum(["deposit", "full", "none", "contact"]).default("deposit"),
   // Extras the customer can add: [{ id, name, price, duration_min }] (e.g. Hollywood waves, +₦10,000, +45 min).
   addons: model.json().nullable(),
+  // Up to 5 photos: sample shots, or the package's own rate card (URLs from our file storage).
+  images: model.json().nullable(),
   deposit_type: model.enum(["fixed", "percent"]).default("fixed"),
   deposit_value: model.float().default(0),
   active: model.boolean().default(true),

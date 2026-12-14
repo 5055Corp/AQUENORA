@@ -8,19 +8,24 @@ export const MAX_PRODUCT_PHOTOS = 5;
  * A product's photos: add (with crop/zoom/rotate), remove, and reorder.
  * The first photo is the main one shown on the store.
  */
-export function PhotoStrip({ images, onChange, busy: outerBusy = false, label = 'Product photos' }: {
+export function PhotoStrip({ images, onChange, busy: outerBusy = false, label = 'Product photos', max = MAX_PRODUCT_PHOTOS, crop = true, addLabel }: {
   images: string[];
   /** Called with the new list; may save to the server. Return an error message, or '' when fine. */
   onChange: (images: string[]) => Promise<string> | string;
   busy?: boolean;
   label?: string;
+  /** How many pictures (default 5). */
+  max?: number;
+  /** false: upload as it is, e.g. a tall rate card (no square crop). */
+  crop?: boolean;
+  addLabel?: string;
 }) {
   const { uploadPhoto } = useStore();
   const input = useRef<HTMLInputElement>(null);
   const [cropping, setCropping] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const full = images.length >= MAX_PRODUCT_PHOTOS;
+  const full = images.length >= max;
   const working = busy || outerBusy;
 
   const apply = async (next: string[]) => {
@@ -55,7 +60,7 @@ export function PhotoStrip({ images, onChange, busy: outerBusy = false, label = 
 
   return (
     <div className="photos">
-      <div className="photos-label">{label} <span>{images.length}/{MAX_PRODUCT_PHOTOS}</span></div>
+      <div className="photos-label">{label} <span>{images.length}/{max}</span></div>
       <div className="photos-row">
         {images.map((url, i) => (
           <div key={url} className="photo-tile">
@@ -74,12 +79,12 @@ export function PhotoStrip({ images, onChange, busy: outerBusy = false, label = 
         {!full && (
           <button type="button" className="photo-add" disabled={working} onClick={() => input.current?.click()}>
             <span>{busy ? '…' : '+'}</span>
-            {busy ? 'Saving' : images.length ? 'Add photo' : 'Add photos'}
+            {busy ? 'Saving' : addLabel ?? (images.length ? 'Add photo' : 'Add photos')}
           </button>
         )}
       </div>
       <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" hidden aria-label="Choose a product photo"
-        onChange={e => { const f = e.target.files?.[0]; if (input.current) input.current.value = ''; if (f) setCropping(f); }} />
+        onChange={e => { const f = e.target.files?.[0]; if (input.current) input.current.value = ''; if (f) { if (crop) setCropping(f); else add(f); } }} />
       {error ? <div className="form-error" role="alert">{error}</div> : images.length > 1 ? <div className="ctl-note">★ makes a photo the main one. ‹ › change the order.</div> : null}
       {cropping && <ImageCropper file={cropping} kind="product" onCancel={() => setCropping(null)} onDone={add} />}
     </div>

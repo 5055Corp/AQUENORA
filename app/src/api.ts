@@ -94,6 +94,8 @@ export interface ApiSeller {
   pickup: unknown;
   /** Size guide table (see sizeGuide.ts), or null. */
   size_guide?: unknown;
+  /** Rate card: up to 3 pictures of the price list, on the store and booking page. */
+  rate_card?: string[] | null;
   /** Ship-from address and delivery options (see shipping.ts), or null if never set. */
   shipping: unknown;
   /** The bank account sales are paid into (set once Paystack is connected). */
@@ -143,11 +145,13 @@ export interface Service {
   deposit: number;
   /** Extras the customer can add (more money and time), e.g. Hollywood waves. */
   addons?: Addon[];
+  /** Up to 5 photos: sample shots or the package's rate card. */
+  images?: string[];
   active: boolean;
   sort: number;
 }
 export interface Addon { id: string; name: string; price: number; duration_min: number }
-export type ServiceInput = Partial<Pick<Service, 'name' | 'description' | 'duration_min' | 'price' | 'payment' | 'deposit_type' | 'deposit_value' | 'active'>> & { addons?: (Omit<Addon, 'id'> & { id?: string })[] };
+export type ServiceInput = Partial<Pick<Service, 'name' | 'description' | 'duration_min' | 'price' | 'payment' | 'deposit_type' | 'deposit_value' | 'active' | 'images'>> & { addons?: (Omit<Addon, 'id'> & { id?: string })[] };
 export interface SellerBooking {
   id: string;
   service_id: string;
@@ -544,7 +548,7 @@ export const reportProduct = (productId: string, body: { reason: 'counterfeit' |
 // ---- bookings: the customer side (store page) ----
 export type PayChoice = 'deposit' | 'full' | 'later';
 export interface BookingPage {
-  shop: { name: string; handle: string; address: string; where?: 'shop' | 'customer' | 'both'; timezone: string; cancel_hours: number; days_ahead: number; currency_code: string; phone?: string | null; email?: string | null };
+  shop: { name: string; handle: string; address: string; where?: 'shop' | 'customer' | 'both'; timezone: string; cancel_hours: number; days_ahead: number; currency_code: string; phone?: string | null; email?: string | null; rate_card?: string[] };
   fee_percent: number;
   staff?: { id: string; name: string; title: string | null; service_ids: string[] | null }[];
   services: (Service & { pay_choices: PayChoice[] })[];

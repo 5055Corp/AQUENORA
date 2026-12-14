@@ -50,6 +50,8 @@ export interface State {
   pickup: unknown;
   /** Size guide table (see sizeGuide.ts). null = none. */
   sizeGuide: unknown;
+  /** Rate card pictures (price list), shown on the store and booking page. */
+  rateCard: string[];
   /** Ship-from address and delivery options (see shipping.ts). null = never set up. */
   shipping: unknown;
   /** Bank account sales are paid into (live: from the backend; demo: pretend). */
@@ -164,6 +166,7 @@ export function initialState(settings: Settings): State {
     design: null,
     pickup: null,
     sizeGuide: null,
+    rateCard: [],
     shipping: null,
     payout: null,
     plan: null,

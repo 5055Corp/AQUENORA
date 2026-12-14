@@ -33,6 +33,8 @@ const Seller = model.define("seller", {
   pickup: model.json().nullable(),
   // Size guide table shown next to Size on product pages: { unit, columns, rows, note }.
   size_guide: model.json().nullable(),
+  // Rate card: up to 3 images (price list / packages), shown on the store and booking page.
+  rate_card: model.json().nullable(),
   // "Add your first product" reminders sent while the shop is empty: { sent: [{ step, at }] }.
   nudges: model.json().nullable(),
   // Ship-from address and delivery options (DHL, FedEx, UPS... with the seller's flat rates); see shipping.ts.

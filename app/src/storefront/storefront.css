@@ -381,3 +381,33 @@
 .bf-where { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
 .bf-where button { display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 10px 12px; border-radius: 12px; border: 1.5px solid rgba(0,0,0,.15); background: transparent; font: inherit; font-weight: 700; color: inherit; cursor: pointer; }
 .bf-where small { font-weight: 400; font-size: 12px; opacity: .75; }
+
+/* Package photos and rate card (photographers, makeup artists…) */
+.bf-opt.has-pic { justify-content: flex-start; }
+.bf-opt.has-pic > span:not(.bf-price) { flex: 1; }
+.bf-opt-pic { width: 52px; height: 52px; border-radius: 10px; object-fit: cover; flex: none; }
+.bf-pics { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 6px; margin: -2px 0 4px; }
+.bf-pics button { flex: none; padding: 0; border: 0; background: none; cursor: zoom-in; border-radius: 10px; overflow: hidden; }
+.bf-pics img { width: 92px; height: 92px; object-fit: cover; display: block; }
+.bf-ratecard, .pk-card { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 12px; margin: 0 0 14px; border: 2px solid rgba(0,0,0,.1); border-radius: 14px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: zoom-in; }
+.bf-ratecard img, .pk-card img { width: 48px; height: 60px; object-fit: cover; border-radius: 8px; flex: none; }
+.bf-ratecard > span:nth-child(2), .pk-card > span:nth-child(2) { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.bf-ratecard small, .pk-card small { opacity: .7; }
+.pk { margin: 12px 0 4px; }
+.pk-go { font-size: 22px; opacity: .5; }
+.pk-row { display: flex; gap: 12px; overflow-x: auto; padding-bottom: 6px; scroll-snap-type: x mandatory; }
+.pk-item { flex: none; width: 168px; display: flex; flex-direction: column; gap: 4px; border: 1px solid; border-radius: 14px; padding: 8px; scroll-snap-align: start; }
+.pk-pic { position: relative; padding: 0; border: 0; background: none; border-radius: 10px; overflow: hidden; cursor: zoom-in; }
+.pk-pic img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; }
+.pk-count { position: absolute; left: 6px; bottom: 6px; background: rgba(0,0,0,.6); color: #fff; font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 999px; }
+.pk-name { font-size: 14px; line-height: 1.25; }
+.pk-meta { opacity: .7; font-size: 12px; }
+.pk-book { margin-top: auto; border: 0; border-radius: 999px; padding: 8px 10px; font: inherit; font-weight: 700; cursor: pointer; }
+.pv { position: fixed; inset: 0; z-index: 1000; background: rgba(0,0,0,.92); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 56px 12px 20px; }
+.pv-top { position: absolute; top: 0; left: 0; right: 0; display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; color: #fff; font-weight: 600; padding-top: max(12px, env(safe-area-inset-top)); }
+.pv-x { border: 0; background: rgba(255,255,255,.15); color: #fff; width: 36px; height: 36px; border-radius: 50%; font-size: 22px; line-height: 1; cursor: pointer; }
+.pv-img { max-width: 100%; max-height: calc(100% - 120px); object-fit: contain; border-radius: 6px; }
+.pv-nav { display: flex; gap: 16px; margin-top: 12px; }
+.pv-nav button { border: 0; background: rgba(255,255,255,.15); color: #fff; width: 44px; height: 44px; border-radius: 50%; font-size: 24px; cursor: pointer; }
+.pv-nav button:disabled { opacity: .3; }
+.pv-action { margin-top: 14px; border: 0; border-radius: 999px; padding: 12px 28px; font: inherit; font-weight: 700; cursor: pointer; }
