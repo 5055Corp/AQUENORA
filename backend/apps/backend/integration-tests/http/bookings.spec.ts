@@ -264,6 +264,10 @@ medusaIntegrationTestRunner({
       expect((await err(api.post("/sellers/me/services", { name: "Bad", duration_min: 60, price: 1, payment: "none", images: ["https://evil.example/x.png"] }, { headers }))).status).toBe(400)
       expect((await err(api.post(`/sellers/me/services/${shoot.id}`, { images: [s1, s1] }, { headers }))).status).toBe(400)
       expect((await api.post(`/sellers/me/services/${shoot.id}`, { images: [s2] }, { headers })).data.service.images).toEqual([s2])
+      // Editing in the app sends the whole service back (id, worked-out deposit): that's fine.
+      const edited = (await api.post(`/sellers/me/services/${shoot.id}`, { ...shoot, images: [s2], price: 65000 }, { headers })).data.service
+      expect(edited).toMatchObject({ id: shoot.id, price: 65000, images: [s2] })
+      expect((await err(api.post(`/sellers/me/services/${shoot.id}`, { nonsense: 1 }, { headers }))).status).toBe(400)
       await api.post("/sellers/me", { rate_card: [card] }, { headers })
       expect((await err(api.post("/sellers/me", { rate_card: [card, s1, s2, card] }, { headers }))).status).toBe(400)
       expect((await api.get("/sellers/me", { headers })).data.seller.rate_card).toEqual([card])
