@@ -4,6 +4,9 @@ describe("guessCategory", () => {
   it("guesses from the product name", () => {
     expect(guessCategory("Plain black bedsheets")).toBe("Home & decor")
     expect(guessCategory("Beddings set")).toBe("Home & decor")
+    expect(guessCategory("Bedspread sets")).toBe("Home & decor")
+    expect(guessCategory("Cooked Indomie & fried eggs")).toBe("Food & drinks")
+    expect(guessCategory("King size duvet sets")).toBe("Home & decor")
     expect(guessCategory("Two-Tone Washed Denim Jeans")).toBe("Fashion & clothing")
     expect(guessCategory("Signature Luxe Lace")).toBe("Fashion & clothing")
     expect(guessCategory("Bone straight wig (22 inch)")).toBe("Beauty & hair")
