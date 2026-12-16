@@ -24,10 +24,10 @@ export function productCategory(metadata: Record<string, unknown> | null | undef
  * bedsheets don't show under Food. Whole words only; the category with the most matches wins (a tie: no guess).
  */
 const KEYWORDS: Record<string, string[]> = {
-  "Home & decor": ["bedsheet", "bedsheets", "bed sheet", "bed sheets", "bedding", "beddings", "duvet", "duvets", "pillow", "pillows", "pillowcase", "pillowcases", "comforter", "blanket", "blankets", "mattress", "curtain", "curtains", "rug", "rugs", "carpet", "towel", "towels", "cushion", "cushions", "sofa", "couch", "furniture", "lamp", "vase", "pot set", "pots", "cookware", "cutlery", "kitchen", "plates", "mugs", "dinnerware", "bathroom", "throw pillow", "wall art", "home decor"],
+  "Home & decor": ["bedspread", "bed spread", "quilt", "linen", "bed linen", "bed set", "duvet set", "sheet set", "throw", "mosquito net", "bed frame", "wardrobe", "shelf", "shelves", "mirror", "doormat", "tablecloth", "napkin", "blender", "kettle", "toaster", "pan", "frying pan", "iron", "storage box", "bedsheet", "bedsheets", "bed sheet", "bed sheets", "bedding", "beddings", "duvet", "duvets", "pillow", "pillows", "pillowcase", "pillowcases", "comforter", "blanket", "blankets", "mattress", "curtain", "curtains", "rug", "rugs", "carpet", "towel", "towels", "cushion", "cushions", "sofa", "couch", "furniture", "lamp", "vase", "pot set", "pots", "cookware", "cutlery", "kitchen", "plates", "mugs", "dinnerware", "bathroom", "throw pillow", "wall art", "home decor"],
   "Fashion & clothing": ["dress", "dresses", "gown", "gowns", "shirt", "shirts", "t-shirt", "trouser", "trousers", "jeans", "denim", "skirt", "blouse", "kaftan", "agbada", "abaya", "jacket", "suit", "lace", "ankara", "adire", "aso-oke", "aso oke", "kimono", "boubou", "bubu", "taffeta", "fabric", "fabrics", "shoe", "shoes", "sneakers", "heels", "sandals", "slippers", "handbag", "handbags", "purse", "wallet", "necklace", "bracelet", "earrings", "jewellery", "jewelry", "two-piece", "two piece", "jumpsuit", "hoodie", "joggers", "shorts", "top", "tops", "cap"],
   "Beauty & hair": ["wig", "wigs", "bundle", "bundles", "frontal", "closure", "hair", "shampoo", "conditioner", "lotion", "serum", "soap", "perfume", "fragrance", "lipstick", "lip gloss", "lashes", "lash", "nails", "makeup", "skincare", "shea butter", "body butter", "face cream", "body cream", "foundation", "concealer"],
-  "Food & drinks": ["rice", "beans", "garri", "palm oil", "groundnut oil", "vegetable oil", "yam", "plantain", "chin chin", "puff puff", "cake", "cakes", "cupcakes", "snack", "snacks", "juice", "drink", "drinks", "zobo", "kunu", "smoothie", "spice", "spices", "pepper", "crayfish", "stockfish", "fish", "meat", "chicken", "eggs", "flour", "bread", "honey", "tea", "coffee", "peanut", "peanuts", "groundnut", "cashew", "cashews", "chips", "egusi", "ogbono", "semovita", "poundo", "noodles", "jollof", "meal", "meals", "suya", "pastries", "cookies"],
+  "Food & drinks": ["indomie", "egg", "cooked", "fried", "spaghetti", "pasta", "soup", "stew", "rice", "beans", "garri", "palm oil", "groundnut oil", "vegetable oil", "yam", "plantain", "chin chin", "puff puff", "cake", "cakes", "cupcakes", "snack", "snacks", "juice", "drink", "drinks", "zobo", "kunu", "smoothie", "spice", "spices", "pepper", "crayfish", "stockfish", "fish", "meat", "chicken", "eggs", "flour", "bread", "honey", "tea", "coffee", "peanut", "peanuts", "groundnut", "cashew", "cashews", "chips", "egusi", "ogbono", "semovita", "poundo", "noodles", "jollof", "meal", "meals", "suya", "pastries", "cookies"],
   "Digital products": ["e-book", "ebook", "ebooks", "course", "courses", "template", "templates", "preset", "presets", "masterclass", "meal plan", "workout plan", "pdf"],
   "Art & crafts": ["painting", "paintings", "canvas", "sculpture", "artwork", "handmade craft", "crafts", "portrait painting"],
 }
@@ -38,7 +38,9 @@ export function guessCategory(title: string): string | null {
   let bestScore = 0
   let tie = false
   for (const [category, words] of Object.entries(KEYWORDS)) {
-    const score = words.reduce((n, w) => n + (text.includes(` ${w} `) ? (w.includes(" ") ? 2 : 1) : 0), 0)
+    // The word as listed, or its plural (bedspread → bedspreads, dress → dresses).
+    const has = (w: string) => text.includes(` ${w} `) || text.includes(` ${w}s `) || text.includes(` ${w}es `)
+    const score = words.reduce((n, w) => n + (has(w) ? (w.includes(" ") ? 2 : 1) : 0), 0)
     if (score > bestScore) { best = category; bestScore = score; tie = false }
     else if (score > 0 && score === bestScore) tie = true
   }
