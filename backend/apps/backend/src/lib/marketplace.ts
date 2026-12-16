@@ -1,4 +1,4 @@
-import { productCategory } from "./categories"
+import { guessCategory, productCategory } from "./categories"
 import { topSellerIds } from "./top-seller"
 import type { MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
@@ -136,7 +136,8 @@ export async function listedStores(container: MedusaContainer): Promise<Listed[]
     const products = (raw.products ?? [])
       .flatMap((p) => (p ? [toMarketProduct(p, raw.currency_code)] : []))
       .filter((p) => !!p)
-      .map((p) => ({ ...p!, category: p!.category ?? raw.category }) as MarketProduct)
+      // No category chosen: a guess from the name (bedsheets in a grocery store are Home & decor), else the store's.
+      .map((p) => ({ ...p!, category: p!.category ?? guessCategory(p!.title) ?? raw.category }) as MarketProduct)
       .sort((a, b) => b.created_at.localeCompare(a.created_at))
     const takesBookings = !!raw.booking_settings?.enabled && bookable.has(raw.id)
     if (!products.length && !takesBookings) continue
