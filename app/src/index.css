@@ -1276,3 +1276,46 @@ button.ob-photo { width: 100%; cursor: pointer; font: inherit; font-family: var(
 .tl-owner-only p { margin: 6px 0; }
 .tl-owner-only p:last-child { color: var(--muted); }
 .tl-lock { font-size: 30px; }
+
+/* ---------- Design refresh: calmer, cleaner, more polished seller app ----------
+   Soft off-white page, white cards with gentle shadows instead of outlines, one sleek type family,
+   softer fields with a focus glow, and a frosted header. The bottom menu is unchanged. */
+.frame {
+  --page: #efede9;
+  --paper: #f3f2ef;
+  --line: #ebe7e0;
+  --line-soft: #f2efea;
+  --field: #e2ddd4;
+  --dash: #d9d3c9;
+  --tile: #fbfaf8;
+  --chip: #f1eee8;
+  --chip-ink: #4f4a43;
+  --muted: #7a746c;
+  --muted-2: #6c665e;
+  --muted-3: #8a847b;
+  --shadow-card: 0 1px 2px rgba(18, 10, 31, 0.04), 0 12px 32px -20px rgba(18, 10, 31, 0.22);
+  --f-display: 'Manrope', system-ui, sans-serif;
+  background: var(--paper);
+}
+.frame .h1 { font-weight: 800; letter-spacing: -0.035em; }
+.frame .home-head p, .frame .biz-sub { color: var(--muted); }
+.frame .card { border: 0; border-radius: 20px; box-shadow: var(--shadow-card); }
+.frame .card-title { font-weight: 800; letter-spacing: -0.015em; }
+.frame .biz-list { border: 0; border-radius: 20px; box-shadow: var(--shadow-card); }
+.frame .biz-row { border-top-color: var(--line-soft); }
+.frame .biz-sec { color: var(--muted-3); letter-spacing: 0.08em; }
+.frame .field { border: 1.5px solid var(--field); border-radius: 12px; transition: border-color 0.15s, box-shadow 0.15s; }
+.frame .field:focus { border-color: #5b21b6; box-shadow: 0 0 0 4px rgba(91, 33, 182, 0.12); }
+.frame .btn-dark { box-shadow: 0 6px 16px -10px rgba(18, 10, 31, 0.6); transition: transform 0.12s, box-shadow 0.12s; }
+.frame .btn-dark:active { transform: scale(0.98); }
+.frame .m-top { position: sticky; top: 0; z-index: 30; background: rgba(243, 242, 239, 0.86); -webkit-backdrop-filter: saturate(1.4) blur(14px); backdrop-filter: saturate(1.4) blur(14px); border-bottom: 1px solid var(--line); }
+.frame .m-top-shop > div:first-child { font-weight: 800; letter-spacing: -0.01em; }
+@media (prefers-reduced-motion: reduce) { .frame .btn-dark, .frame .field { transition: none; } }
+/* Secondary buttons and chips: soft filled shapes instead of heavy outlines. */
+.frame .pickup-edit, .frame .ship-form-btn { border: 0; background: var(--chip); border-radius: 999px; }
+.frame .pickup-edit:hover, .frame .ship-form-btn:hover { background: #e9e5de; }
+.frame .ship-chip, .frame .biz-chip { border-color: transparent; background: #fff; box-shadow: 0 1px 2px rgba(18, 10, 31, 0.06); }
+.frame .filters button { border-color: transparent !important; box-shadow: 0 1px 2px rgba(18, 10, 31, 0.06); }
+.frame .seg { background: #e8e4dd; }
+.frame .ob-price, .frame .del-input, .frame .dg-file, .frame .dsc-items { border-width: 1.5px; border-color: var(--field); }
+.frame .vf-opt { border: 0; box-shadow: var(--shadow-card); }
