@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, type SellerBooking, type Service, type TimeBlock } from '../api';
 import { useStore } from '../store';
 import { BlockTimeSheet, blocksOnDay } from './BusinessTeam';
+import { BookingCalendar } from './BookingCalendar';
 
 const DAY = 86400000;
 const dayKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -21,6 +22,12 @@ function demoBookings(): SellerBooking[] {
     b('3', 0, 16, 0, 'Amaka Obi', 'Lash refill', 30, 8000, 0),
     b('4', 1, 11, 0, 'Ngozi Okafor', 'Soft glam', 60, 25000, 5000),
     b('5', 2, 9, 30, 'Halima Bello', 'Knotless braids', 180, 30000, 9000),
+    b('6', 1, 14, 0, 'Tolu Ade', 'Silk press', 75, 20000, 20000),
+    b('7', 2, 15, 0, 'Kemi Bankole', 'Lash refill', 30, 8000, 0),
+    b('8', 3, 10, 30, 'Zainab Musa', 'Bridal trial makeup', 60, 45000, 10000),
+    b('9', 4, 12, 0, 'Ife Johnson', 'Soft glam', 60, 25000, 25000),
+    b('10', 5, 9, 0, 'Bisi Oke', 'Knotless braids', 180, 30000, 9000),
+    b('11', 5, 13, 30, 'Ada Nwosu', 'Silk press', 75, 20000, 0),
   ];
 }
 
@@ -28,6 +35,9 @@ export function Bookings() {
   const { s, live, fmt, flash } = useStore();
   const [list, setList] = useState<SellerBooking[] | null>(live ? null : demoBookings());
   const [day, setDay] = useState(() => dayKey(new Date()));
+  // How many days to see at once: 1 (the list), 3 or 7 (a calendar). Remembered on this device.
+  const [span, setSpanState] = useState<1 | 3 | 7>(() => { try { const v = Number(localStorage.getItem('aq-bk-span')); return v === 3 || v === 7 ? v : 1; } catch { return 1; } });
+  const setSpan = (v: 1 | 3 | 7) => { setSpanState(v); try { localStorage.setItem('aq-bk-span', String(v)); } catch { /* storage unavailable */ } };
   const [open, setOpen] = useState<SellerBooking | null>(null);
   const [adding, setAdding] = useState(false);
   const [blocking, setBlocking] = useState<TimeBlock | 'new' | null>(null);
@@ -87,6 +97,12 @@ export function Bookings() {
         </div>
       )}
 
+      <div className="bk-span" role="tablist" aria-label="How many days to show">
+        {([[1, 'Day'], [3, '3 days'], [7, 'Week']] as const).map(([v, label]) => (
+          <button type="button" role="tab" key={v} aria-selected={span === v} className={span === v ? 'on' : ''} onClick={() => setSpan(v)}>{label}</button>
+        ))}
+      </div>
+
       <div className="bk-week" role="tablist" aria-label="Day">
         {week.map(d => {
           const k = dayKey(d);
@@ -106,6 +122,12 @@ export function Bookings() {
         </div>
       )}
 
+      {span > 1 && list !== null ? (
+        <div className="card bk-cal">
+          <BookingCalendar start={day} days={span as 3 | 7} bookings={list} settings={s.bookings} who={who}
+            onOpen={setOpen} onOpenBlock={b => setBlocking(b)} onPickDay={k => { setDay(k); setSpan(1); }} />
+        </div>
+      ) : (
       <div className="card bk-list">
         {list === null && <p className="bk-empty">Loading…</p>}
         {list && rows.length === 0 && <p className="bk-empty">No bookings on this day.</p>}
@@ -127,6 +149,7 @@ export function Bookings() {
           </button>
         ))(row.booking))}
       </div>
+      )}
       <div className="bk-buttons">
         <button type="button" className="btn-dark bk-add" onClick={() => setAdding(true)}>+ Add a booking</button>
         <button type="button" className="btn-sm pickup-edit bk-blockbtn" onClick={() => setBlocking('new')}>Block time</button>
