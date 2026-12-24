@@ -4,6 +4,7 @@ import { api, type SellerBooking, type Service, type TimeBlock } from '../api';
 import { useStore } from '../store';
 import { BlockTimeSheet, blocksOnDay } from './BusinessTeam';
 import { BookingCalendar } from './BookingCalendar';
+import { MonthCalendar } from './MonthCalendar';
 
 const DAY = 86400000;
 const dayKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -36,8 +37,8 @@ export function Bookings() {
   const [list, setList] = useState<SellerBooking[] | null>(live ? null : demoBookings());
   const [day, setDay] = useState(() => dayKey(new Date()));
   // How many days to see at once: 1 (the list), 3 or 7 (a calendar). Remembered on this device.
-  const [span, setSpanState] = useState<1 | 3 | 7>(() => { try { const v = Number(localStorage.getItem('aq-bk-span')); return v === 3 || v === 7 ? v : 1; } catch { return 1; } });
-  const setSpan = (v: 1 | 3 | 7) => { setSpanState(v); try { localStorage.setItem('aq-bk-span', String(v)); } catch { /* storage unavailable */ } };
+  const [span, setSpanState] = useState<1 | 3 | 7 | 30>(() => { try { const v = Number(localStorage.getItem('aq-bk-span')); return v === 3 || v === 7 || v === 30 ? v : 1; } catch { return 1; } });
+  const setSpan = (v: 1 | 3 | 7 | 30) => { setSpanState(v); try { localStorage.setItem('aq-bk-span', String(v)); } catch { /* storage unavailable */ } };
   const [open, setOpen] = useState<SellerBooking | null>(null);
   const [adding, setAdding] = useState(false);
   const [blocking, setBlocking] = useState<TimeBlock | 'new' | null>(null);
@@ -98,7 +99,7 @@ export function Bookings() {
       )}
 
       <div className="bk-span" role="tablist" aria-label="How many days to show">
-        {([[1, 'Day'], [3, '3 days'], [7, 'Week']] as const).map(([v, label]) => (
+        {([[1, 'Day'], [3, '3 days'], [7, 'Week'], [30, 'Month']] as const).map(([v, label]) => (
           <button type="button" role="tab" key={v} aria-selected={span === v} className={span === v ? 'on' : ''} onClick={() => setSpan(v)}>{label}</button>
         ))}
       </div>
@@ -122,7 +123,9 @@ export function Bookings() {
         </div>
       )}
 
-      {span > 1 && list !== null ? (
+      {span === 30 && list !== null ? (
+        <div className="card bk-cal"><MonthCalendar day={day} bookings={list} who={who} onPickDay={k => { setDay(k); setSpan(1); }} /></div>
+      ) : span > 1 && list !== null ? (
         <div className="card bk-cal">
           <BookingCalendar start={day} days={span as 3 | 7} bookings={list} settings={s.bookings} who={who}
             onOpen={setOpen} onOpenBlock={b => setBlocking(b)} onPickDay={k => { setDay(k); setSpan(1); }} />

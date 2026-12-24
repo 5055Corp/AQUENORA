@@ -39,7 +39,8 @@ function lanes(items: SellerBooking[]): Map<string, { lane: number; of: number }
   return out;
 }
 
-export function BookingCalendar({ start, days, bookings, settings, who, onOpen, onOpenBlock, onPickDay }: {
+export function BookingCalendar({ start, days, bookings, settings, who, onOpen, onOpenBlock, onPickDay, look = 'bold' }: {
+  look?: 'soft' | 'bold';
   /** First day shown (YYYY-MM-DD). */
   start: string;
   days: 3 | 7;
@@ -73,7 +74,7 @@ export function BookingCalendar({ start, days, bookings, settings, who, onOpen, 
   const nowMin = now.getHours() * 60 + now.getMinutes();
 
   return (
-    <div className={'cal cal-' + days} role="grid" aria-label={days === 3 ? '3 days of bookings' : 'A week of bookings'}>
+    <div className={'cal cal-' + days + (look === 'bold' ? ' cal-bold' : '')} role="grid" aria-label={days === 3 ? '3 days of bookings' : 'A week of bookings'}>
       <div className="cal-head" role="row">
         <span className="cal-corner" />
         {cols.map(d => {
@@ -112,7 +113,7 @@ export function BookingCalendar({ start, days, bookings, settings, who, onOpen, 
                 const h = Math.max(22, (b.duration_min / 60) * hourPx - 2);
                 return (
                   <button type="button" key={b.id} className={'cal-appt' + (b.status === 'cancelled' ? ' gone' : '')}
-                    style={{ top, height: h, left: `calc(${(l.lane / l.of) * 100}% + 2px)`, width: `calc(${100 / l.of}% - 4px)`, background: c.bg, borderLeftColor: c.bar }}
+                    style={{ top, height: h, left: `calc(${(l.lane / l.of) * 100}% + 2px)`, width: `calc(${100 / l.of}% - 4px)`, background: look === 'bold' ? c.bar : c.bg, borderLeftColor: c.bar }}
                     onClick={() => onOpen(b)} aria-label={`${new Date(b.starts_at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}, ${b.customer_name}, ${b.service_name}`}>
                     <b>{days === 7 ? b.customer_name.split(' ')[0] : b.customer_name}</b>
                     {h >= 36 && <span>{days === 7 ? new Date(b.starts_at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : `${new Date(b.starts_at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })} · ${b.service_name}`}</span>}
