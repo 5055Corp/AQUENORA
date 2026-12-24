@@ -1,6 +1,6 @@
 import { OwnerOnly } from './TeamLogins';
 import type { ReactNode } from 'react';
-import { NAV, type Tab } from '../data';
+import { NAV, SERVICE_CATEGORY, type Tab } from '../data';
 import { useStore } from '../store';
 import { TAGLINE } from '../brand';
 import { Home } from './Home';
@@ -19,6 +19,8 @@ import { SELL_PRO_HERE } from '../native';
 const TAB_ICONS: Record<string, ReactNode> = {
   home: <path d="M3 11l9-7 9 7v9H3z" />,
   orders: <><rect x="4" y="3" width="16" height="18" rx="2" /><path d="M8 8h8M8 12h8M8 16h5" /></>,
+  // Service providers: the Orders tab is their Bookings (a calendar).
+  bookings: <><rect x="3.5" y="5" width="17" height="15.5" rx="2.5" /><path d="M3.5 10h17M8 3v4M16 3v4" /><path d="M8 14h3M8 17h6" /></>,
   products: <><path d="M20.6 13.4l-7.2 7.2a2 2 0 01-2.8 0L3 13V3h10l7.6 7.6a2 2 0 010 2.8z" /><circle cx="7.5" cy="7.5" r="1.4" /></>,
   money: <><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></>,
   customers: <><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20c.8-3.6 3.5-5.5 6.5-5.5s5.7 1.9 6.5 5.5" /><path d="M16 4.5a3.5 3.5 0 010 7M18.5 14.8c1.6.8 2.6 2.5 3 5.2" /></>,
@@ -33,6 +35,8 @@ export function Dashboard() {
   const { s, set, isMobile, framed, shopNameShown, slug } = useStore();
   const newCount = s.orders.filter(o => o.status === 'new').length;
   const pick = (k: Tab) => set({ tab: k, ...(k === 'design' ? { designed: true } : {}) });
+  // Service providers (Services & bookings, bookings on) see their Orders tab as Bookings.
+  const servicesShop = s.category === SERVICE_CATEGORY && !!s.bookings?.enabled;
 
   return (
     <div className="app">
@@ -57,7 +61,7 @@ export function Dashboard() {
                   style={{ background: active ? 'var(--stripe-a)' : 'transparent', fontWeight: active ? 700 : 500 }}
                   onClick={() => pick(n.key)}
                 >
-                  <span>{n.label}</span>
+                  <span>{n.key === 'orders' && servicesShop ? 'Bookings' : n.label}</span>
                   {n.key === 'orders' && newCount > 0 && <span className="badge">{newCount}</span>}
                 </button>
               );
@@ -125,8 +129,8 @@ export function Dashboard() {
                   style={{ fontWeight: active ? 700 : 600, color: active ? '#ffffff' : '#9A93A8' }}
                   onClick={() => pick(n.key)}
                 >
-                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={active ? 2.2 : 1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{TAB_ICONS[n.key]}</svg>
-                  <span>{n.short}</span>
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={active ? 2.2 : 1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{TAB_ICONS[n.key === 'orders' && servicesShop ? 'bookings' : n.key]}</svg>
+                  <span>{n.key === 'orders' && servicesShop ? 'Bookings' : n.short}</span>
                 </button>
               );
             })}
