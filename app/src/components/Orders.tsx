@@ -17,19 +17,19 @@ export function Orders() {
   const closeSheet = useCallback(() => setSheet(null), []);
   // Service providers: Orders | Bookings. Everyone else just sees their orders, as before.
   const bookingsOn = !!s.bookings?.enabled;
-  const [view, setView] = useState<'orders' | 'bookings'>(() => (bookingsOn && s.orders.length === 0 ? 'bookings' : 'orders'));
+  const [view, setView] = useState<'orders' | 'bookings'>(() => (bookingsOn ? 'bookings' : 'orders'));
   const newOrders = s.orders.filter(o => o.status === 'new').length;
 
   const switcher = bookingsOn && (
     <div className="bk-switch" role="tablist" aria-label="Orders or bookings">
-      <button type="button" role="tab" aria-selected={view === 'orders'} className={view === 'orders' ? 'on' : ''} onClick={() => setView('orders')}>Orders{newOrders > 0 && <i>{newOrders}</i>}</button>
       <button type="button" role="tab" aria-selected={view === 'bookings'} className={view === 'bookings' ? 'on' : ''} onClick={() => setView('bookings')}>Bookings</button>
+      <button type="button" role="tab" aria-selected={view === 'orders'} className={view === 'orders' ? 'on' : ''} onClick={() => setView('orders')}>Orders{newOrders > 0 && <i>{newOrders}</i>}</button>
     </div>
   );
   if (bookingsOn && view === 'bookings') {
     return (
       <>
-        <h1 className="h1" style={{ fontSize: h1Size }}>Orders</h1>
+        <div className="home-head"><h1 className="h1" style={{ fontSize: h1Size }}>Manage business</h1><p>Your bookings and orders in one place.</p></div>
         {switcher}
         <Bookings />
       </>
@@ -38,7 +38,7 @@ export function Orders() {
 
   return (
     <>
-      <h1 className="h1" style={{ fontSize: h1Size }}>Orders</h1>
+      <div className="home-head"><h1 className="h1" style={{ fontSize: h1Size }}>Manage business</h1><p>{bookingsOn ? 'Your bookings and orders in one place.' : 'Your orders, delivery and pickup in one place.'}</p></div>
       {switcher}
       <ShippingSettings />
       <WhereYouShip />
