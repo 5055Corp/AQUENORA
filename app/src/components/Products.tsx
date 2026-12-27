@@ -15,11 +15,23 @@ import { ApiError, type Digital, type PhotoAllowance } from '../api';
 // The iPhone app never mentions Pro (App Store rule 3.1.1).
 import { canSharePictures, SELL_PRO_HERE } from '../native';
 import { MakePost, type PostItem } from './MakePost';
+import { DEFAULT_WARN_AT, lowItems, lowText } from '../lowStock';
 
 export function Products() {
   const { s, set, addProduct, setProductCost, setProductImages, products, fmt, country, h1Size, live, uploadPhoto, suggestProduct, photoAllowance, storeUrl } = useStore();
   const [editing, setEditing] = useState<number | null>(null);
   const [posting, setPosting] = useState<Product | null>(null);
+  const [restocking, setRestocking] = useState<number | null>(null);
+  const [lowOnly, setLowOnly] = useState(false);
+  const lowCount = products.filter(p => lowItems(p).length > 0).length;
+  // A "Running low" push or email link: open Add stock for that product once the list is in.
+  useEffect(() => {
+    if (!s.restock) return;
+    const i = products.findIndex(p => p.id === s.restock);
+    if (i >= 0) { setRestocking(i); setLowOnly(false); }
+    set({ restock: '' });
+  }, [s.restock, products.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (lowOnly && lowCount === 0) setLowOnly(false); }, [lowOnly, lowCount]);
   const sym = country.sym.trim();
   const [newImages, setNewImages] = useState<string[]>([]);
   const emptyExtras: OptionSettings = { options: null, madeToOrderDays: null, notePrompt: '' };
@@ -201,11 +213,20 @@ export function Products() {
       {importing && <ImportProducts onClose={() => setImporting(false)} />}
       <CollectionsCard />
       {products.length === 0 && <div className="empty">No products yet. Add your first one above.</div>}
+      {lowCount > 0 && (
+        <div className="low-filter" role="group" aria-label="Show products">
+          <button type="button" aria-pressed={!lowOnly} onClick={() => setLowOnly(false)}>All ({products.length})</button>
+          <button type="button" aria-pressed={lowOnly} onClick={() => setLowOnly(true)}>Running low ({lowCount})</button>
+        </div>
+      )}
       <div className="list">
-        {products.map((p, i) => (
-          <ProductRow key={p.id ?? i + p.name} product={p} cost={costOf(p, i)} fmt={fmt} sym={sym} onSaveCost={c => setProductCost(i, c)} onSaveImages={imgs => setProductImages(i, imgs)} onEdit={() => setEditing(i)} onPost={canSharePictures() ? () => setPosting(p) : undefined} waiting={s.waiting[p.id ?? p.name]} />
-        ))}
+        {products.map((p, i) => (lowOnly && !lowItems(p).length ? null : (
+          <ProductRow key={p.id ?? i + p.name} product={p} cost={costOf(p, i)} fmt={fmt} sym={sym} onSaveCost={c => setProductCost(i, c)} onSaveImages={imgs => setProductImages(i, imgs)} onEdit={() => setEditing(i)} onRestock={() => setRestocking(i)} onPost={canSharePictures() ? () => setPosting(p) : undefined} waiting={s.waiting[p.id ?? p.name]} />
+        )))}
       </div>
+      {restocking !== null && products[restocking] && (
+        <AddStockSheet index={restocking} product={products[restocking]} onClose={() => setRestocking(null)} />
+      )}
       {editing !== null && products[editing] && (
         <EditProductSheet index={editing} product={products[editing]} cost={costOf(products[editing], editing)} sym={sym} onClose={() => setEditing(null)} />
       )}
@@ -242,8 +263,10 @@ function waitingText(w: Record<string, number> | undefined): string {
   return `${people}: ${parts.map(([c, n]) => `${n} for ${c || 'any'}`).join(', ')}`;
 }
 
-function ProductRow({ product: p, cost, fmt, sym, onSaveCost, onSaveImages, onEdit, onPost, waiting }: {
+function ProductRow({ product: p, cost, fmt, sym, onSaveCost, onSaveImages, onEdit, onRestock, onPost, waiting }: {
   waiting?: Record<string, number>;
+  /** Opens the Add stock sheet. */
+  onRestock: () => void;
   /** Make a post (absent where the device can't share pictures). */
   onPost?: () => void;
   product: Product;
@@ -260,6 +283,7 @@ function ProductRow({ product: p, cost, fmt, sym, onSaveCost, onSaveImages, onEd
   const [value, setValue] = useState('');
   const [saving, setSaving] = useState(false);
   const margin = cost != null ? p.price - cost : null;
+  const low = lowItems(p);
 
   const save = async (e: FormEvent) => {
     e.preventDefault();
@@ -281,6 +305,13 @@ function ProductRow({ product: p, cost, fmt, sym, onSaveCost, onSaveImages, onEd
         ) : (
           <div style={{ color: p.stock === 0 && !p.madeToOrderDays ? 'var(--alert)' : 'var(--muted)' }}>
             {p.madeToOrderDays ? `Made to order · ${p.madeToOrderDays} days` : p.stock === 0 ? 'Sold out' : p.stock + ' in stock'}
+          </div>
+        )}
+        {low.length > 0 && (
+          <div className="prod-low">
+            {/* A sold-out product already says so on its stock line. */}
+            {!(low.length === 1 && !low[0].choice && low[0].left === 0) && <span className={'prod-low-tag' + (low.every(l => l.left === 0) ? ' out' : '')}>{lowText(low)}</span>}
+            <button type="button" className="btn-sm btn-dark prod-low-btn" onClick={onRestock} aria-label={`Add stock for ${p.name}`}>Add stock</button>
           </div>
         )}
         {waitingText(waiting) && <div className="prod-waiting">🔔 {waitingText(waiting)}. We'll email them when you restock.</div>}
@@ -341,6 +372,7 @@ function EditProductSheet({ index, product: p, cost, sym, onClose }: {
   const [name, setName] = useState(p.name);
   const [price, setPrice] = useState(String(p.price));
   const [stock, setStock] = useState(String(p.stock));
+  const [warnAt, setWarnAt] = useState(p.warnAt === 0 ? '' : String(p.warnAt ?? DEFAULT_WARN_AT));
   const [description, setDescription] = useState(p.description ?? '');
   const [costValue, setCostValue] = useState(cost == null ? '' : String(cost));
   const [busy, setBusy] = useState(false);
@@ -384,6 +416,7 @@ function EditProductSheet({ index, product: p, cost, sym, onClose }: {
       collections,
       ...kind,
       parcel,
+      warnAt: clean.madeToOrderDays ? (p.warnAt ?? DEFAULT_WARN_AT) : Number(warnAt) || 0,
     });
     setBusy(false);
     if (msg) setError(msg);
@@ -435,6 +468,14 @@ function EditProductSheet({ index, product: p, cost, sym, onClose }: {
             </div>
             {!digital && Number(stock) > 0 && !perChoice && !extras.madeToOrderDays && (
               <button type="button" className="link-btn pe-soldout" onClick={() => setStock('0')}>Mark as sold out</button>
+            )}
+            {!digital && !extras.madeToOrderDays && (
+              <label className="ob-label"><span>Warn me at <span className="pe-opt">(leave empty for no alerts)</span></span>
+                <input className="field ob-input pe-warn" inputMode="numeric" value={warnAt} placeholder="No alerts" onChange={e => setWarnAt(digits(e.target.value).slice(0, 5))} />
+                <small className="ctl-note">{Number(warnAt) > 0
+                  ? `We'll send you a notification and an email when ${perChoice ? 'any choice' : 'it'} gets down to ${warnAt} left.`
+                  : "You won't get running low alerts for this product."}</small>
+              </label>
             )}
             <label className="ob-label"><span>Description <span className="pe-opt">(optional)</span></span>
               <textarea className="field ob-input pe-desc" rows={4} maxLength={2000} value={description}
@@ -498,6 +539,64 @@ function CategoryPicker({ value, onChange }: { value: { category: string | null;
           {types.map(t => <option key={t} value={t}>{t}</option>)}
         </select>
       </label>
+    </div>
+  );
+}
+
+/** One tap to restock: +5, +10, +20 or any amount, saved straight away. Per-choice stock picks a choice first. */
+function AddStockSheet({ index, product: p, onClose }: { index: number; product: Product; onClose: () => void }) {
+  const { editProduct } = useStore();
+  const perChoice = !!p.options?.stock_per_choice;
+  const choices = perChoice ? p.options!.groups[0].choices : [];
+  const low = lowItems(p);
+  // Start on the choice with the fewest left.
+  const [choice, setChoice] = useState(() => (perChoice ? Math.max(0, choices.findIndex(c => c.label === low[0]?.choice)) : 0));
+  const [custom, setCustom] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const current = perChoice ? choices[choice]?.stock ?? 0 : p.stock;
+
+  const add = async (n: number) => {
+    if (!(n > 0)) return setError('Type how many you are adding.');
+    setBusy(true);
+    setError('');
+    const msg = perChoice
+      ? await editProduct(index, {
+        options: { ...p.options!, groups: [{ ...p.options!.groups[0], choices: choices.map((c, i) => (i === choice ? { ...c, stock: (c.stock ?? 0) + n } : c)) }, ...p.options!.groups.slice(1)] },
+      })
+      : await editProduct(index, { stock: p.stock + n });
+    setBusy(false);
+    if (msg) setError(msg);
+    else onClose();
+  };
+
+  return (
+    <div className="sheet-overlay vf-overlay" role="dialog" aria-modal="true" aria-labelledby="as-title">
+      <form className="vf-card as-card" onSubmit={e => { e.preventDefault(); add(Number(custom)); }}>
+        <div className="vf-head">
+          <h2 id="as-title">Add stock</h2>
+          <button type="button" className="vf-x" aria-label="Close" onClick={onClose}>×</button>
+        </div>
+        <div className="as-product">
+          {p.images?.[0] && <img src={p.images[0]} alt="" />}
+          <div><b>{p.name}</b><span>{current === 0 ? 'Sold out' : `${current} in stock`}{perChoice ? ` · ${choices[choice]?.label}` : ''}</span></div>
+        </div>
+        {perChoice && (
+          <label className="ob-label">Which {p.options!.groups[0].name.toLowerCase()}?
+            <select className="field ob-input" value={choice} onChange={e => setChoice(Number(e.target.value))}>
+              {choices.map((c, i) => <option key={c.label} value={i}>{c.label} ({(c.stock ?? 0) === 0 ? 'sold out' : `${c.stock} left`})</option>)}
+            </select>
+          </label>
+        )}
+        <div className="as-quick">
+          {[5, 10, 20].map(n => <button key={n} type="button" className="btn-dark" disabled={busy} onClick={() => add(n)}>+{n}</button>)}
+        </div>
+        <div className="as-custom">
+          <input className="field ob-input" inputMode="numeric" aria-label="How many you are adding" placeholder="Other amount" value={custom} onChange={e => setCustom(e.target.value.replace(/[^0-9]/g, '').slice(0, 6))} />
+          <button type="submit" className="btn-sm pickup-edit" disabled={busy || !custom}>{busy ? 'Saving…' : 'Add'}</button>
+        </div>
+        {error && <div className="form-error" role="alert">{error}</div>}
+      </form>
     </div>
   );
 }

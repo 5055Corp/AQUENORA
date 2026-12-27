@@ -9,6 +9,13 @@ import {
 import { SELLER_MODULE } from "../modules/seller"
 import { optionMetadata, type ProductOptions } from "../lib/product-options"
 import type { Parcel } from "../lib/parcel"
+import { syncLowAlerted } from "../lib/low-stock"
+
+/** A new product that starts low (e.g. 1 in stock) isn't alerted until a sale takes it lower. */
+const withLowAlerted = (metadata: Record<string, unknown>) => {
+  syncLowAlerted(metadata)
+  return metadata
+}
 
 function productHandle(title: string): string {
   const base = title.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "item"
@@ -37,6 +44,8 @@ export type CreateSellerProductInput = {
   subcategory?: string | null
   /** Weight and box size for couriers; null = the shop's usual parcel. */
   parcel?: Parcel | null
+  /** "Warn me at" number for low stock alerts (0 or null = off). */
+  warn_at?: number | null
 }
 
 /**
@@ -82,12 +91,12 @@ export const createSellerProductWorkflow = createWorkflow(
               },
             ],
             sales_channels: salesChannelId ? [{ id: salesChannelId }] : [],
-            metadata: {
+            metadata: withLowAlerted({
               stock,
               ...(input.cost_price != null ? { cost_price: input.cost_price } : {}),
               ...optionMetadata(input),
               ...(input.collections?.length ? { collections: input.collections } : {}),
-            },
+            }),
           },
         ],
       }

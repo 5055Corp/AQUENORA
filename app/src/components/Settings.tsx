@@ -10,7 +10,7 @@ const SITE = 'https://app.aquenora.com';
 
 /** Account settings: who's logged in, help links, and (at the very bottom) deleting the account. */
 export function Settings() {
-  const { s, h1Size, shopNameShown, storeUrl, live, logOut, deleteAccount, setListed, setWeeklyReport, setGoogle } = useStore();
+  const { s, h1Size, shopNameShown, storeUrl, live, logOut, deleteAccount, setListed, setWeeklyReport, setLowStockEmail, setGoogle } = useStore();
   const [deleting, setDeleting] = useState(false);
 
   return (
@@ -76,6 +76,14 @@ export function Settings() {
               <small>Every Monday morning: last week's visits, orders, best sellers and one tip for your shop.</small>
             </span>
             <input type="checkbox" role="switch" checked={s.weeklyReport} onChange={e => setWeeklyReport(e.target.checked)} />
+            <span className="set-switch-ui" aria-hidden="true" />
+          </label>
+          <label className="set-switch">
+            <span>
+              <b>Running low emails</b>
+              <small>When a product gets down to its "Warn me at" number (3 unless you change it on the product). iPhone notifications still come.</small>
+            </span>
+            <input type="checkbox" role="switch" checked={s.lowStockEmail} onChange={e => setLowStockEmail(e.target.checked)} />
             <span className="set-switch-ui" aria-hidden="true" />
           </label>
         </section>

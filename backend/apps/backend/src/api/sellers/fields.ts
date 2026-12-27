@@ -31,6 +31,7 @@ export const SELLER_FIELDS = [
   "onboarding_completed",
   "marketplace_listed",
   "weekly_report_off",
+  "low_stock_email_off",
   "google_shopping",
   "returns_policy",
   "verification_status",
@@ -163,6 +164,7 @@ type RawProduct = {
 import { digitalOf, digitalPreview, fromPrice, madeToOrderDays, notePrompt, readOptions } from "../../lib/product-options"
 import { productCategory } from "../../lib/categories"
 import { readParcel, readTracking } from "../../lib/parcel"
+import { warnAt } from "../../lib/low-stock"
 
 /** A product as its seller sees it (owner: the downloads too) or as buyers see it (file names only). */
 export function toSellerProduct(raw: unknown, owner = false) {
@@ -193,6 +195,8 @@ export function toSellerProduct(raw: unknown, owner = false) {
     collections: Array.isArray(p.metadata?.collections) ? (p.metadata!.collections as string[]) : [],
     options: readOptions(p.metadata),
     made_to_order_days: madeToOrderDays(p.metadata),
+    /** "Warn me at" number (0 = off); only the seller sees it. */
+    ...(owner ? { warn_at: warnAt(p.metadata) } : {}),
     note_prompt: notePrompt(p.metadata),
     ...productCategory(p.metadata),
     /** Digital download: the seller sees the files and link; buyers only names and sizes. */

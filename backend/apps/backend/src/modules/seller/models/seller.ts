@@ -101,6 +101,9 @@ const Seller = model.define("seller", {
   weekly_report_off: model.boolean().default(false),
   // What the Monday job remembers: { last_week, last_tip, quiet_weeks, sent_at }.
   weekly_report: model.json().nullable(),
+  // ---- low stock alerts (lib/low-stock.ts) ----
+  // The seller turned the "Running low" emails off (Settings); pushes still come.
+  low_stock_email_off: model.boolean().default(false),
   // ---- own domain (Pro) ----
   custom_domain: model.text().nullable(),
   domain_verified_at: model.dateTime().nullable(),

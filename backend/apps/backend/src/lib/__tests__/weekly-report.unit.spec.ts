@@ -143,6 +143,8 @@ describe("weekly shop report", () => {
     expect(m.html).toContain("https://api.example/weekly-report/off/x")
     expect(m.text).toContain("Visits: 124 (up 18%)")
     expect(m.headers["List-Unsubscribe"]).toBe("<https://api.example/weekly-report/off/x>")
+    // Nothing running low: no empty section.
+    expect(m.html).not.toContain("Running low")
 
     const quiet = renderWeeklyReport({ shopName: "Ada's Wigs", currency: "ngn", services: false, label: "Dec 21 to Dec 27", offUrl: "u", week: numbers({ visits: 0, orders: 0, sources: [] }), tip })
     expect(quiet.subject).toBe("Ada's Wigs last week, and one tip")
@@ -152,5 +154,17 @@ describe("weekly shop report", () => {
     expect(services.subject).toBe("How Glow Studio did last week: 20 visits, 9 bookings")
     expect(services.html).toContain("3 new clients")
     expect(services.html).not.toContain(">Orders<")
+  })
+
+  it("lists running-low products with Add stock links", () => {
+    const tip = { id: "status", title: "Share your link", text: "Post it." }
+    const m = renderWeeklyReport({
+      shopName: "Ada", currency: "ngn", services: false, label: "Dec 21 to Dec 27", offUrl: "u", week: numbers(), tip,
+      low: [{ product_id: "p9", name: "Body wave wig (22 inch)", left: 0 }, { product_id: "p2", name: "Adire tote", left: 2 }],
+    })
+    expect(m.html).toContain("Running low")
+    expect(m.html).toContain("?restock=p9")
+    expect(m.html).toContain("Sold out")
+    expect(m.text).toContain("Adire tote: 2 left")
   })
 })

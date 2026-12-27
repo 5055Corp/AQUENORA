@@ -117,6 +117,8 @@ export const productOptionFields = {
   subcategory: z.string().max(60).nullable(),
   /** Weight and box size for couriers (null = the shop's usual parcel). */
   parcel: ParcelSchema.nullable(),
+  /** "Warn me at": alert the seller when stock reaches this number (0 or null = off; 3 when never set). */
+  warn_at: z.number().int().min(0).max(100_000).nullable(),
 }
 
 /** A subcategory must belong to its category. */
@@ -238,6 +240,7 @@ export function optionMetadata(input: {
   category?: string | null
   subcategory?: string | null
   parcel?: Parcel | null
+  warn_at?: number | null
 }): Record<string, unknown> {
   const out: Record<string, unknown> = {}
   if (input.options !== undefined) {
@@ -254,6 +257,7 @@ export function optionMetadata(input: {
   }
   if (input.subcategory !== undefined) out.subcategory = input.subcategory || null
   if (input.parcel !== undefined) out.parcel = input.parcel ?? null
+  if (input.warn_at !== undefined) out.warn_at = input.warn_at ?? 0
   if (input.digital !== undefined) out.digital = input.digital ? { files: input.digital.files, link: input.digital.link ?? null } : null
   return out
 }

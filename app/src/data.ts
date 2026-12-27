@@ -196,6 +196,8 @@ export interface Product {
   notePrompt?: string | null;
   /** Weight and box size for couriers; null = the shop's usual parcel. */
   parcel?: import('./shipping').Parcel | null;
+  /** "Warn me at": a low stock alert when stock reaches this number (0 = off; 3 when never set). */
+  warnAt?: number;
   /** Hidden by AQUENORA (moderation): the reason the seller was given. */
   hiddenReason?: string | null;
   /** Ids of the store's collections this product is in. */

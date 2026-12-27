@@ -20,6 +20,7 @@ import { requestOrderReviewWorkflow } from "../workflows/reviews"
 import { createSellerOrderWorkflow } from "../workflows/create-seller-order"
 import { settleReferrals } from "./referrals"
 import { pushToSeller } from "./push"
+import { checkLowStock } from "./low-stock"
 import { money } from "./order-email"
 import {
   fromSubunit,
@@ -355,6 +356,7 @@ async function placeDirectOrder(
     body: `${data.name.split(/\s+/)[0]} will pay you ${money(amount, seller.currency_code)} directly for ${data.items.map((i) => `${i.quantity} × ${i.title}`).join(", ")}. Mark it paid once the money arrives.`.slice(0, 180),
     tab: "orders",
   })
+  await checkLowStock(container, seller.id, data.items.map((i) => i.product_id))
   return {
     reference,
     direct: true as const,
@@ -584,6 +586,8 @@ async function confirmLocked(container: MedusaContainer, reference: string): Pro
     body: `${data.name.split(/\s+/)[0]} paid ${money(Number(checkout.amount), checkout.currency_code)} for ${data.items.map((i) => `${i.quantity} × ${i.title}`).join(", ")}`.slice(0, 180),
     tab: "orders",
   })
+  // "Running low": products this sale took down to their "warn me at" number.
+  await checkLowStock(container, seller.id, data.items.map((i) => i.product_id))
   // Invited sellers: their first sale gives them and their inviter a free Pro month (once).
   await settleReferrals(container).catch(() => undefined)
   return { status: "paid", order: { id: order.id, display_id: order.display_id }, checkout: summary, track_token: trackToken(order.id) }
