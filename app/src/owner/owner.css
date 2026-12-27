@@ -121,3 +121,46 @@
 /* Admin login email */
 .ow-email-open { display: block; margin: 18px auto 0; }
 .ow-email { display: grid; gap: 8px; margin-top: 18px; }
+
+/* "Claim your shop" invites (brand look: Night, Violet, Lavender; Michroma headlines) */
+.iv { display: flex; flex-direction: column; gap: 12px; }
+.iv-eye { font-size: 11px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: #6B6378; }
+.iv-violet { color: #5B21B6; }
+.iv-lav { color: #A78BFA; }
+.iv-title, .iv-name { font-family: 'Michroma', sans-serif; font-weight: 400; margin: 0; letter-spacing: -.01em; }
+.iv-title { font-size: 19px; line-height: 1.3; }
+.iv-name { font-size: 17px; overflow-wrap: anywhere; }
+.iv-form { background: #fff; border-radius: 18px; padding: 18px; display: flex; flex-direction: column; gap: 8px; box-shadow: 0 1px 0 #e7e1f4; }
+.iv-label, .iv-form .ob-label { font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #6B6378; margin-top: 8px; }
+.iv-hint { font-size: 13px; color: #6B6378; margin: 0; overflow-wrap: anywhere; }
+.iv-hint b { color: #5B21B6; }
+.iv-stored { background: #EDE7FE; color: #3b2a66; border-radius: 14px; padding: 12px 14px; font-size: 13.5px; line-height: 1.5; margin: 8px 0 4px; }
+.iv-btn { appearance: none; border: 0; cursor: pointer; flex: 1; border-radius: 999px; padding: 13px 16px; font: inherit; font-weight: 700; font-size: 14.5px; background: #5B21B6; color: #fff; }
+.iv-btn:disabled { opacity: .55; cursor: default; }
+.iv-btn-ghost { background: transparent; color: inherit; border: 1.5px solid currentColor; }
+.iv-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.iv-text { appearance: none; background: none; border: 0; color: #CFC8DA; font: inherit; font-size: 13.5px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; align-self: center; }
+.iv-ready { background: #0A0612; color: #fff; border-radius: 20px; padding: 18px; display: flex; flex-direction: column; gap: 10px; }
+.iv-ready .iv-btn-ghost { color: #fff; border-color: rgba(207, 200, 218, .5); }
+.iv-link { display: block; background: rgba(255, 255, 255, .08); border-radius: 10px; padding: 10px 12px; font-size: 12px; color: #CFC8DA; overflow-wrap: anywhere; user-select: all; }
+.iv-note { margin: 0; font-size: 13px; color: #CFC8DA; line-height: 1.5; }
+.iv-declined { background: #fff4e5; border: 1.5px solid #f3c78a; color: #7a4300; border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+.iv-declined p { margin: 0; font-size: 14px; }
+.iv-declined .iv-btn-ghost { color: #7a4300; }
+.iv-head { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; }
+.iv-list { list-style: none; margin: 0; padding: 0; background: #fff; border-radius: 18px; box-shadow: 0 1px 0 #e7e1f4; overflow: hidden; }
+.iv-item { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 14px 16px; border-bottom: 1px solid #ece7f5; }
+.iv-item:last-child { border-bottom: 0; }
+.iv-item-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.iv-item-main b { font-size: 15.5px; overflow-wrap: anywhere; }
+.iv-item-main small { color: #6B6378; font-size: 12.5px; }
+.iv-gone { color: #6B6378; }
+.iv-actions { display: flex; gap: 14px; margin-top: 4px; }
+.iv-st { flex-shrink: 0; font-size: 10.5px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; border-radius: 999px; padding: 5px 10px; display: inline-flex; align-items: center; gap: 6px; background: #F1EEF6; color: #6B6378; }
+.iv-st::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.iv-st-opened { background: #EDE7FE; color: #5B21B6; }
+.iv-st-claimed { background: #E7F4EC; color: #1f8a4c; }
+.iv-st-declined { background: #FBEDE6; color: #c2410c; }
+.iv-form .field { width: 100%; box-sizing: border-box; border: 1.5px solid #E4DFEA; border-radius: 12px; padding: 12px 14px; font: inherit; font-size: 15.5px; background: #fff; color: #0A0612; }
+.iv-form .city-input { margin: 0; }
+.iv .link-btn { color: #5B21B6; font-weight: 600; }

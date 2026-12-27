@@ -488,6 +488,12 @@ function useStoreValue(settings: Settings) {
     }
   };
 
+  /** Forget the "Claim your shop" link (claimed elsewhere, declined, or ended). */
+  const dropClaim = () => {
+    try { localStorage.removeItem('aq-claim'); } catch { /* storage unavailable */ }
+    set({ claimInvite: '', claimStarted: false });
+  };
+
   /** "Not now": forget the team invite and carry on setting up an own shop. */
   const skipTeamInvite = () => {
     try { localStorage.removeItem('aq-staff'); } catch { /* storage unavailable */ }
@@ -529,7 +535,8 @@ function useStoreValue(settings: Settings) {
         await loadStore(token);
       } else {
         // New login (or one that never finished setup): go through the setup steps.
-        set({ token, screen: 'onboarding', step: 0, busy: false });
+        // Claiming a shop: name, category and place are filled in, so start at the first product or service.
+        set({ token, screen: 'onboarding', step: s.claimInvite && s.claimStarted ? 3 : 0, busy: false });
       }
     } catch (e) {
       if (isNewDevice(e) && token) return askDeviceCode(token);
@@ -551,8 +558,9 @@ function useStoreValue(settings: Settings) {
       let token = s.token;
       const details = { name: s.shopName.trim(), category: s.category, country_code: s.country, ...(s.city.trim() ? { city: s.city.trim() } : {}), sells_abroad: s.intl };
       if (!sellerIdFromToken(token)) {
-        await api.createSeller(token, { ...details, ...(s.referral ? { referral: s.referral } : {}) });
-        try { localStorage.removeItem('aq-ref'); } catch { /* storage unavailable */ }
+        await api.createSeller(token, { ...details, ...(s.referral ? { referral: s.referral } : {}), ...(s.claimInvite && s.claimStarted ? { invite: s.claimInvite } : {}) });
+        try { localStorage.removeItem('aq-ref'); localStorage.removeItem('aq-claim'); } catch { /* storage unavailable */ }
+        if (s.claimInvite) set({ claimInvite: '', claimStarted: false });
         // The old token was issued before the store existed; the refreshed one carries the store id.
         token = (await api.refresh(token)).token;
         set({ token });
@@ -588,7 +596,11 @@ function useStoreValue(settings: Settings) {
     } catch (e) {
       set({ busy: false });
       if (e instanceof ApiError && e.status === 422) set({ step: 1, nameError: e.message });
-      else fail(e);
+      else if (e instanceof ApiError && e.status === 404 && s.claimInvite) {
+        // The claim link ended meanwhile: carry on as a normal new shop (its own web address).
+        dropClaim();
+        set({ handle: '', step: 1, nameError: e.message });
+      } else fail(e);
     }
   };
 
@@ -1062,7 +1074,7 @@ function useStoreValue(settings: Settings) {
     pickup, savePickup, savePayout,
     s, set, settings, toast, flash, isMobile, framed, country, fmt, fromUsd, slug, shopNameShown, storeUrl,
     products, toggleHelp, advanceOrder, copyLink, shareWhatsApp, startOver,
-    design, setDesign, planInfo, refreshPlan, startTrial, requestUpgrade, setAutoRenew, connectDomain, checkDomain, removeDomain, live: LIVE, submitAuth, confirmDevice, resendDeviceCode, finishOnboarding, addProduct, importProducts, setProductCost, publishDesign, logOut, deleteAccount, setListed, setWeeklyReport, setGoogle, saveReturnsPolicy, saveCity, saveSizeGuide, saveRateCard, saveDirectPay, directPayment, setOrderTracking, retryLoad, joinTeam, skipTeamInvite, submitVerification, disputeAction, setCollections, saveBookings, saveBookingEmail,
+    design, setDesign, planInfo, refreshPlan, startTrial, requestUpgrade, setAutoRenew, connectDomain, checkDomain, removeDomain, live: LIVE, submitAuth, confirmDevice, resendDeviceCode, finishOnboarding, addProduct, importProducts, setProductCost, publishDesign, logOut, deleteAccount, setListed, setWeeklyReport, setGoogle, saveReturnsPolicy, saveCity, saveSizeGuide, saveRateCard, saveDirectPay, directPayment, setOrderTracking, retryLoad, joinTeam, skipTeamInvite, dropClaim, submitVerification, disputeAction, setCollections, saveBookings, saveBookingEmail,
     showHints: settings.showHelpHints,
     h1Size: isMobile ? '30px' : '40px',
   };

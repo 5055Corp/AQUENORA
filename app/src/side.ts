@@ -10,6 +10,8 @@ export function initialSide(): Side {
   if (/^\/shop(\/|$)/.test(window.location.pathname)) return 'shop';
   // A team invite link (?staff=…) opens the seller side, where the invite is accepted.
   if (new URLSearchParams(window.location.search).has('staff')) return 'sell';
+  // So does a "Claim your shop" link (?claim=…).
+  if (new URLSearchParams(window.location.search).has('claim')) return 'sell';
   try {
     const saved = localStorage.getItem(KEY);
     if (saved === 'shop' || saved === 'sell') return saved;

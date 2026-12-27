@@ -839,7 +839,7 @@ export const api = {
   forgetPushToken: (token: string, push: string) => request<{ saved: boolean }>('/sellers/me/push-token', { token, method: 'DELETE', body: { token: push } }),
   /** The seller's invite link and how many friends joined / made a first sale. */
   referrals: (token: string) => request<Referrals>('/sellers/me/referrals', { token }),
-  createSeller: (token: string, body: { name: string; category: string; country_code: CountryId; city?: string; sells_abroad: boolean; referral?: string }) =>
+  createSeller: (token: string, body: { name: string; category: string; country_code: CountryId; city?: string; sells_abroad: boolean; referral?: string; invite?: string }) =>
     request<{ seller: ApiSeller }>('/sellers', { body, token }),
   me: (token: string) => request<{ seller: ApiSeller; staff?: { id: string; name: string } | null }>('/sellers/me', { token }),
   /** Team logins (owner only): people who can run the shop with their own login. */
@@ -848,6 +848,9 @@ export const api = {
   removeTeamLogin: (token: string, id: string) => request<{ removed: true }>(`/sellers/me/staff/${encodeURIComponent(id)}`, { token, method: 'DELETE' }),
   /** The invite behind a ?staff= link: which shop, and the email it was sent to. */
   teamInvite: (invite: string) => request<{ invite: { shop: string; email: string; name: string; accepted: boolean } }>(`/sellers/staff-invites/${encodeURIComponent(invite)}`),
+  /** "Claim your shop": the draft shop behind a ?claim= link, and declining it (deletes the draft). */
+  claimInvite: (invite: string) => request<{ invite: ClaimInvite }>(`/sellers/shop-invites/${encodeURIComponent(invite)}`),
+  declineClaim: (invite: string) => request<{ deleted: true }>(`/sellers/shop-invites/${encodeURIComponent(invite)}/decline`, { method: 'POST' }),
   joinTeam: (token: string, invite: string) => request<{ joined: true }>(`/sellers/staff-invites/${encodeURIComponent(invite)}/accept`, { token, method: 'POST' }),
   deleteAccount: (token: string) => request<{ deleted: true }>('/sellers/me', { method: 'DELETE', token }),
   verification: (token: string) => request<{ verification: VerificationInfo }>('/sellers/me/verification', { token }),
@@ -948,3 +951,6 @@ export const api = {
   sendCampaign: (token: string, body: { audience: Audience; subject: string; message: string }) =>
     request<{ campaign: Campaign }>('/sellers/me/campaigns', { body, token }),
 };
+
+/** A draft shop AQUENORA started for a business ("Claim your shop"): only what was typed for it. */
+export interface ClaimInvite { name: string; handle: string; category: string; country_code: CountryId; city: string | null; expires_at: string }

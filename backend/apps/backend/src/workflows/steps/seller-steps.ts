@@ -13,6 +13,8 @@ export type CreateSellerData = {
   sells_abroad?: boolean
   /** The seller who invited this one (referrals). */
   referred_by?: string | null
+  city?: string | null
+  pro_paid_until?: Date | null
 }
 
 export type UpdateSellerData = Partial<Omit<CreateSellerData, "email">> & {
@@ -54,7 +56,7 @@ export const RESERVED_HANDLES = new Set([
 /** Fails with a clear message if the web address is reserved or another seller already uses it. */
 export const ensureSellerHandleAvailableStep = createStep(
   "ensure-seller-handle-available",
-  async (input: { handle?: string; seller_id?: string }, { container }) => {
+  async (input: { handle?: string; seller_id?: string; invite_id?: string }, { container }) => {
     if (!input.handle) {
       return new StepResponse(true)
     }
@@ -67,6 +69,14 @@ export const ensureSellerHandleAvailableStep = createStep(
     const sellers: SellerModuleService = container.resolve(SELLER_MODULE)
     const [existing] = await sellers.listSellers({ handle: input.handle }, { take: 1 })
     if (existing && existing.id !== input.seller_id) {
+      throw new MedusaError(
+        MedusaError.Types.DUPLICATE_ERROR,
+        `The web address ${input.handle}.aquenora.com is already taken. Try another shop name or address.`
+      )
+    }
+    // Held for a "Claim your shop" invite (only the shop claiming that invite can have it).
+    const held = await sellers.listShopInvites({ handle: input.handle, status: "open" }, { take: 5, select: ["id", "expires_at"] })
+    if (held.some((i) => i.id !== input.invite_id && new Date(i.expires_at) > new Date())) {
       throw new MedusaError(
         MedusaError.Types.DUPLICATE_ERROR,
         `The web address ${input.handle}.aquenora.com is already taken. Try another shop name or address.`

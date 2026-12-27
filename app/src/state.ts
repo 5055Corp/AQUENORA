@@ -96,6 +96,10 @@ export interface State {
   referral: string;
   /** A team invite (from a ?staff= link), kept until the person joins or says no. */
   staffInvite: string;
+  /** A "Claim your shop" link (?claim=), kept until the shop is created or the person declines. */
+  claimInvite: string;
+  /** The person tapped "Claim my shop" (then sign-up and the pre-filled steps follow). */
+  claimStarted: boolean;
   /** Set when this login is a team member, not the owner: their name. Owner-only screens are hidden. */
   staffName: string;
   token: string;
@@ -118,6 +122,17 @@ function teamInvite(): string {
     const fromUrl = new URLSearchParams(window.location.search).get('staff')?.replace(/[^A-Za-z0-9._~-]/g, '').slice(0, 200) ?? '';
     if (fromUrl) localStorage.setItem('aq-staff', fromUrl);
     return fromUrl || localStorage.getItem('aq-staff') || '';
+  } catch {
+    return '';
+  }
+}
+
+/** A "Claim your shop" link (?claim=…) is remembered until the shop is created or declined. */
+function claimLink(): string {
+  try {
+    const fromUrl = new URLSearchParams(window.location.search).get('claim')?.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 100) ?? '';
+    if (fromUrl) localStorage.setItem('aq-claim', fromUrl);
+    return fromUrl || localStorage.getItem('aq-claim') || '';
   } catch {
     return '';
   }
@@ -198,6 +213,8 @@ export function initialState(settings: Settings): State {
     deviceError: '',
     referral: inviteRef(),
     staffInvite: teamInvite(),
+    claimInvite: claimLink(),
+    claimStarted: false,
     staffName: '',
     token: '',
     handle: '',

@@ -3,7 +3,7 @@ import { useId, useState } from 'react';
 import { suggestCities, tidyCity } from '../cities';
 import type { CountryId } from '../data';
 
-export function CityPicker({ country, value, onChange, label = 'Your city or town' }: { country: CountryId; value: string; onChange: (city: string) => void; label?: string }) {
+export function CityPicker({ country, value, onChange, label = 'Your city or town', hint = 'Customers see this on your store, and it helps people nearby find you.' }: { country: CountryId; value: string; onChange: (city: string) => void; label?: string; hint?: string }) {
   const [typed, setTyped] = useState(value);
   const [open, setOpen] = useState(false);
   const id = useId();
@@ -26,7 +26,7 @@ export function CityPicker({ country, value, onChange, label = 'Your city or tow
           ))}
         </ul>
       )}
-      <p className="city-hint">Customers see this on your store, and it helps people nearby find you.</p>
+      {hint && <p className="city-hint">{hint}</p>}
     </div>
   );
 }
