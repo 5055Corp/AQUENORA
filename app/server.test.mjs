@@ -189,6 +189,36 @@ test('Google: robots.txt and sitemaps', async () => {
   assert.equal((await get('/sitemap.xml', 'adirehouse.aquenora.com')).status, 404); // no store data without a backend
 });
 
+test('home page at aquenora.com: filled in, its own robots.txt, the rest goes to the app', async () => {
+  const { homePage, isHomeRequest } = await import('./server.mjs');
+  const home = await get('/', 'aquenora.com');
+  assert.equal(home.status, 200);
+  assert.match(home.body, /<title>AQUENORA: Sell online, get booked and get paid/);
+  assert.match(home.body, /<link rel="canonical" href="https:\/\/aquenora.com\/">/);
+  assert.match(home.body, /href="https:\/\/app.aquenora.com\/">Start your free store/);
+  assert.doesNotMatch(home.body, /\{\{|App Store<\/a>/); // no blanks left; no App Store button until its address is set
+  JSON.parse(home.body.match(/<script type="application\/ld\+json">(.*?)<\/script>/)[1]);
+  assert.match((await get('/', 'www.aquenora.com')).body, /Sell online, get booked/);
+  // Through the Cloudflare Worker (Railway's address, home page asked for).
+  assert.match((await get('/', 'web-production-1234.up.railway.app', { 'x-aquenora-site': 'home' })).body, /Sell online, get booked/);
+  assert.equal((await get('/brand/aquenora-logo-bold.png', 'aquenora.com')).status, 200);
+  const robots = await get('/robots.txt', 'aquenora.com');
+  assert.match(robots.body, /Sitemap: https:\/\/app.aquenora.com\/sitemap.xml/);
+  const other = await get('/orders?x=1', 'aquenora.com');
+  assert.equal(other.status, 302);
+  assert.equal(other.headers.location, 'https://app.aquenora.com/orders?x=1');
+  // The app's own address still opens the seller app, and the template is never sent raw.
+  assert.match((await get('/', 'app.aquenora.com')).body, /<title>AQUENORA: Sell online in Africa and worldwide<\/title>/);
+  assert.equal((await get('/home.html', 'app.aquenora.com')).status, 404);
+  assert.equal(isHomeRequest({ headers: { host: 'aquenora.com', 'x-aquenora-shop-domain': 'www.adirehouse.com' } }), false);
+  // The App Store button appears once its address is set (https only).
+  const tpl = '<!--APPSTORE--><a href="{{APP_STORE_URL}}">App Store</a><!--/APPSTORE-->';
+  assert.equal(homePage(tpl, 'aquenora.com', 'https://apps.apple.com/app/id1'), '<a href="https://apps.apple.com/app/id1">App Store</a>');
+  assert.equal(homePage(tpl, 'aquenora.com', 'javascript:alert(1)'), '');
+  // The app's sitemap lists the home page first.
+  assert.match((await get('/sitemap-pages.xml', 'app.aquenora.com')).body, /<url><loc>https:\/\/aquenora.com\/<\/loc><\/url>\n<url><loc>https:\/\/app.aquenora.com\/<\/loc>/);
+});
+
 test('live updates: the manifest is fresh and readable by the iPhone app; bundles are cached', async () => {
   const m = await get('/live/manifest.json', 'app.aquenora.com');
   if (m.status === 404) return; // only after scripts/live-bundle.mjs has run

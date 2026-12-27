@@ -14,6 +14,8 @@
 // Addresses on aquenora.com itself (when its DNS records are proxied, orange cloud):
 //   <shop>.aquenora.com  -> that shop's store page (Cloudflare's free certificate covers
 //                           *.aquenora.com, so no Railway wildcard domain is needed)
+//   aquenora.com/        -> AQUENORA's home page (from the web service), with its robots.txt,
+//                           pictures and icons
 //   aquenora.com/<shop>  -> redirected to <shop>.aquenora.com (the short link in ads)
 //   aquenora.com/...     -> redirected to the seller app (app.aquenora.com/...)
 //
@@ -23,6 +25,11 @@
 const RESERVED = new Set(['app', 'www', 'api', 'admin', 'mail', 'static', 'cdn', 'stores', 'store', 'shop', 'help', 'support', 'status', 'blog', 'docs', 'billing', 'pay', 'checkout', 'account', 'login', 'signup', 'aquenora', 'aqenora']);
 // Pages of the seller app that live at aquenora.com/<name> rather than being shops.
 const APP_PAGES = new Set(['privacy', 'support', 'seller-agreement', 'help', 'interview', 'reset-password', 'health']);
+
+/** Paths of the home page at aquenora.com, served by the web service rather than redirected. */
+function isHomePath(path) {
+  return path === '/' || path === '/robots.txt' || path === '/favicon.svg' || path === '/apple-touch-icon.png' || /^\/brand\/[\w.-]+\.(png|svg|jpg|webp)$/.test(path);
+}
 
 /** Where a request to the root domain should go, or null when it isn't on the root domain. */
 function rootRedirect(url, root, webOrigin) {
@@ -39,6 +46,17 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const root = (env.ROOT_DOMAIN || 'aquenora.com').toLowerCase();
+    // The home page: fetched from the web service, which serves it for x-aquenora-site: home.
+    const onRoot = url.hostname.toLowerCase() === root || url.hostname.toLowerCase() === `www.${root}`;
+    if (onRoot && isHomePath(url.pathname)) {
+      if (!env.WEB_ORIGIN) return new Response('Home page routing is not configured yet.', { status: 503 });
+      const headers = new Headers(request.headers);
+      headers.set('x-forwarded-host', url.hostname);
+      headers.set('x-aquenora-site', 'home');
+      headers.delete('x-aquenora-shop-domain');
+      headers.delete('host');
+      return fetch(new URL(url.pathname + url.search, env.WEB_ORIGIN), { method: request.method === 'HEAD' ? 'HEAD' : 'GET', headers, redirect: 'manual' });
+    }
     const redirect = rootRedirect(url, root, env.WEB_ORIGIN);
     if (redirect) return Response.redirect(redirect, 302);
     // A reserved name on our own domain (e.g. stores.aquenora.com opened directly) is not a shop.
