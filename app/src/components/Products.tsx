@@ -11,11 +11,13 @@ import { ImportProducts } from './ImportProducts';
 import { DigitalEditor, digitalProblem, sizeText } from './DigitalEditor';
 import { ApiError, type Digital, type PhotoAllowance } from '../api';
 // The iPhone app never mentions Pro (App Store rule 3.1.1).
-import { SELL_PRO_HERE } from '../native';
+import { canSharePictures, SELL_PRO_HERE } from '../native';
+import { MakePost, type PostItem } from './MakePost';
 
 export function Products() {
-  const { s, set, addProduct, setProductCost, setProductImages, products, fmt, country, h1Size, live, uploadPhoto, suggestProduct, photoAllowance } = useStore();
+  const { s, set, addProduct, setProductCost, setProductImages, products, fmt, country, h1Size, live, uploadPhoto, suggestProduct, photoAllowance, storeUrl } = useStore();
   const [editing, setEditing] = useState<number | null>(null);
+  const [posting, setPosting] = useState<Product | null>(null);
   const sym = country.sym.trim();
   const [newImages, setNewImages] = useState<string[]>([]);
   const emptyExtras: OptionSettings = { options: null, madeToOrderDays: null, notePrompt: '' };
@@ -187,14 +189,32 @@ export function Products() {
       {products.length === 0 && <div className="empty">No products yet. Add your first one above.</div>}
       <div className="list">
         {products.map((p, i) => (
-          <ProductRow key={p.id ?? i + p.name} product={p} cost={costOf(p, i)} fmt={fmt} sym={sym} onSaveCost={c => setProductCost(i, c)} onSaveImages={imgs => setProductImages(i, imgs)} onEdit={() => setEditing(i)} waiting={s.waiting[p.id ?? p.name]} />
+          <ProductRow key={p.id ?? i + p.name} product={p} cost={costOf(p, i)} fmt={fmt} sym={sym} onSaveCost={c => setProductCost(i, c)} onSaveImages={imgs => setProductImages(i, imgs)} onEdit={() => setEditing(i)} onPost={canSharePictures() ? () => setPosting(p) : undefined} waiting={s.waiting[p.id ?? p.name]} />
         ))}
       </div>
       {editing !== null && products[editing] && (
         <EditProductSheet index={editing} product={products[editing]} cost={costOf(products[editing], editing)} sym={sym} onClose={() => setEditing(null)} />
       )}
+      {posting && <MakePost item={productPost(posting, storeUrl, fmt)} onClose={() => setPosting(null)} />}
     </>
   );
+}
+
+/** A product as a post: its page, main photos, price and a line about it. */
+function productPost(p: Product, storeUrl: string, fmt: (n: number) => string): PostItem {
+  const page = storeUrl.includes('?') || !(p.handle || p.id) ? storeUrl : `${storeUrl.replace(/\/$/, '')}/p/${p.handle ?? p.id}`;
+  const soldOut = !p.digital && p.stock === 0 && !p.madeToOrderDays;
+  return {
+    kind: 'product',
+    name: p.name,
+    description: p.description,
+    price: p.price > 0 ? `${variesInPrice(p.price, p.options) ? 'From ' : ''}${fmt(fromPrice(p.price, p.options))}` : null,
+    detail: p.madeToOrderDays ? `Made to order · ${p.madeToOrderDays} days` : p.digital ? 'Instant download' : null,
+    photos: p.images ?? [],
+    link: page,
+    soldOut,
+    category: p.category,
+  };
 }
 
 /** "3 people waiting" / "2 waiting for 20 inch, 1 for 12 inch". */
@@ -208,8 +228,10 @@ function waitingText(w: Record<string, number> | undefined): string {
   return `${people}: ${parts.map(([c, n]) => `${n} for ${c || 'any'}`).join(', ')}`;
 }
 
-function ProductRow({ product: p, cost, fmt, sym, onSaveCost, onSaveImages, onEdit, waiting }: {
+function ProductRow({ product: p, cost, fmt, sym, onSaveCost, onSaveImages, onEdit, onPost, waiting }: {
   waiting?: Record<string, number>;
+  /** Make a post (absent where the device can't share pictures). */
+  onPost?: () => void;
   product: Product;
   cost: number | null;
   fmt: (n: number) => string;
@@ -286,6 +308,7 @@ function ProductRow({ product: p, cost, fmt, sym, onSaveCost, onSaveImages, onEd
           {photos ? 'Done' : images.length ? `Photos (${images.length})` : 'Add photos'}
         </button>
         <button type="button" className="btn-sm pickup-edit prod-edit-btn" onClick={onEdit} aria-label={`Edit ${p.name}`}>Edit</button>
+        {onPost && !p.hiddenReason && <button type="button" className="btn-sm btn-dark prod-post-btn" onClick={onPost} aria-label={`Make a post for ${p.name}`}>Make a post</button>}
       </div>
       {photos && <div className="prod-photos"><PhotoStrip images={images} onChange={onSaveImages} /></div>}
     </div>
