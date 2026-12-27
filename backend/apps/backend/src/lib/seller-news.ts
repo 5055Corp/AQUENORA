@@ -93,6 +93,49 @@ export const NEWS: News[] = [
       return { subject: "New: show your rate card and let clients book from it 📸", text, html, reply_to: supportEmail() }
     },
   },
+  {
+    id: "photo-products",
+    title: "Add a product from a photo",
+    summary: "Sellers snap a photo of a product and AQUENORA suggests its name, description and category for them to check.",
+    audience: "sellers",
+    // Everyone who sells products (service-only shops have no products to add).
+    for: (s) => s.category !== SERVICES,
+    push: { title: "New: add a product from a photo 📷", body: "Snap your product and we'll suggest the name, description and category. You check, add a price, done.", tab: "products" },
+    email: (shopName) => {
+      const { html, text } = layout({
+        title: "Add a product from a photo 📷",
+        intro: [
+          "Hi there,",
+          `Adding products to ${escape(shopName)} just got quicker. Take a photo of a product, and AQUENORA <b>writes the name, description and category for you</b>. You check it, add your price, and it's on your store.`,
+        ],
+        sections: [
+          ["How it works", [
+            "On the <b>Products</b> page, tap <b>Start from a photo</b>.",
+            "Take a photo of your product, or choose one from your phone.",
+            "In a few seconds the form fills in: <b>name, description, category and type</b>. Your photo becomes the product's main photo.",
+            "Change anything you like, add the price and tap <b>Add</b>.",
+          ]],
+          ["You stay in charge", ["Nothing goes on your store until you tap <b>Add</b>. The suggestions are a starting point: you know your product best, so check the details, especially colours, sizes and materials. Prices are always yours to set."]],
+          ["💡 Tips for the best suggestions", [
+            "One product per photo, filling most of the picture.",
+            "Bright daylight and a plain background.",
+            "If the label or brand is part of the product, make sure it's clear in the photo.",
+            "Not quite right? Tap <b>Try again</b>, or just edit the words.",
+          ]],
+        ],
+        steps: [
+          "Open the AQUENORA app. If you don't see <b>Start from a photo</b>, wait about 20 seconds, then close the app fully and open it again.",
+          "Go to <b>Products</b> and tap <b>Start from a photo</b>.",
+          "Check the suggestion, add your price and tap <b>Add</b>.",
+        ],
+        closing: [
+          "Got a lot of products to add? This is the fastest way to fill your store.",
+          "Questions? Just reply to this email and our team will help.",
+        ],
+      })
+      return { subject: "New: add a product from a photo 📷", text, html, reply_to: supportEmail() }
+    },
+  },
 ]
 
 type Sent = { step: string; at: string }

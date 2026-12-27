@@ -130,13 +130,19 @@ export function Products() {
         </div>
         {!digital && photoOn && (
           <div className="ai-photo">
-            <button type="button" className="ai-photo-btn" disabled={reading || s.busy || allowance?.left === 0} onClick={() => photoInput.current?.click()}>
-              {reading ? 'Reading your photo…' : 'Start from a photo'}
-            </button>
-            <div className="ctl-note">
-              Snap or choose a photo. We'll suggest the name, description and category for you to check.
-              {allowance && <> {allowance.left === 0 ? (allowance.month_left === 0 ? `You've used this month's ${allowance.per_month}; they come back on the 1st.${allowance.plan === 'free' && SELL_PRO_HERE ? ' Pro gives you more.' : ''}` : "You've used today's; try again tomorrow.") : `${allowance.left} left${allowance.left === allowance.month_left ? ' this month' : ' today'}.`}</>}
+            <div className="ai-photo-row">
+              <button type="button" className="ai-photo-btn" aria-describedby="ai-photo-what" disabled={reading || s.busy || allowance?.left === 0} onClick={() => photoInput.current?.click()}>
+                {reading ? 'Reading your photo…' : 'Start from a photo'}
+              </button>
+              <div className="ai-photo-what" id="ai-photo-what">
+                <span className="ai-new">New</span> Take a photo of your product and we'll write the <b>name, description and category</b> for you. You check and change anything before it's added.
+              </div>
             </div>
+            {allowance && (
+              <div className="ctl-note">
+                {allowance.left === 0 ? (allowance.month_left === 0 ? `You've used this month's ${allowance.per_month} photo suggestions; they come back on the 1st.${allowance.plan === 'free' && SELL_PRO_HERE ? ' Pro gives you more.' : ''}` : "You've used today's photo suggestions; try again tomorrow.") : `${allowance.left} photo suggestions left${allowance.left === allowance.month_left ? ' this month' : ' today'}.`}
+              </div>
+            )}
             <input ref={photoInput} type="file" accept="image/*" hidden aria-label="Choose a product photo for suggestions"
               onChange={e => { const f = e.target.files?.[0]; if (photoInput.current) photoInput.current.value = ''; if (f) startFromPhoto(f); }} />
             {aiNote && <div className="form-error" role="alert">{aiNote}</div>}
