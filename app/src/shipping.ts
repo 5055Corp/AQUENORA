@@ -47,6 +47,69 @@ export interface Shipping {
   form?: ShippingForm;
   /** Same-day cut-off ("14:00", shop's clock): later orders are prepared the next day. */
   cutoff?: string | null;
+  /** The usual parcel for products without their own weight and box size. */
+  parcel?: Parcel | null;
+}
+
+/** Weight and box size, which couriers need to quote a live delivery price. */
+export interface Parcel {
+  weight_kg: number;
+  length_cm: number;
+  width_cm: number;
+  height_cm: number;
+}
+
+/** Common box sizes, so most sellers just pick one. */
+export const PARCEL_PRESETS: { id: string; name: string; hint: string; parcel: Parcel }[] = [
+  { id: 'envelope', name: 'Envelope', hint: 'Jewellery, documents', parcel: { weight_kg: 0.2, length_cm: 30, width_cm: 22, height_cm: 2 } },
+  { id: 'small', name: 'Small box', hint: 'A wig, a top, shoes', parcel: { weight_kg: 0.5, length_cm: 25, width_cm: 20, height_cm: 10 } },
+  { id: 'medium', name: 'Medium box', hint: 'A few outfits, bags', parcel: { weight_kg: 2, length_cm: 40, width_cm: 30, height_cm: 20 } },
+  { id: 'large', name: 'Large box', hint: 'Fabric rolls, home goods', parcel: { weight_kg: 5, length_cm: 60, width_cm: 40, height_cm: 30 } },
+];
+
+/** The preset with this box size, if any (weight can differ). */
+export function presetFor(p: Parcel | null | undefined): string | null {
+  if (!p) return null;
+  return PARCEL_PRESETS.find(x => x.parcel.length_cm === p.length_cm && x.parcel.width_cm === p.width_cm && x.parcel.height_cm === p.height_cm)?.id ?? null;
+}
+
+/** "0.5 kg · 25 × 20 × 10 cm" */
+export function parcelText(p: Parcel): string {
+  return `${p.weight_kg} kg · ${p.length_cm} × ${p.width_cm} × ${p.height_cm} cm`;
+}
+
+/** Checks a parcel from the server or a form; null if anything is missing or out of range. */
+export function normalizeParcel(raw: unknown): Parcel | null {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Partial<Record<keyof Parcel, unknown>>;
+  const n = (v: unknown) => (typeof v === 'number' ? v : typeof v === 'string' && v.trim() ? Number(v) : NaN);
+  const w = n(r.weight_kg), l = n(r.length_cm), wd = n(r.width_cm), h = n(r.height_cm);
+  const side = (x: number) => Number.isFinite(x) && x >= 1 && x <= 300;
+  if (!(Number.isFinite(w) && w >= 0.01 && w <= 300) || !side(l) || !side(wd) || !side(h)) return null;
+  return { weight_kg: Math.round(w * 100) / 100, length_cm: Math.round(l), width_cm: Math.round(wd), height_cm: Math.round(h) };
+}
+
+/** Couriers a seller can name on a waybill (same list as the backend's lib/parcel.ts). */
+export const TRACKING_CARRIERS = {
+  dhl: 'DHL',
+  fedex: 'FedEx',
+  ups: 'UPS',
+  aramex: 'Aramex',
+  gig: 'GIG Logistics',
+  post: 'Post office',
+  other: 'Other courier',
+} as const;
+export type TrackingCarrier = keyof typeof TRACKING_CARRIERS;
+
+/** Couriers whose tracking page AQUENORA links to by itself; others need the seller's link. */
+export const LINKED_CARRIERS: TrackingCarrier[] = ['dhl', 'fedex', 'ups'];
+
+/** The courier's tracking page (same links as the backend's trackingLink), or the seller's own link. */
+export function trackingUrl(carrier: TrackingCarrier, number: string, url?: string | null): string | null {
+  const n = encodeURIComponent(number.replace(/\s+/g, ''));
+  if (carrier === 'dhl') return `https://www.dhl.com/global-en/home/tracking/tracking-express.html?submit=1&tracking-id=${n}`;
+  if (carrier === 'fedex') return `https://www.fedex.com/fedextrack/?trknbr=${n}`;
+  if (carrier === 'ups') return `https://www.ups.com/track?tracknum=${n}`;
+  return url ?? null;
 }
 
 export type FormLayout = 'dhl' | 'fedex' | 'ups' | 'gig' | 'plain';
@@ -133,7 +196,7 @@ export function normalizeShipping(raw: unknown): Shipping {
     }];
   });
   const excluded = (Array.isArray(r.excluded) ? r.excluded : []).filter((c): c is string => typeof c === 'string' && WORLD_BY_CODE.has(c));
-  return { from, options, ...(excluded.length ? { excluded } : {}), ...(r.form ? { form: normalizeForm(r.form) } : {}), ...(typeof r.cutoff === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(r.cutoff) ? { cutoff: r.cutoff } : {}) };
+  return { from, options, ...(excluded.length ? { excluded } : {}), ...(r.form ? { form: normalizeForm(r.form) } : {}), ...(typeof r.cutoff === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(r.cutoff) ? { cutoff: r.cutoff } : {}), ...(normalizeParcel(r.parcel) ? { parcel: normalizeParcel(r.parcel) } : {}) };
 }
 
 /** Country the seller ships from: their business country, or (sellers abroad) their ship-from address. */

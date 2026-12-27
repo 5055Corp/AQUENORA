@@ -37,6 +37,7 @@ import {
   SendCampaignSchema,
   SetDomainSchema,
   UpdateSellerOrderSchema,
+  SetOrderTrackingSchema,
   UpdateSellerProductSchema,
   StoreVisitSchema,
   OpenDisputeSchema,
@@ -368,6 +369,11 @@ export default defineMiddlewares({
       methods: ["POST"],
       matcher: "/sellers/me/orders/:id",
       middlewares: [sellerAuth, validateAndTransformBody(UpdateSellerOrderSchema)],
+    },
+    {
+      methods: ["POST"],
+      matcher: "/sellers/me/orders/:id/tracking",
+      middlewares: [sellerAuth, validateAndTransformBody(SetOrderTrackingSchema)],
     },
     {
       methods: ["POST"],

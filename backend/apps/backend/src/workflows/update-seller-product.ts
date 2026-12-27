@@ -2,6 +2,7 @@ import { MedusaError } from "@medusajs/framework/utils"
 import { createStep, createWorkflow, StepResponse, transform, when, WorkflowResponse } from "@medusajs/framework/workflows-sdk"
 import { updateProductsWorkflow, updateProductVariantsWorkflow, useQueryGraphStep } from "@medusajs/medusa/core-flows"
 import { checkSubcategory, optionMetadata, type ProductOptions } from "../lib/product-options"
+import type { Parcel } from "../lib/parcel"
 
 export type UpdateSellerProductInput = {
   seller_id: string
@@ -24,6 +25,8 @@ export type UpdateSellerProductInput = {
   collections?: string[]
   category?: string | null
   subcategory?: string | null
+  /** Weight and box size for couriers; null = the shop's usual parcel. */
+  parcel?: Parcel | null
 }
 
 type OwnedProduct = {

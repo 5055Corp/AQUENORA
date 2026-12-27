@@ -116,6 +116,8 @@ export interface Order {
   items?: { title: string; quantity: number; unit_price: number; options?: { name: string; value: string }[]; note?: string | null }[];
   /** Paid directly to the seller: "awaiting" until they mark it paid. */
   directPay?: 'awaiting' | 'received' | null;
+  /** The courier and waybill number, once the seller adds them. */
+  tracking?: import('./api').OrderTracking | null;
 }
 
 export const ORDERS: Order[] = [
@@ -192,6 +194,8 @@ export interface Product {
   madeToOrderDays?: number | null;
   /** Question for the buyer's notes box. */
   notePrompt?: string | null;
+  /** Weight and box size for couriers; null = the shop's usual parcel. */
+  parcel?: import('./shipping').Parcel | null;
   /** Hidden by AQUENORA (moderation): the reason the seller was given. */
   hiddenReason?: string | null;
   /** Ids of the store's collections this product is in. */

@@ -3,7 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { COUNTRIES, nextStep, SERVICE_CATEGORY, type Order, type Product } from './data';
 import { defaultBookingSettings } from './bookings';
 import { DAY_NAMES, DAYS, normalizePickup, type Pickup } from './pickup';
-import { normalizeShipping, type Shipping } from './shipping';
+import { normalizeShipping, TRACKING_CARRIERS, trackingUrl, type Shipping, type TrackingCarrier } from './shipping';
 import { prepareForSuggestion, prepareImage, type ImageKind } from './images';
 import type { ProductOptions } from './options';
 import type { Settings } from './settings';
@@ -35,6 +35,7 @@ const toOrder = (o: ApiOrder): Order => ({
   displayCurrency: o.display_currency ?? null,
   items: o.items,
   directPay: o.direct_pay ?? null,
+  tracking: o.tracking ?? null,
 });
 
 /** A photo kept as a data: address, back into a file for uploading. */
@@ -43,7 +44,7 @@ async function dataUrlToFile(url: string): Promise<File> {
   return new File([blob], 'product.jpg', { type: blob.type || 'image/jpeg' });
 }
 
-const toProduct = (p: ApiProduct): Product => ({ id: p.id, handle: p.handle, name: p.title, price: p.price, stock: p.stock, cost: p.cost_price, images: p.images ?? [], description: p.description ?? null, options: p.options ?? null, madeToOrderDays: p.made_to_order_days ?? null, notePrompt: p.note_prompt ?? null, hiddenReason: p.hidden ? p.hidden_reason || 'It breaks AQUENORA rules.' : null, collections: p.collections ?? [], digital: p.digital && 'link' in p.digital ? p.digital : null, category: p.category ?? null, subcategory: p.subcategory ?? null });
+const toProduct = (p: ApiProduct): Product => ({ id: p.id, handle: p.handle, name: p.title, price: p.price, stock: p.stock, cost: p.cost_price, images: p.images ?? [], description: p.description ?? null, options: p.options ?? null, madeToOrderDays: p.made_to_order_days ?? null, notePrompt: p.note_prompt ?? null, hiddenReason: p.hidden ? p.hidden_reason || 'It breaks AQUENORA rules.' : null, collections: p.collections ?? [], digital: p.digital && 'link' in p.digital ? p.digital : null, category: p.category ?? null, subcategory: p.subcategory ?? null, parcel: p.parcel ?? null });
 
 function fromSeller(se: ApiSeller): Partial<State> {
   return {
@@ -299,6 +300,23 @@ function useStoreValue(settings: Settings) {
       set(st => ({ orders: st.orders.map(o => (o.id === id ? toOrder(order) : o)) }));
     } catch (e) {
       fail(e);
+    }
+  };
+
+  /** The courier and waybill number of a parcel on its way (null removes them). Returns an error message, or ''. */
+  const setOrderTracking = async (id: string, tracking: { carrier: TrackingCarrier; number: string; url?: string | null } | null): Promise<string> => {
+    if (!LIVE) {
+      const t = tracking && { carrier: tracking.carrier, carrier_name: TRACKING_CARRIERS[tracking.carrier], number: tracking.number.toUpperCase(), url: trackingUrl(tracking.carrier, tracking.number, tracking.url), added_at: new Date().toISOString() };
+      set(st => ({ orders: st.orders.map(o => (o.id === id ? { ...o, tracking: t } : o)) }));
+      return '';
+    }
+    try {
+      const { order } = await api.setOrderTracking(s.token, id, tracking);
+      set(st => ({ orders: st.orders.map(o => (o.id === id ? toOrder(order) : o)) }));
+      return '';
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) logOut('Please log in again.');
+      return e instanceof Error ? e.message : 'Could not save. Please try again.';
     }
   };
 
@@ -660,7 +678,7 @@ function useStoreValue(settings: Settings) {
   };
 
   /** Saves changes to a product (name, price, stock, description, cost). Returns an error message, or '' when saved. */
-  const editProduct = async (index: number, changes: { name?: string; price?: number; stock?: number; description?: string; cost?: number | null; options?: ProductOptions | null; madeToOrderDays?: number | null; notePrompt?: string; collections?: string[]; digital?: import('./api').Digital | null; category?: string | null; subcategory?: string | null }): Promise<string> => {
+  const editProduct = async (index: number, changes: { name?: string; price?: number; stock?: number; description?: string; cost?: number | null; options?: ProductOptions | null; madeToOrderDays?: number | null; notePrompt?: string; collections?: string[]; digital?: import('./api').Digital | null; category?: string | null; subcategory?: string | null; parcel?: import('./shipping').Parcel | null }): Promise<string> => {
     const target = products[index];
     if (!target) return 'Product not found.';
     if (changes.name !== undefined && !changes.name.trim()) return 'Add a product name.';
@@ -690,6 +708,7 @@ function useStoreValue(settings: Settings) {
         ...(changes.collections !== undefined ? { collections: changes.collections } : {}),
         ...(changes.digital !== undefined ? { digital: changes.digital } : {}),
         ...(changes.category !== undefined ? { category: changes.category, subcategory: changes.subcategory ?? null } : {}),
+        ...(changes.parcel !== undefined ? { parcel: changes.parcel } : {}),
       });
       set(st => ({ products: (st.products ?? []).map(p => (p.id === product.id ? toProduct(product) : p)) }));
       flash('Product saved');
@@ -1043,7 +1062,7 @@ function useStoreValue(settings: Settings) {
     pickup, savePickup, savePayout,
     s, set, settings, toast, flash, isMobile, framed, country, fmt, fromUsd, slug, shopNameShown, storeUrl,
     products, toggleHelp, advanceOrder, copyLink, shareWhatsApp, startOver,
-    design, setDesign, planInfo, refreshPlan, startTrial, requestUpgrade, setAutoRenew, connectDomain, checkDomain, removeDomain, live: LIVE, submitAuth, confirmDevice, resendDeviceCode, finishOnboarding, addProduct, importProducts, setProductCost, publishDesign, logOut, deleteAccount, setListed, setWeeklyReport, setGoogle, saveReturnsPolicy, saveCity, saveSizeGuide, saveRateCard, saveDirectPay, directPayment, retryLoad, joinTeam, skipTeamInvite, submitVerification, disputeAction, setCollections, saveBookings, saveBookingEmail,
+    design, setDesign, planInfo, refreshPlan, startTrial, requestUpgrade, setAutoRenew, connectDomain, checkDomain, removeDomain, live: LIVE, submitAuth, confirmDevice, resendDeviceCode, finishOnboarding, addProduct, importProducts, setProductCost, publishDesign, logOut, deleteAccount, setListed, setWeeklyReport, setGoogle, saveReturnsPolicy, saveCity, saveSizeGuide, saveRateCard, saveDirectPay, directPayment, setOrderTracking, retryLoad, joinTeam, skipTeamInvite, submitVerification, disputeAction, setCollections, saveBookings, saveBookingEmail,
     showHints: settings.showHelpHints,
     h1Size: isMobile ? '30px' : '40px',
   };

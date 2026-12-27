@@ -143,6 +143,17 @@ export function TrackOrder({ token, design: d, shopName, verified, fmt, onBack }
                   </li>
                 ))}
               </ol>
+              {o.tracking && (
+                <section className="tr-items tr-dl" style={{ background: c.card }} aria-label="Courier tracking">
+                  <div className="tr-dl-row">
+                    <span className="tr-dl-ic" aria-hidden="true">📦</span>
+                    <span className="tr-dl-name"><b>{o.tracking.carrier_name}</b><small>Tracking number {o.tracking.number}</small></span>
+                    {o.tracking.url && (
+                      <a className="tr-dl-go" href={o.tracking.url} target="_blank" rel="noopener noreferrer" style={{ background: c.accent, color: c.accent_text }}>Track parcel</a>
+                    )}
+                  </div>
+                </section>
+              )}
               <section className="tr-items" style={{ background: c.card }}>
                 {o.items.map((it, n) => (
                   <div key={n} className="tr-item">

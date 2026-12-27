@@ -4,6 +4,8 @@ import { PRODUCT_CATEGORIES, SUBCATEGORIES } from '../categories';
 import { demoCost } from '../demo';
 import { useStore } from '../store';
 import { PhotoStrip } from './PhotoStrip';
+import { ParcelPicker } from './ParcelPicker';
+import type { Parcel } from '../shipping';
 import { cleanSettings, OptionsEditor, optionsProblem, type OptionSettings } from './OptionsEditor';
 import { fromPrice, variesInPrice } from '../options';
 import { CollectionPicker, CollectionsCard } from './Collections';
@@ -335,7 +337,7 @@ function EditProductSheet({ index, product: p, cost, sym, onClose }: {
   sym: string;
   onClose: () => void;
 }) {
-  const { editProduct, deleteProduct, setProductImages } = useStore();
+  const { editProduct, deleteProduct, setProductImages, shipping } = useStore();
   const [name, setName] = useState(p.name);
   const [price, setPrice] = useState(String(p.price));
   const [stock, setStock] = useState(String(p.stock));
@@ -348,6 +350,7 @@ function EditProductSheet({ index, product: p, cost, sym, onClose }: {
   const [collections, setCollections] = useState<string[]>(p.collections ?? []);
   const [digital, setDigital] = useState<Digital | null>(p.digital ?? null);
   const [kind, setKind] = useState({ category: p.category ?? null, subcategory: p.subcategory ?? null });
+  const [parcel, setParcel] = useState<Parcel | null>(p.parcel ?? null);
   const perChoice = !!extras.options?.stock_per_choice;
   const digits = (v: string) => v.replace(/[^0-9]/g, '');
 
@@ -380,6 +383,7 @@ function EditProductSheet({ index, product: p, cost, sym, onClose }: {
       notePrompt: clean.notePrompt,
       collections,
       ...kind,
+      parcel,
     });
     setBusy(false);
     if (msg) setError(msg);
@@ -442,6 +446,14 @@ function EditProductSheet({ index, product: p, cost, sym, onClose }: {
             <CategoryPicker value={kind} onChange={setKind} />
             <CollectionPicker value={collections} onChange={setCollections} />
             {digital ? <DigitalEditor value={digital} onChange={setDigital} /> : <OptionsEditor value={extras} onChange={setExtras} sym={sym} basePrice={Number(price) || 0} />}
+            {!digital && (
+              <ParcelPicker
+                label="Parcel for delivery"
+                value={parcel}
+                onChange={setParcel}
+                fallback={{ label: 'My usual parcel', parcel: shipping.parcel ?? null }}
+              />
+            )}
             <PhotoStrip images={p.images ?? []} onChange={imgs => setProductImages(index, imgs)} />
             {error && <div className="form-error" role="alert">{error}</div>}
             <div className="vf-actions pe-actions">
