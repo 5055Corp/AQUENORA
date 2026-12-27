@@ -10,7 +10,7 @@
 //      VITE_API_URL and VITE_MEDUSA_PUBLISHABLE_KEY (the same public values the app is built with)
 //      let store pages carry link previews (photo, name, price) for WhatsApp, Instagram and others,
 //      and Google details (structured data, robots.txt, sitemap.xml) so shops show up in search.
-//      APP_STORE_URL (optional): the App Store listing, for the home page's download button.
+//      APP_STORE_URL (optional): a different App Store address for the home page's download button.
 
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
@@ -237,8 +237,11 @@ export function isHomeRequest(req, rootDomain = ROOT_DOMAIN) {
   return !!rootDomain && (host === rootDomain || host === `www.${rootDomain}`);
 }
 
-/** home.html with its addresses filled in. The App Store button shows once APP_STORE_URL is set. Exported for tests. */
-export function homePage(html, rootDomain = ROOT_DOMAIN, appStoreUrl = process.env.APP_STORE_URL ?? '') {
+/** AQUENORA: Buy, Sell & Schedule on the App Store (without a country, so each visitor gets their own store). */
+const APP_STORE_URL = 'https://apps.apple.com/app/id6835020894';
+
+/** home.html with its addresses filled in. Exported for tests. */
+export function homePage(html, rootDomain = ROOT_DOMAIN, appStoreUrl = process.env.APP_STORE_URL || APP_STORE_URL) {
   const home = rootDomain ? `https://${rootDomain}` : '';
   const app = rootDomain ? `https://app.${rootDomain}` : '';
   const store = /^https:\/\//.test(appStoreUrl) ? appStoreUrl : '';

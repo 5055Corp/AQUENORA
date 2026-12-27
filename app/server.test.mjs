@@ -196,7 +196,8 @@ test('home page at aquenora.com: filled in, its own robots.txt, the rest goes to
   assert.match(home.body, /<title>AQUENORA: Sell online, get booked and get paid/);
   assert.match(home.body, /<link rel="canonical" href="https:\/\/aquenora.com\/">/);
   assert.match(home.body, /href="https:\/\/app.aquenora.com\/">Start your free store/);
-  assert.doesNotMatch(home.body, /\{\{|App Store<\/a>/); // no blanks left; no App Store button until its address is set
+  assert.doesNotMatch(home.body, /\{\{/); // no blanks left
+  assert.match(home.body, /href="https:\/\/apps.apple.com\/app\/id6835020894">Download on the App Store/);
   JSON.parse(home.body.match(/<script type="application\/ld\+json">(.*?)<\/script>/)[1]);
   assert.match((await get('/', 'www.aquenora.com')).body, /Sell online, get booked/);
   // Through the Cloudflare Worker (Railway's address, home page asked for).
@@ -211,7 +212,7 @@ test('home page at aquenora.com: filled in, its own robots.txt, the rest goes to
   assert.match((await get('/', 'app.aquenora.com')).body, /<title>AQUENORA: Sell online in Africa and worldwide<\/title>/);
   assert.equal((await get('/home.html', 'app.aquenora.com')).status, 404);
   assert.equal(isHomeRequest({ headers: { host: 'aquenora.com', 'x-aquenora-shop-domain': 'www.adirehouse.com' } }), false);
-  // The App Store button appears once its address is set (https only).
+  // Another App Store address can be set (https only).
   const tpl = '<!--APPSTORE--><a href="{{APP_STORE_URL}}">App Store</a><!--/APPSTORE-->';
   assert.equal(homePage(tpl, 'aquenora.com', 'https://apps.apple.com/app/id1'), '<a href="https://apps.apple.com/app/id1">App Store</a>');
   assert.equal(homePage(tpl, 'aquenora.com', 'javascript:alert(1)'), '');

@@ -133,7 +133,7 @@ The Worker from Part 5c can serve every `<shop>.aquenora.com` itself, with Cloud
 - `<shop>.aquenora.com` opens that shop.
 - `aquenora.com/<shop>` (the short link used in ads) redirects to `<shop>.aquenora.com`.
 - `aquenora.com` shows AQUENORA's home page (`app/public/home.html`); its other pages redirect to `app.aquenora.com`. After changing `cloudflare/store-worker.js`, paste the new version into the Worker again (Cloudflare → **Workers & Pages → aquenora-stores → Edit code → Deploy**).
-- Optional web variable: `APP_STORE_URL` (the App Store listing's address) shows a "Download on the App Store" button on the home page.
+- The home page's "Download on the App Store" button opens the app's listing (set `APP_STORE_URL` on the web service only to use a different address).
 
 1. Deploy the Worker (Part 5c) if it isn't already. Cloudflare → **Workers & Pages** should list `aquenora-stores`.
 2. Cloudflare → **DNS → Records**: edit the `*` record and switch **Proxy status** to **Proxied (orange cloud)**.
