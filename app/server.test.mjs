@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { request } from 'node:http';
 
 process.env.ROOT_DOMAIN = 'aquenora.com';
-const { server, pageForHost } = await import('./server.mjs');
+const { server, pageForHost, googleShoppingXml } = await import('./server.mjs');
 let port;
 
 before(() => new Promise(r => server.listen(0, () => { port = server.address().port; r(); })));
@@ -231,4 +231,27 @@ test('live updates: the manifest is fresh and readable by the iPhone app; bundle
   assert.equal(z.status, 200);
   assert.equal(z.headers['content-type'], 'application/zip');
   assert.match(z.headers['cache-control'], /immutable/);
+});
+
+test('Google Shopping: product feed XML and the returns page', async () => {
+  const xml = googleShoppingXml([{
+    id: 'prod_1', title: 'Wig & "bundle" <22in>', description: 'Soft', link: 'https://adirehouse.aquenora.com/p/wig',
+    image_link: 'https://files.aquenora.com/a.jpg', additional_image_link: ['https://files.aquenora.com/b.jpg'],
+    availability: 'in_stock', price: '85000.00 NGN', condition: 'new', brand: 'Adire House', identifier_exists: 'no',
+    product_type: 'Beauty & hair > Wigs & hair', external_seller_id: 'sel_1', max_handling_time: 5,
+    shipping: [{ country: 'NG', service: 'GIG', price: '3500.00 NGN' }],
+  }], 'https://app.aquenora.com', 'NG');
+  assert.match(xml, /^<\?xml version="1.0" encoding="UTF-8"\?>\n<rss version="2.0" xmlns:g="http:\/\/base.google.com\/ns\/1.0">/);
+  assert.match(xml, /<g:title>Wig &amp; &quot;bundle&quot; &lt;22in&gt;<\/g:title>/);
+  assert.match(xml, /<g:price>85000.00 NGN<\/g:price>/);
+  assert.match(xml, /<g:additional_image_link>https:\/\/files.aquenora.com\/b.jpg<\/g:additional_image_link>/);
+  assert.match(xml, /<g:shipping><g:country>NG<\/g:country><g:service>GIG<\/g:service><g:price>3500.00 NGN<\/g:price><\/g:shipping>/);
+  assert.match(xml, /<g:max_handling_time>5<\/g:max_handling_time>/);
+  assert.doesNotMatch(xml, /google_product_category/); // left out when unknown
+  // No backend in tests: feeds are a 404, never an empty feed that would take every product off Google.
+  assert.equal((await get('/google-shopping/ng.xml', 'app.aquenora.com')).status, 404);
+  assert.equal((await get('/google-shopping/ng.xml', 'adirehouse.aquenora.com')).status, 404); // only on the app's address
+  const returns = await get('/returns', 'app.aquenora.com');
+  assert.equal(returns.status, 200);
+  assert.match(returns.body, /Returns and refunds/);
 });

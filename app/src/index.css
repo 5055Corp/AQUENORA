@@ -1379,3 +1379,9 @@ button.ob-photo { width: 100%; cursor: pointer; font: inherit; font-family: var(
 .dp-saved { margin-top: 12px; }
 .dp-toggle { display: flex; gap: 10px; align-items: center; font-weight: 600; font-size: 14px; margin: 10px 0 4px; }
 .dp-toggle input { width: 20px; height: 20px; accent-color: var(--accent, #5B21B6); }
+
+/* Settings → Returns and refunds */
+.set-returns-text { white-space: pre-line; color: var(--muted); font-size: 14px; line-height: 1.5; margin: 4px 0 0; }
+.set-returns-edit { display: flex; flex-direction: column; gap: 8px; font-size: 13px; color: var(--muted); }
+.set-returns-edit textarea { font: inherit; font-size: 15px; color: var(--ink); padding: 12px; border-radius: 12px; border: 1.5px solid var(--line, #0002); background: var(--field, #fff); resize: vertical; }
+.set-switch:has(input:disabled) { cursor: default; opacity: 0.6; }

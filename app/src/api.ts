@@ -81,6 +81,10 @@ export interface ApiSeller {
   onboarding_completed: boolean;
   /** Shown in AQUENORA's shopping search. */
   marketplace_listed?: boolean;
+  /** Products sent to Google Shopping's free listings. */
+  google_shopping?: boolean;
+  /** The shop's returns policy in the seller's words (null = AQUENORA's default). */
+  returns_policy?: string | null;
   /** The seller turned off the Monday "How your shop did" email. */
   weekly_report_off?: boolean;
   /** Anti-scam check by AQUENORA: only verified sellers can take payments. */
@@ -484,7 +488,7 @@ export function sellerIdFromToken(token: string): string {
 const PUBLISHABLE_KEY: string = import.meta.env.VITE_MEDUSA_PUBLISHABLE_KEY ?? '';
 
 export interface PublicStore {
-  store: Pick<ApiSeller, 'id' | 'name' | 'handle' | 'category' | 'country_code' | 'city' | 'size_guide' | 'currency_code' | 'sells_abroad' | 'theme' | 'accent' | 'font' | 'announcement' | 'design' | 'collections'> & { show_badge?: boolean; pickup?: unknown; accepts_payments?: boolean; pay_direct?: boolean; service_fee_percent?: number; verified?: boolean; top_seller?: boolean; bookings?: boolean; rating?: { average: number; count: number }; shipping?: { ships_from: string | null; options: unknown[]; excluded?: string[]; cutoff?: string | null } };
+  store: Pick<ApiSeller, 'id' | 'name' | 'handle' | 'category' | 'country_code' | 'city' | 'size_guide' | 'returns_policy' | 'currency_code' | 'sells_abroad' | 'theme' | 'accent' | 'font' | 'announcement' | 'design' | 'collections'> & { show_badge?: boolean; pickup?: unknown; accepts_payments?: boolean; pay_direct?: boolean; service_fee_percent?: number; verified?: boolean; top_seller?: boolean; bookings?: boolean; rating?: { average: number; count: number }; shipping?: { ships_from: string | null; options: unknown[]; excluded?: string[]; cutoff?: string | null } };
   products: ApiProduct[];
 }
 

@@ -72,6 +72,32 @@ medusaIntegrationTestRunner({
       expect(data.products[0].handle).toEqual(expect.any(String))
     })
 
+    it("Google Shopping feed: products of shops in search, unless the seller turns Google off; returns policy on the store", async () => {
+      const opts = await store()
+      const ready = await seller("gs@example.com", "Feed Shop")
+      await ready.canPay()
+      await ready.product("Indigo kimono")
+      const unpaid = await seller("gs-unpaid@example.com", "Unpaid Feed Shop")
+      await unpaid.product("Kente scarf")
+      const feed = (await api.get("/store/google-shopping?country=NG", opts)).data
+      expect(feed.items.map((i: { title: string }) => i.title)).toEqual(["Indigo kimono"])
+      expect(feed.items[0]).toMatchObject({
+        link: expect.stringMatching(/^https:\/\/feedshop\.aquenora\.com\/p\//),
+        price: expect.stringMatching(/^\d+\.\d{2} NGN$/),
+        brand: "Feed Shop",
+        availability: "in_stock",
+        external_seller_id: expect.stringMatching(/^sel_/),
+      })
+      expect((await api.get("/store/google-shopping", opts)).data.countries).toEqual([{ country: "NG", products: 1 }])
+      expect((await api.get("/store/google-shopping?country=GH", opts)).data.items).toEqual([])
+      // The seller's switch and returns policy.
+      const me = (await api.post("/sellers/me", { google_shopping: false, returns_policy: "  Returns within 7 days.  " }, { headers: ready.headers })).data.seller
+      expect(me).toMatchObject({ google_shopping: false, returns_policy: "Returns within 7 days." })
+      expect((await api.get("/store/google-shopping?country=NG", opts)).data.items).toEqual([])
+      expect((await api.get("/store/sellers/feedshop", opts)).data.store.returns_policy).toBe("Returns within 7 days.")
+      expect((await api.post("/sellers/me", { returns_policy: "" }, { headers: ready.headers })).data.seller.returns_policy).toBeNull()
+    })
+
     it("products in other categories: a grocery store's bedsheets show under Home → Bedding", async () => {
       const opts = await store()
       const shop = await seller("anita@example.com", "Grocery Store", "Food & drinks")

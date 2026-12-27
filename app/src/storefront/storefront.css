@@ -412,6 +412,11 @@
 .pv-nav button:disabled { opacity: .3; }
 .pv-action { margin-top: 14px; border: 0; border-radius: 999px; padding: 12px 28px; font: inherit; font-weight: 700; cursor: pointer; }
 
+/* Returns and refunds (above the footer) */
+.sp-returns { max-width: 1100px; width: calc(100% - 40px); margin: 18px auto 0; box-sizing: border-box; border: 1px solid; border-radius: 14px; padding: 12px 16px; font-size: 14px; }
+.sp-returns summary { font-weight: 700; cursor: pointer; }
+.sp-returns-text { white-space: pre-line; line-height: 1.55; margin: 10px 0; }
+.sp-returns a { font-weight: 600; font-size: 13px; }
 /* Paying the provider directly (outside the payout countries) */
 .bf-held { text-align: left; } .bf-held h2 { text-align: left; } .bf-held .bf-tick { margin: 8px 0 4px; background: #fff4e5; color: #7a4300; font-size: 30px; }
 .bf-direct { display: grid; gap: 12px; text-align: left; }
