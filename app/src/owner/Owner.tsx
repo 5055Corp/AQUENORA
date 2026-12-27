@@ -57,6 +57,7 @@ export function OwnerArea({ onSignedOut, onShopperView }: { onSignedOut: () => v
         {tab === 'overview' && <OverviewTab onTodo={() => setTab('todo')} say={say} />}
         {tab === 'todo' && <TodoTab say={say} />}
         {tab === 'sellers' && <SellersTab say={say} />}
+        <AdminEmail say={say} />
         <button type="button" className="ow-signout" onClick={signOut}>Sign out</button>
       </main>
       {flash && <div className="toast" role="status">{flash}</div>}
@@ -738,5 +739,42 @@ function SellerItem({ s, say, onChange }: { s: OwnerSeller; say: (m: string) => 
         </div>
       )}
     </article>
+  );
+}
+
+/** "Admin login email": change the email this admin signs in with (no invites needed). */
+function AdminEmail({ say }: { say: (m: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    if (!/^\S+@\S+\.\S+$/.test(email.trim())) return setError('Enter a valid email address.');
+    if (!password) return setError('Enter your current password.');
+    if (!LIVE) { setOpen(false); say('Demo: admin email changed'); return; }
+    setBusy(true);
+    try {
+      const r = await ownerApi.changeEmail(email.trim(), password);
+      setOpen(false); setEmail(''); setPassword(''); setError('');
+      say(`Admin login email is now ${r.email}`);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not change it. Please try again.');
+    }
+    setBusy(false);
+  };
+  if (!open) return <button type="button" className="ow-act ow-email-open" onClick={() => setOpen(true)}>Change admin login email</button>;
+  return (
+    <section className="ow-card ow-email" aria-label="Admin login email">
+      <h2 className="ow-h">Admin login email</h2>
+      <p className="ow-muted">The new email is saved in small letters. Use it with the same password, here, in the app and on the full admin.</p>
+      <input className="field ow-text" type="email" inputMode="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="New email" value={email} onChange={e => { setEmail(e.target.value); setError(''); }} />
+      <input className="field ow-text" type="password" autoComplete="current-password" placeholder="Current password" value={password} onChange={e => { setPassword(e.target.value); setError(''); }} />
+      {error && <p className="field-error" role="alert">{error}</p>}
+      <div className="ow-actions-row">
+        <button type="button" className="ow-act" onClick={() => { setOpen(false); setError(''); }}>Cancel</button>
+        <button type="button" className="ow-act ow-go" disabled={busy} onClick={save}>{busy ? 'Saving…' : 'Change email'}</button>
+      </div>
+    </section>
   );
 }
