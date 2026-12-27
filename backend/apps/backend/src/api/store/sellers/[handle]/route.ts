@@ -1,7 +1,7 @@
 import { topSellerIds } from "../../../../lib/top-seller"
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/utils"
-import { paymentsBlocker } from "../../../../lib/checkout"
+import { directPayDetails, paymentsBlocker } from "../../../../lib/checkout"
 import { homeCountry, type Shipping } from "../../../../modules/seller/shipping"
 import { resolvePlan } from "../../../../lib/plans"
 import { SELLER_MODULE } from "../../../../modules/seller"
@@ -38,6 +38,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
       "paystack_subaccount_code",
       "verification_status",
       "suspended_at",
+      "direct_pay",
       "collections",
       "booking_settings",
       "shipping",
@@ -53,7 +54,8 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
     throw new MedusaError(MedusaError.Types.NOT_FOUND, `No store at ${req.params.handle}.aquenora.com`)
   }
 
-  const { products, trial_ends_at, pro_paid_until, paystack_subaccount_code, verification_status, suspended_at, shipping, booking_settings, ...store } = seller as typeof seller & {
+  const { products, trial_ends_at, pro_paid_until, paystack_subaccount_code, verification_status, suspended_at, shipping, booking_settings, direct_pay, ...store } = seller as typeof seller & {
+    direct_pay?: { enabled?: boolean; details?: string } | null
     booking_settings?: { enabled?: boolean } | null
     suspended_at?: string | Date | null
     trial_ends_at?: string | null
@@ -73,6 +75,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
   const rating = summarize(ratings as { rating: number | null }[])
   const plan = await resolvePlan(req.scope, { trial_ends_at, pro_paid_until })
   const pickup = (store as unknown as { pickup?: { enabled?: boolean } | null }).pickup
+  const payDirect = directPayDetails({ country_code: store.country_code, verification_status, direct_pay })
   res.json({
     store: {
       ...store,
@@ -92,7 +95,9 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
         excluded: shipping?.excluded ?? [],
         cutoff: shipping?.cutoff ?? null,
       },
-      accepts_payments: paymentsBlocker({ country_code: store.country_code, paystack_subaccount_code, verification_status }) === null,
+      accepts_payments: paymentsBlocker({ country_code: store.country_code, paystack_subaccount_code, verification_status }) === null || !!payDirect,
+      // Outside the payout countries: buyers pay the shop directly (details are shown after the order is placed).
+      pay_direct: !!payDirect && paymentsBlocker({ country_code: store.country_code, paystack_subaccount_code, verification_status }) !== null,
       verified: verification_status === "verified",
       // Service providers: the store shows "Book an appointment" (details from /store/sellers/:handle/booking).
       bookings: !!booking_settings?.enabled && (await req.scope.resolve<SellerModuleService>(SELLER_MODULE).listBookingServices({ seller_id: store.id, active: true }, { take: 1, select: ["id"] })).length > 0,

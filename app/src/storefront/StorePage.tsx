@@ -4,7 +4,7 @@ import { IOS_APP } from '../native';
 import { DEMO_REVIEWS, ReviewInvitePage, ShopReviews, Stars, summarize } from './Reviews';
 import { ApiError, reviewApi, type PublicReview, isOwnDomain, fetchHandleForDomain, fetchPublicStore, LIVE, RESERVED_SUBDOMAINS, startCheckout, STORE_DOMAIN, verifyPayment, type PaymentResult, type AppliedDiscount } from '../api';
 import { checkCode, DiscountBox, forgetCode } from './Discount';
-import { COUNTRIES } from '../data';
+import { COUNTRIES, PAYOUT_COUNTRIES } from '../data';
 import * as persist from '../persist';
 import { ACCENT_KEYS, demoProducts, initialState, usdConverter } from '../state';
 import { cardTextOf, designFromLegacy, normalizeDesign, STORE_FONTS, type StoreDesign } from '../design';
@@ -73,6 +73,10 @@ export interface StoreData {
   acceptsPayments: boolean;
   /** AQUENORA's service fee (%), added on top of the items at checkout. */
   serviceFeePercent: number;
+  /** Outside the payout countries: the buyer places the order, then pays the shop directly. */
+  payDirect?: boolean;
+  /** Demo store: the seller's payment details (live stores send them once the order is placed). */
+  demoPayTo?: string;
   /** AQUENORA has verified the seller. */
   verified: boolean;
   /** Collections inside the store, shown as tabs. */
@@ -127,7 +131,9 @@ function demoStore(): StoreData {
     showBadge: true,
     pickup: offered(s.pickup),
     acceptsPayments: true,
-    serviceFeePercent: 3,
+    ...(!PAYOUT_COUNTRIES.includes(country.id) && s.directPay?.enabled && s.directPay.details.trim()
+      ? { payDirect: true, demoPayTo: s.directPay.details.trim(), serviceFeePercent: 0 }
+      : { serviceFeePercent: 3 }),
     verified: true,
     collections: s.collections ?? [],
     shipping: normalizeShipping(s.shipping),
@@ -174,7 +180,8 @@ export async function liveStore(handle: string): Promise<StoreData> {
     showBadge: store.show_badge !== false,
     pickup: offered(store.pickup),
     acceptsPayments: store.accepts_payments === true,
-    serviceFeePercent: store.service_fee_percent ?? 3,
+    serviceFeePercent: store.pay_direct ? 0 : store.service_fee_percent ?? 3,
+    payDirect: store.pay_direct === true,
     verified: store.verified === true,
     bookings: store.bookings === true,
     rating: store.rating ?? { average: 0, count: 0 },
@@ -316,7 +323,7 @@ function checkBuyer(b: Buyer, pickup: boolean): Partial<Record<keyof Buyer, stri
 /** What happened to a payment, after Paystack sent the buyer back (?reference=...). */
 type Paid =
   | { kind: 'checking' }
-  | { kind: 'paid'; orderNo: number | string; total: number; pickup: boolean; digital?: boolean; downloads?: boolean; items: { title: string; quantity: number }[]; shipping?: { name: string; price: number } | null; discount?: AppliedDiscount | null; serviceFee?: number | null; trackToken?: string }
+  | { kind: 'paid'; orderNo: number | string; total: number; pickup: boolean; digital?: boolean; downloads?: boolean; items: { title: string; quantity: number }[]; shipping?: { name: string; price: number } | null; discount?: AppliedDiscount | null; serviceFee?: number | null; trackToken?: string; payTo?: string }
   | { kind: 'pending' | 'failed' | 'error'; message: string; reference: string };
 
 function useWidth() {
@@ -680,7 +687,7 @@ export function Store({ data, embedded }: { data: StoreData; embedded?: Embedded
     if (!LIVE) {
       // Demo: no real payment. Show what the buyer would see afterwards.
       window.setTimeout(() => {
-        setPaid({ kind: 'paid', orderNo: 1044, total, pickup: how === 'pickup', digital: how === 'digital', downloads: lines.some(l => l.digital), items: lines.map(l => ({ title: l.label, quantity: l.qty })), shipping: chosen ? { name: chosen.name, price: chosen.price } : null, discount, serviceFee, trackToken: lines.some(l => l.digital) ? 'demo-digital' : 'demo' });
+        setPaid({ kind: 'paid', orderNo: 1044, total, pickup: how === 'pickup', digital: how === 'digital', downloads: lines.some(l => l.digital), items: lines.map(l => ({ title: l.label, quantity: l.qty })), shipping: chosen ? { name: chosen.name, price: chosen.price } : null, discount, serviceFee, trackToken: lines.some(l => l.digital) ? 'demo-digital' : 'demo', ...(data.payDirect ? { payTo: data.demoPayTo } : {}) });
         setBag({});
         setDiscount(null);
         forgetCode(data.handle);
@@ -695,7 +702,7 @@ export function Store({ data, embedded }: { data: StoreData; embedded?: Embedded
       back.hash = '';
       const shop = embedded ? (STORE_DOMAIN ? null : data.handle) : new URLSearchParams(window.location.search).get('shop');
       if (shop) back.searchParams.set('shop', shop);
-      const { authorization_url } = await startCheckout(data.handle, {
+      const started = await startCheckout(data.handle, {
         email: buyer.email.trim(),
         name: buyer.name.trim(),
         phone: buyer.phone.trim(),
@@ -721,7 +728,17 @@ export function Store({ data, embedded }: { data: StoreData; embedded?: Embedded
           ...(l.note ? { note: l.note } : {}),
         })),
       });
-      window.location.assign(authorization_url);
+      if (started.direct) {
+        // Pay the shop directly: the order is placed; show how to pay.
+        setPaid({ kind: 'paid', orderNo: started.order.display_id, total: started.amount, pickup: how === 'pickup', items: lines.map(l => ({ title: l.label, quantity: l.qty })), shipping: chosen ? { name: chosen.name, price: chosen.price } : null, discount, serviceFee: null, trackToken: started.track_token, payTo: started.pay_to });
+        setBag({});
+        setDiscount(null);
+        forgetCode(data.handle);
+        setOpen(false);
+        setPaying(false);
+        return;
+      }
+      window.location.assign(started.authorization_url);
     } catch (e) {
       setPaying(false);
       setPayError(e instanceof Error ? e.message : 'Could not start the payment. Please try again.');
@@ -842,7 +859,35 @@ export function Store({ data, embedded }: { data: StoreData; embedded?: Embedded
         <div className="sp-overlay sp-center">
           <div className="sp-receipt" role="dialog" aria-modal="true" aria-labelledby="sp-receipt-title" style={{ background: d.colors.card, color: cardInk }}>
             {paid.kind === 'checking' && <p role="status" id="sp-receipt-title">Checking your payment…</p>}
-            {paid.kind === 'paid' && (
+            {paid.kind === 'paid' && paid.payTo && (
+              <>
+                <div className="sp-tick" style={{ background: d.colors.accent, color: d.colors.accent_text }} aria-hidden="true">✓</div>
+                <h2 id="sp-receipt-title">Order #{paid.orderNo} placed. One step left</h2>
+                <p className="sp-pick-note">Send <b>{fmt(paid.total)}</b> to {data.name}:</p>
+                <div className="sp-payto">{paid.payTo}</div>
+                <button type="button" className="sp-copy" style={{ color: cardInk }} onClick={() => navigator.clipboard?.writeText(paid.payTo!).catch(() => {})}>Copy details</button>
+                <p className="sp-pick-note">Use <b>Order {paid.orderNo}</b> as the reference. {data.name} will confirm when the money arrives, then get your order ready. We've emailed you these details too.</p>
+                <ul className="sp-receipt-items">
+                  {paid.items.map((i, n) => <li key={n}>{i.title}{i.quantity > 1 ? ` ×${i.quantity}` : ''}</li>)}
+                </ul>
+                {paid.shipping && <div className="sp-total sp-total-sub"><span>{paid.shipping.name}</span><span>{fmt(paid.shipping.price)}</span></div>}
+                <div className="sp-total"><span>To pay</span><span>{fmt(paid.total)}</span></div>
+                {data.design.social.whatsapp && (
+                  <a className="sp-wa" href={`https://wa.me/${data.design.social.whatsapp}?text=${encodeURIComponent(`Hi ${data.name}, I placed order #${paid.orderNo} and I'm sending the payment now`)}`} target="_blank" rel="noreferrer">
+                    Tell {data.name} on WhatsApp
+                  </a>
+                )}
+                {paid.trackToken && !embedded && (
+                  <button type="button" className="sp-checkout" style={{ background: d.colors.accent, color: d.colors.accent_text, opacity: 1 }} onClick={() => { openTracking(paid.trackToken!); setPaid(null); }}>
+                    Track my order
+                  </button>
+                )}
+                <button type="button" className={paid.trackToken && !embedded ? 'sp-back' : 'sp-checkout'} style={paid.trackToken && !embedded ? { color: cardInk } : { background: d.colors.accent, color: d.colors.accent_text, opacity: 1 }} onClick={() => setPaid(null)}>
+                  Keep shopping
+                </button>
+              </>
+            )}
+            {paid.kind === 'paid' && !paid.payTo && (
               <>
                 <div className="sp-tick" style={{ background: d.colors.accent, color: d.colors.accent_text }} aria-hidden="true">✓</div>
                 <h2 id="sp-receipt-title">Thank you! Order #{paid.orderNo} is paid</h2>
@@ -1048,11 +1093,11 @@ export function Store({ data, embedded }: { data: StoreData; embedded?: Embedded
                 </label>
                 {payError && <div className="sp-pay-error" role="alert">{payError}</div>}
                 <button type="submit" className="sp-checkout sp-pay" disabled={paying || !!blocked} style={{ background: d.colors.accent, color: d.colors.accent_text }}>
-                  {paying ? 'Opening Paystack…' : `Pay ${fmt(total)}`}
+                  {data.payDirect ? (paying ? 'Placing your order…' : `Place order · ${fmt(total)}`) : paying ? 'Opening Paystack…' : `Pay ${fmt(total)}`}
                 </button>
                 <p className="sp-soon">
-                  {LIVE ? 'You pay securely on Paystack: card, bank transfer or USSD.' : 'Demo store: no real payment is taken.'}{serviceFee > 0 ? ` The service fee keeps AQUENORA running; ${data.name} gets its full price.` : ''}
-                  {foreign ? ` You're charged in ${country.curName} (${fmt(total)}, about ${show(total)}); your bank converts it.` : ''}
+                  {data.payDirect ? `Next, you'll see ${data.name}'s bank or mobile money details and pay them directly.` : LIVE ? 'You pay securely on Paystack: card, bank transfer or USSD.' : 'Demo store: no real payment is taken.'}{serviceFee > 0 ? ` The service fee keeps AQUENORA running; ${data.name} gets its full price.` : ''}
+                  {foreign ? (data.payDirect ? ` You'll send ${fmt(total)} in ${country.curName} (about ${show(total)}).` : ` You're charged in ${country.curName} (${fmt(total)}, about ${show(total)}); your bank converts it.`) : ''}
                 </p>
                 <button type="button" className="sp-back" style={{ color: cardInk }} onClick={() => setStage('bag')}>← Back to bag</button>
               </form>

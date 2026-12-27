@@ -1364,3 +1364,15 @@ button.ob-photo { width: 100%; cursor: pointer; font: inherit; font-family: var(
 .mcal-cell.today b { background: #0A0612; color: #fff; border-radius: 999px; align-self: flex-start; padding: 0 6px; }
 .mcal-cell i { font-style: normal; font-size: 9px; line-height: 1.25; border-left: 2px solid; border-radius: 4px; padding: 1px 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink); }
 .mcal-cell small { font-size: 9px; color: var(--muted-2); padding-left: 2px; }
+
+/* Pay the shop directly: order pills, buyer's payment box. */
+.pill-await { background: #fdf1dc; color: #8a5a00; }
+.pill-direct { background: #e4f2e8; color: #1e6b34; }
+.sp-payto { white-space: pre-line; background: rgba(91, 33, 182, .08); border-radius: 14px; padding: 14px 16px; font-size: 15px; line-height: 1.5; font-weight: 600; margin: 4px 0 6px; text-align: left; }
+.sp-copy { background: none; border: 0; font: inherit; font-size: 13px; font-weight: 700; text-decoration: underline; cursor: pointer; padding: 0 0 8px; }
+.dp-text { box-sizing: border-box; width: 100%; min-height: 120px; resize: vertical; font: inherit; font-size: 15px; line-height: 1.5; padding: 12px 14px; }
+.dp-form { display: grid; gap: 8px; }
+.dp-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.dp-saved { margin-top: 12px; }
+.dp-toggle { display: flex; gap: 10px; align-items: center; font-weight: 600; font-size: 14px; margin: 10px 0 4px; }
+.dp-toggle input { width: 20px; height: 20px; accent-color: var(--accent, #5B21B6); }

@@ -114,6 +114,8 @@ export interface Order {
   /** Currency the buyer saw prices in, e.g. "CAD". */
   displayCurrency?: string | null;
   items?: { title: string; quantity: number; unit_price: number; options?: { name: string; value: string }[]; note?: string | null }[];
+  /** Paid directly to the seller: "awaiting" until they mark it paid. */
+  directPay?: 'awaiting' | 'received' | null;
 }
 
 export const ORDERS: Order[] = [

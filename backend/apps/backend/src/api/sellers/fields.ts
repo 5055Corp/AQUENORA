@@ -9,6 +9,7 @@ export const SELLER_FIELDS = [
   "city",
   "size_guide",
   "rate_card",
+  "direct_pay",
   "currency_code",
   "sells_abroad",
   "paystack_subaccount_code",
@@ -123,6 +124,8 @@ export function toSellerOrder(raw: unknown) {
         }
       : null,
     display_currency: typeof o.metadata?.display_currency === "string" ? o.metadata.display_currency : null,
+    // Paid directly to the seller (outside the payout countries): "awaiting" until they mark it paid.
+    direct_pay: o.metadata?.payment_method === "direct" ? (o.metadata?.direct_pay_status === "received" ? "received" : "awaiting") : null,
   }
 }
 

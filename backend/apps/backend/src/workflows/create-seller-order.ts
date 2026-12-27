@@ -42,6 +42,8 @@ export type CreateSellerOrderInput = {
     /** The buyer paid AQUENORA's fee on top: the seller's share isn't reduced by it. */
     fee_on_top?: boolean
   }
+  /** The buyer pays the seller directly (outside the payout countries): no fees, "waiting for payment". */
+  direct_pay?: { reference: string }
   /** unit_price: the price shown at checkout (defaults to the product's current price). */
   items: {
     product_id: string
@@ -172,7 +174,7 @@ export const createSellerOrderWorkflow = createWorkflow(
     const seller = transform({ sellers }, ({ sellers }) => sellers[0] as unknown as SellerWithProducts)
     checkSellerOrderItemsStep({ seller, items: input.items, fulfillment: input.fulfillment })
     const planRate = sellerCommissionRateStep({ seller })
-    const commissionRate = transform({ input, planRate }, ({ input, planRate }) => input.payment?.commission_rate ?? planRate)
+    const commissionRate = transform({ input, planRate }, ({ input, planRate }) => input.direct_pay ? 0 : input.payment?.commission_rate ?? planRate)
 
     const orderData = transform({ input, seller, commissionRate }, ({ input, seller, commissionRate }) => {
       const products = new Map(seller.products.filter(Boolean).map((p) => [p.id, p]))
@@ -212,6 +214,9 @@ export const createSellerOrderWorkflow = createWorkflow(
                   platform_fee: input.payment.platform_fee,
                   ...(input.payment.fee_on_top ? { fee_paid_by: "buyer" } : {}),
                 }
+              : {}),
+            ...(input.direct_pay
+              ? { payment_method: "direct", direct_pay_status: "awaiting", direct_reference: input.direct_pay.reference, payment_fee: 0, platform_fee: 0 }
               : {}),
           },
           items: input.items.map((i) => {

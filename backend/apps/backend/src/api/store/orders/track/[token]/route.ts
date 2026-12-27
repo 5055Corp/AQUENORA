@@ -13,7 +13,7 @@ type Raw = {
   metadata: Record<string, unknown> | null
   shipping_address?: { city?: string | null; province?: string | null; country_code?: string | null } | null
   items?: ({ title: string; quantity: unknown; unit_price: unknown; metadata?: Record<string, unknown> | null } | null)[] | null
-  seller?: { name: string; handle: string; design?: { social?: { whatsapp?: string } } | null; pickup?: { address?: string; area?: string } | null } | null
+  seller?: { name: string; handle: string; design?: { social?: { whatsapp?: string } } | null; pickup?: { address?: string; area?: string } | null; direct_pay?: { details?: string } | null } | null
 }
 
 /**
@@ -32,7 +32,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
       "id", "display_id", "created_at", "status", "currency_code", "metadata",
       "shipping_address.city", "shipping_address.province", "shipping_address.country_code",
       "items.title", "items.quantity", "items.unit_price", "items.metadata",
-      "seller.name", "seller.handle", "seller.design", "seller.pickup",
+      "seller.name", "seller.handle", "seller.design", "seller.pickup", "seller.direct_pay",
     ],
     filters: { id },
   })
@@ -71,6 +71,13 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
       // Area only, never the street address.
       place: pickup ? null : [o.shipping_address?.city, o.shipping_address?.province].filter(Boolean).join(", ") || null,
       pickup_address: pickup ? [o.seller?.pickup?.address, o.seller?.pickup?.area].filter(Boolean).join(", ") || null : null,
+      // Paid directly to the shop: its payment details stay on this page until the shop confirms the money arrived.
+      pay_direct:
+        meta.payment_method === "direct"
+          ? meta.direct_pay_status === "received"
+            ? { status: "received" as const, details: null }
+            : { status: "awaiting" as const, details: o.status === "canceled" ? null : (o.seller?.direct_pay?.details ?? null) }
+          : null,
     },
     // Digital products: files to download (with how many downloads are left) and links.
     downloads: downloads.files.length || downloads.links.length ? { ...downloads, files: downloads.files.map((f) => ({ ...f, url: downloadUrl(o.id, f.id) })) } : null,

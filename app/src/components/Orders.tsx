@@ -10,7 +10,7 @@ import { OrderProblem } from './OrderProblem';
 import { Bookings } from './Bookings';
 
 export function Orders() {
-  const { s, set, fmt, fromUsd, advanceOrder, h1Size, shipping } = useStore();
+  const { s, set, fmt, fromUsd, advanceOrder, directPayment, h1Size, shipping } = useStore();
   const shown = s.orders.filter(o => matchesFilter(o, s.filter));
   const [sheet, setSheet] = useState<Order | null>(null);
   const orderPdf = useOrderPdf();
@@ -72,6 +72,7 @@ export function Orders() {
           const step = nextStep(o);
           const problem = s.disputes.find(d => d.order_id === o.id);
           const urgent = problem && problem.status !== 'resolved';
+          const awaiting = o.directPay === 'awaiting' && o.status !== 'canceled';
           return (
             <article key={o.id} className={'card order' + (urgent ? ' order-problem' : '')}>
               <div className="order-top">
@@ -88,9 +89,17 @@ export function Orders() {
               </div>
               <div className="order-bottom">
                 <span className="order-pills">
-                  <span className="pill" style={{ background: st.bg, color: st.color }}>{st.label}</span>
+                  {!awaiting && <span className="pill" style={{ background: st.bg, color: st.color }}>{st.label}</span>}
                   {o.fulfillment === 'pickup' && <span className="pill pill-pickup">Pickup</span>}
+                  {awaiting && <span className="pill pill-await">Waiting for payment</span>}
+                  {o.directPay === 'received' && <span className="pill pill-direct">Paid to you directly</span>}
                 </span>
+                {awaiting ? (
+                <span className="order-pills">
+                  <button type="button" className="btn-sm ship-form-btn" onClick={() => { if (window.confirm(`Cancel order from ${o.name}? Use this only if the money never came. The items go back into stock.`)) directPayment(o.id, 'not-paid'); }}>Not paid</button>
+                  <button type="button" className="btn-dark btn-sm" onClick={() => directPayment(o.id, 'paid')}>Mark as paid</button>
+                </span>
+                ) : (
                 <span className="order-pills">
                   {o.fulfillment !== 'pickup' && o.status !== 'canceled' && (shipping.form?.ready && o.status === 'new' ? (
                     <button type="button" className="btn-sm ship-form-btn" onClick={() => orderPdf(o)}>📄 Shipping form PDF</button>
@@ -101,6 +110,7 @@ export function Orders() {
                     <button type="button" className="btn-dark btn-sm" onClick={() => advanceOrder(o.id)}>{step.action}</button>
                   )}
                 </span>
+                )}
               </div>
               {problem && <OrderProblem d={problem} total={o.amount ?? fromUsd(o.usd)} />}
             </article>
