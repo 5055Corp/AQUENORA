@@ -1,6 +1,8 @@
 import type { AuthenticatedMedusaRequest, MedusaResponse } from "@medusajs/framework/http"
-import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
+import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/utils"
 import { removeCustomHostname } from "../../../lib/cloudflare"
+import { LIVE_ORIGINS } from "../../../lib/shipbubble"
+import { homeCountry } from "../../../modules/seller/shipping"
 import { deleteSellerAccountWorkflow } from "../../../workflows/delete-seller-account"
 import { updateSellerWorkflow } from "../../../workflows/update-seller"
 import { SELLER_FIELDS } from "../fields"
@@ -33,6 +35,13 @@ export async function POST(req: AuthenticatedMedusaRequest<UpdateSellerBody>, re
     const current = (await req.scope.resolve<SellerModuleService>(SELLER_MODULE).retrieveSeller(req.auth_context.actor_id)) as unknown as { booking_settings?: { calendar_key?: string } | null }
     const key = current.booking_settings?.calendar_key
     changes.booking_settings = { ...req.validatedBody.booking_settings, ...(key ? { calendar_key: key } : {}) }
+  }
+  if (req.validatedBody.shipping?.live?.enabled) {
+    // Live courier prices pick parcels up in Nigeria, and are paid with the order online.
+    const current = (await req.scope.resolve<SellerModuleService>(SELLER_MODULE).retrieveSeller(req.auth_context.actor_id)) as unknown as { country_code: string }
+    if (!LIVE_ORIGINS.has(homeCountry({ country_code: current.country_code, shipping: req.validatedBody.shipping }) ?? "")) {
+      throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "Live courier prices are only for shops that ship from Nigeria for now.")
+    }
   }
   await updateSellerWorkflow(req.scope).run({
     input: { id: req.auth_context.actor_id, data: changes },

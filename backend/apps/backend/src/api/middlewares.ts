@@ -27,6 +27,7 @@ import {
   ModerateReviewSchema,
   ProductSuggestionSchema,
   CheckoutSchema,
+  LiveQuotesSchema,
   CreateDiscountSchema,
   UpdateDiscountSchema,
   PreviewDiscountSchema,
@@ -461,6 +462,23 @@ export default defineMiddlewares({
       methods: ["POST"],
       matcher: "/store/sellers/:handle/checkout",
       middlewares: [validateAndTransformBody(CheckoutSchema)],
+    },
+    {
+      methods: ["POST"],
+      matcher: "/store/sellers/:handle/shipping/quotes",
+      middlewares: [validateAndTransformBody(LiveQuotesSchema)],
+    },
+    {
+      methods: ["POST"],
+      matcher: "/sellers/me/orders/:id/book-courier",
+      middlewares: [sellerAuth],
+    },
+    {
+      // Shipbubble signs the exact bytes it sends, so keep the raw body for the signature check.
+      methods: ["POST"],
+      matcher: "/shipbubble/webhook",
+      bodyParser: { preserveRawBody: true },
+      middlewares: [],
     },
     {
       methods: ["POST"],

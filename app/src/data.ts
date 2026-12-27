@@ -118,6 +118,8 @@ export interface Order {
   directPay?: 'awaiting' | 'received' | null;
   /** The courier and waybill number, once the seller adds them. */
   tracking?: import('./api').OrderTracking | null;
+  /** Delivery paid with a live courier price: "Book pickup" until it's booked. */
+  courierBooking?: import('./api').CourierBooking | null;
 }
 
 export const ORDERS: Order[] = [

@@ -25,7 +25,16 @@ export type CreateSellerOrderInput = {
   /** Delivery country, ISO code (e.g. "CA"). */
   country?: string
   /** The delivery option the buyer chose (price in the seller's currency). */
-  shipping?: { id: string; carrier: string; name: string; price: number; days: string }
+  shipping?: {
+    id: string
+    carrier: string
+    name: string
+    price: number
+    days: string
+    weight_kg?: number
+    /** A live courier price (Shipbubble): books the courier from the order. */
+    live?: { request_token: string; courier_id: string; service_code: string }
+  }
   /** Currency the buyer saw prices in. */
   display_currency?: string
   /** A shop discount code: money off the items. */

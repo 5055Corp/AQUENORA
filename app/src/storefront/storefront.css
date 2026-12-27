@@ -81,6 +81,10 @@
 .sp-ful-opt { display: flex; align-items: flex-start; gap: 10px; border: 2px solid; border-radius: 12px; padding: 12px; cursor: pointer; }
 .sp-ful-opt input { width: 18px; height: 18px; margin: 2px 0 0; flex-shrink: 0; }
 .sp-ful-opt span { display: flex; flex-direction: column; gap: 2px; }
+.sp-live { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 2px; }
+.sp-live-btn { font: inherit; font-weight: 600; font-size: 14px; background: transparent; border: 1.5px dashed; border-radius: 12px; padding: 11px 12px; cursor: pointer; text-align: left; }
+.sp-live-btn:disabled { opacity: .6; cursor: default; }
+.sp-live small { font-size: 12px; opacity: .7; }
 .sp-ful-opt b { font-size: 15px; }
 .sp-ful-opt small { font-size: 13px; opacity: 0.75; line-height: 1.4; }
 .sp-pick { display: flex; flex-direction: column; gap: 6px; padding: 4px 2px 0; }

@@ -321,7 +321,11 @@ export interface ApiOrder {
   direct_pay?: 'awaiting' | 'received' | null;
   /** The courier and waybill number, once added. */
   tracking?: OrderTracking | null;
+  /** Delivery paid with a live courier price: the seller books the pickup ("to_book"), then it's booked. */
+  courier_booking?: CourierBooking | null;
 }
+
+export interface CourierBooking { status: 'to_book' | 'booked'; shipment_status: string | null }
 
 /** A parcel's courier and waybill number; url = the courier's own tracking page, when there is one. */
 export interface OrderTracking {
@@ -525,7 +529,7 @@ export function sellerIdFromToken(token: string): string {
 const PUBLISHABLE_KEY: string = import.meta.env.VITE_MEDUSA_PUBLISHABLE_KEY ?? '';
 
 export interface PublicStore {
-  store: Pick<ApiSeller, 'id' | 'name' | 'handle' | 'category' | 'country_code' | 'city' | 'size_guide' | 'returns_policy' | 'currency_code' | 'sells_abroad' | 'theme' | 'accent' | 'font' | 'announcement' | 'design' | 'collections'> & { show_badge?: boolean; pickup?: unknown; accepts_payments?: boolean; pay_direct?: boolean; service_fee_percent?: number; verified?: boolean; top_seller?: boolean; bookings?: boolean; rating?: { average: number; count: number }; shipping?: { ships_from: string | null; options: unknown[]; excluded?: string[]; cutoff?: string | null; parcel_kg?: number | null } };
+  store: Pick<ApiSeller, 'id' | 'name' | 'handle' | 'category' | 'country_code' | 'city' | 'size_guide' | 'returns_policy' | 'currency_code' | 'sells_abroad' | 'theme' | 'accent' | 'font' | 'announcement' | 'design' | 'collections'> & { show_badge?: boolean; pickup?: unknown; accepts_payments?: boolean; pay_direct?: boolean; service_fee_percent?: number; verified?: boolean; top_seller?: boolean; bookings?: boolean; rating?: { average: number; count: number }; shipping?: { ships_from: string | null; options: unknown[]; excluded?: string[]; cutoff?: string | null; parcel_kg?: number | null; live?: boolean } };
   products: ApiProduct[];
 }
 
@@ -755,6 +759,8 @@ export interface CheckoutRequest {
   postal_code?: string;
   country?: string;
   shipping_option_id?: string;
+  /** A live courier price chosen instead (from fetchDeliveryQuotes). */
+  shipping_quote?: string;
   display_currency?: string;
   marketing_opt_in: boolean;
   /** A shop discount code (checked again by the server). */
@@ -798,6 +804,13 @@ export const submitInterview = (body: {
 /** Starts paying: returns Paystack's payment page to send the buyer to. */
 export const startCheckout = (handle: string, body: CheckoutRequest) =>
   storePost<{ reference: string; authorization_url: string; direct?: undefined } | DirectOrder>(`/store/sellers/${encodeURIComponent(handle)}/checkout`, body);
+
+/** A courier's live price for the buyer's address; quote goes back with the checkout. */
+export interface DeliveryQuote { name: string; price: number; days: string; quote: string }
+
+/** "Get delivery prices": couriers' live prices for this address and bag (shops with live courier prices). */
+export const fetchDeliveryQuotes = (handle: string, body: { name: string; email: string; phone: string; address: string; city: string; region?: string; country: string; items: { product_id: string; quantity: number; choices?: string[] }[] }) =>
+  storePost<{ quotes: DeliveryQuote[]; currency_code: string }>(`/store/sellers/${encodeURIComponent(handle)}/shipping/quotes`, body);
 
 /** Checkout at a shop buyers pay directly: the order is placed, and these are the shop's payment details. */
 export interface DirectOrder { reference: string; direct: true; pay_to: string; order: { id: string; display_id: number }; track_token: string; amount: number; currency_code: string }
@@ -889,6 +902,9 @@ export const api = {
     request<{ order: ApiOrder }>(`/sellers/me/orders/${encodeURIComponent(id)}`, { body: { status }, token }),
   setOrderTracking: (token: string, id: string, tracking: { carrier: import('./shipping').TrackingCarrier; number: string; url?: string | null } | null) =>
     request<{ order: ApiOrder }>(`/sellers/me/orders/${encodeURIComponent(id)}/tracking`, { body: { tracking }, token }),
+  /** Books the courier the buyer paid for at checkout (live courier prices). */
+  bookCourier: (token: string, id: string) =>
+    request<{ order: ApiOrder }>(`/sellers/me/orders/${encodeURIComponent(id)}/book-courier`, { body: {}, token }),
   /** A "pay the shop directly" order: the money arrived (paid) or never came (not-paid: cancelled, back in stock). */
   directPayment: (token: string, id: string, outcome: 'paid' | 'not-paid') =>
     request<{ order: ApiOrder }>(`/sellers/me/orders/${encodeURIComponent(id)}/${outcome}`, { body: {}, token }),

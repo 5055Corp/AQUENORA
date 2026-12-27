@@ -2,7 +2,7 @@ import { Packages } from './Packages';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { IOS_APP } from '../native';
 import { DEMO_REVIEWS, ReviewInvitePage, ShopReviews, Stars, summarize } from './Reviews';
-import { ApiError, reviewApi, type PublicReview, isOwnDomain, fetchHandleForDomain, fetchPublicStore, LIVE, RESERVED_SUBDOMAINS, startCheckout, STORE_DOMAIN, verifyPayment, type PaymentResult, type AppliedDiscount } from '../api';
+import { ApiError, reviewApi, type PublicReview, isOwnDomain, fetchHandleForDomain, fetchPublicStore, LIVE, RESERVED_SUBDOMAINS, startCheckout, STORE_DOMAIN, verifyPayment, fetchDeliveryQuotes, type DeliveryQuote, type PaymentResult, type AppliedDiscount } from '../api';
 import { checkCode, DiscountBox, forgetCode } from './Discount';
 import { COUNTRIES, PAYOUT_COUNTRIES } from '../data';
 import * as persist from '../persist';
@@ -88,6 +88,8 @@ export interface StoreData {
   shipsFrom: string | null;
   /** The shop's usual parcel weight, for products without their own (prices by weight). */
   usualKg?: number | null;
+  /** Live courier prices (Nigerian shops): checkout offers "Get delivery prices" for the buyer's address. */
+  liveShipping?: boolean;
   /** Service provider taking bookings: the store shows "Book an appointment". */
   bookings: boolean;
   /** Star rating from customer reviews (count 0 = none yet). */
@@ -145,6 +147,7 @@ function demoStore(): StoreData {
     shipping: normalizeShipping(s.shipping),
     shipsFrom: homeCountry(s.country, normalizeShipping(s.shipping)),
     usualKg: normalizeShipping(s.shipping).parcel?.weight_kg ?? null,
+    liveShipping: country.id === 'NG' && !!normalizeShipping(s.shipping).live?.enabled,
     bookings: !!s.bookings?.enabled,
     rating: { average: summarize(DEMO_REVIEWS).average, count: DEMO_REVIEWS.length },
     location: s.city ? placeText(s.city, country.id === 'DI' ? '' : country.name) : '',
@@ -201,6 +204,7 @@ export async function liveStore(handle: string): Promise<StoreData> {
     shipping: normalizeShipping({ from: null, options: store.shipping?.options ?? [], excluded: store.shipping?.excluded ?? [], cutoff: store.shipping?.cutoff ?? null }),
     shipsFrom: store.shipping?.ships_from ?? (store.country_code === 'DI' ? null : store.country_code),
     usualKg: typeof store.shipping?.parcel_kg === 'number' ? store.shipping.parcel_kg : null,
+    liveShipping: store.shipping?.live === true,
   };
 }
 
@@ -319,6 +323,17 @@ function saveBuyer(b: Buyer) {
 }
 
 /** Problems with the buyer's details, by field. */
+/** Demo store: made-up courier prices (live stores get real ones from the couriers). */
+function demoQuotes(kg: number, abroad: boolean): DeliveryQuote[] {
+  const k = Math.max(0.5, kg);
+  return abroad
+    ? [{ name: 'DHL Express', price: Math.round((38000 + 14000 * k) / 100) * 100, days: '3-5 working days', quote: 'demo' }]
+    : [
+        { name: 'GIG Logistics', price: Math.round((3200 + 900 * k) / 100) * 100, days: 'Within 2 days', quote: 'demo' },
+        { name: 'DHL Express', price: Math.round((6500 + 1500 * k) / 100) * 100, days: 'Within 1 day', quote: 'demo' },
+      ];
+}
+
 function checkBuyer(b: Buyer, pickup: boolean): Partial<Record<keyof Buyer, string>> {
   const e: Partial<Record<keyof Buyer, string>> = {};
   if (!b.name.trim()) e.name = 'Enter your name';
@@ -515,6 +530,10 @@ export function Store({ data, embedded }: { data: StoreData; embedded?: Embedded
     return b.country ? b : { ...b, country: data.shipsFrom ?? guessBuyerCountry() ?? '' };
   });
   const [shipId, setShipId] = useState('');
+  // Live courier prices: fetched for one address and bag (key), cleared when either changes.
+  const [quotes, setQuotes] = useState<{ key: string; list: DeliveryQuote[] } | null>(null);
+  const [quoting, setQuoting] = useState(false);
+  const [quoteError, setQuoteError] = useState('');
   const [showErrors, setShowErrors] = useState(false);
   const [paying, setPaying] = useState(false);
   const [payError, setPayError] = useState('');
@@ -687,10 +706,40 @@ export function Store({ data, embedded }: { data: StoreData; embedded?: Embedded
   const cutoff = data.shipping.cutoff ? cutoffText(data.shipping.cutoff, shopNow(data.country).time) : null;
   // Prices by weight (the shop's own agent's rates) use the bag's weight; the server checks it the same way.
   const bagKg = bagWeight(lines.map(l => ({ qty: l.qty, weightKg: l.item.weightKg ?? null, digital: !!l.digital })), data.usualKg ?? null);
-  const shipOptions = delivering && buyer.country ? pricedOptionsFor(data.shipping, data.shipsFrom, buyer.country, bagKg) : [];
+  const ownOptions = delivering && buyer.country ? pricedOptionsFor(data.shipping, data.shipsFrom, buyer.country, bagKg) : [];
+  // Couriers' live prices for this address and bag (only while neither has changed).
+  const liveOn = delivering && !!data.liveShipping && !!buyer.country && !data.shipping.excluded?.includes(buyer.country);
+  const quoteKey = JSON.stringify([buyer.name.trim(), buyer.email.trim(), buyer.phone.trim(), buyer.address.trim(), buyer.city.trim(), buyer.region.trim(), buyer.country, lines.filter(l => !l.digital).map(l => [l.item.key, l.qty, l.choices])]);
+  const liveQuotes = liveOn && quotes?.key === quoteKey ? quotes.list : [];
+  const shipOptions: { id: string; name: string; price: number; days: string; quote?: string }[] = [
+    ...liveQuotes.map((q, i) => ({ id: `live-${i}`, name: q.name, price: q.price, days: q.days, quote: q.quote })),
+    ...ownOptions,
+  ];
   const arranged = delivering && !abroad && data.shipping.options.length === 0;
-  const blocked = delivering && !!buyer.country && (abroad && !data.sellsAbroad ? 'abroad-off' : !arranged && shipOptions.length === 0 ? 'no-option' : '');
-  const chosen = shipOptions.find(o => o.id === shipId) ?? (shipOptions.length === 1 ? shipOptions[0] : undefined);
+  const blocked = delivering && !!buyer.country && (abroad && !data.sellsAbroad ? 'abroad-off' : !arranged && shipOptions.length === 0 && !liveOn ? 'no-option' : '');
+  const chosen = shipOptions.find(o => o.id === shipId) ?? (shipOptions.length === 1 && !liveOn ? shipOptions[0] : undefined);
+  const getQuotes = async () => {
+    const missing = checkBuyer(buyer, false);
+    if (Object.keys(missing).length) { setShowErrors(true); setQuoteError('Fill in your details and address first.'); return; }
+    setQuoting(true);
+    setQuoteError('');
+    try {
+      const list = LIVE
+        ? (await fetchDeliveryQuotes(data.handle, {
+            name: buyer.name.trim(), email: buyer.email.trim(), phone: buyer.phone.trim(), address: buyer.address.trim(), city: buyer.city.trim(),
+            region: buyer.region.trim() || undefined, country: buyer.country,
+            items: lines.filter(l => !l.digital).map(l => ({ product_id: l.item.key, quantity: l.qty, ...(l.choices.length ? { choices: l.choices } : {}) })),
+          })).quotes
+        : demoQuotes(bagKg || 1, abroad);
+      setQuotes({ key: quoteKey, list });
+      if (!list.length) setQuoteError(`No courier can take this order to ${countryLabel} right now.${ownOptions.length ? " Choose one of the shop's options." : ''}`);
+      else setShipId('live-0');
+    } catch (e) {
+      setQuoteError(e instanceof Error ? e.message : "Couldn't get delivery prices. Please try again.");
+    } finally {
+      setQuoting(false);
+    }
+  };
   const shippingPrice = delivering ? chosen?.price ?? 0 : 0;
   // AQUENORA's service fee: on top, on the items after any discount (never on delivery). The server works it out the same way.
   const serviceFee = Math.round((subtotal - off) * data.serviceFeePercent) / 100;
@@ -710,7 +759,7 @@ export function Store({ data, embedded }: { data: StoreData; embedded?: Embedded
     if (blocked) return;
     if (delivering && !arranged && !chosen) {
       setShowErrors(true);
-      setPayError('Choose a delivery option.');
+      setPayError(liveOn && !shipOptions.length ? 'Tap "Get courier prices", then choose a courier.' : 'Choose a delivery option.');
       return;
     }
     saveBuyer(buyer);
@@ -746,7 +795,7 @@ export function Store({ data, embedded }: { data: StoreData; embedded?: Embedded
               region: buyer.region.trim() || undefined,
               postal_code: buyer.postalCode.trim() || undefined,
               country: buyer.country,
-              shipping_option_id: chosen?.id,
+              ...(chosen?.quote ? { shipping_quote: chosen.quote } : { shipping_option_id: chosen?.id }),
             }
           : {}),
         ...(foreign ? { display_currency: showCur } : {}),
@@ -1121,7 +1170,16 @@ export function Store({ data, embedded }: { data: StoreData; embedded?: Embedded
                         })}
                       </fieldset>
                     )}
-                    {arranged && <p className="sp-soon">The shop will contact you to arrange delivery.</p>}
+                    {liveOn && (
+                      <div className="sp-live">
+                        <button type="button" className="sp-live-btn" disabled={quoting} onClick={getQuotes} style={{ color: cardInk, borderColor: cardInk + '55' }}>
+                          {quoting ? 'Getting prices…' : liveQuotes.length ? '↻ Refresh courier prices' : '🚚 Get courier prices for my address'}
+                        </button>
+                        {!liveQuotes.length && !quoteError && <small>Real prices from couriers like GIG and DHL, picked up from the shop and tracked to your door.</small>}
+                        {quoteError && <div className="sp-pay-error" role="alert">{quoteError}</div>}
+                      </div>
+                    )}
+                    {arranged && !liveQuotes.length && <p className="sp-soon">{liveOn ? 'Or leave it, and the shop will contact you to arrange delivery.' : 'The shop will contact you to arrange delivery.'}</p>}
                   </>
                 )}
                 <label className="sp-optin">

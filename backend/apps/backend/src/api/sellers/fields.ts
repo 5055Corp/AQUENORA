@@ -119,6 +119,8 @@ export function toSellerOrder(raw: unknown) {
     shipping: shippingOf(o.metadata),
     /** The courier and waybill number, once the seller adds them. */
     tracking: readTracking(o.metadata),
+    /** Delivery paid with a live courier price: the seller books the pickup ("to_book"), then it's booked. */
+    courier_booking: courierBooking(o.metadata),
     phone: o.shipping_address?.phone ?? null,
     address: o.shipping_address?.address_1
       ? {
@@ -133,6 +135,14 @@ export function toSellerOrder(raw: unknown) {
     // Paid directly to the seller (outside the payout countries): "awaiting" until they mark it paid.
     direct_pay: o.metadata?.payment_method === "direct" ? (o.metadata?.direct_pay_status === "received" ? "received" : "awaiting") : null,
   }
+}
+
+function courierBooking(meta: Record<string, unknown> | null): { status: "to_book" | "booked"; shipment_status: string | null } | null {
+  const live = (meta?.shipping as { live?: unknown } | undefined)?.live
+  if (!live || typeof live !== "object") return null
+  const shipment = meta?.live_shipment as { status?: unknown } | undefined
+  if (!shipment || typeof shipment !== "object") return { status: "to_book", shipment_status: null }
+  return { status: "booked", shipment_status: typeof shipment.status === "string" ? shipment.status : null }
 }
 
 function shippingOf(meta: Record<string, unknown> | null) {

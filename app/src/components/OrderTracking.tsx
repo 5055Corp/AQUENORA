@@ -9,12 +9,18 @@ function carrierFor(o: Order): TrackingCarrier {
   return c && c in TRACKING_CARRIERS ? (c as TrackingCarrier) : 'dhl';
 }
 
+/** Shipbubble's shipment statuses in plain words. */
+function shipmentLabel(status: string): string {
+  const words: Record<string, string> = { pending: 'Booked', confirmed: 'Booked', picked_up: 'Picked up', in_transit: 'On the way', completed: 'Delivered', cancelled: 'Cancelled' };
+  return words[status] ?? status.replace(/_/g, ' ');
+}
+
 /**
  * The waybill on a delivery order: the courier and tracking number. Buyers see it on their tracking
  * page with a link to the courier's own tracking.
  */
 export function OrderTracking({ order }: { order: Order }) {
-  const { setOrderTracking } = useStore();
+  const { setOrderTracking, bookCourier } = useStore();
   const t = order.tracking;
   const [editing, setEditing] = useState(false);
   const [carrier, setCarrier] = useState<TrackingCarrier>(t?.carrier ?? carrierFor(order));
@@ -43,7 +49,33 @@ export function OrderTracking({ order }: { order: Order }) {
     if (!msg) { setNumber(''); setEditing(false); }
   };
 
+  const book = async () => {
+    setBusy(true);
+    const msg = await bookCourier(order.id);
+    setBusy(false);
+    setError(msg);
+  };
+  const booking = order.courierBooking;
+
   if (!editing) {
+    // The buyer paid a live courier price: one tap books that courier to pick up from the shop.
+    if (booking?.status === 'to_book') {
+      return (
+        <div className="order-track">
+          <button type="button" className="btn-dark btn-sm" onClick={book} disabled={busy}>{busy ? 'Booking…' : `Book pickup · ${order.shipping?.name ?? 'courier'}`}</button>
+          <span className="order-track-hint">Delivery is already paid. The courier picks up from your ship-from address.</span>
+          {error && <div className="form-error order-track-wide" role="alert">{error}</div>}
+        </div>
+      );
+    }
+    if (t && booking?.status === 'booked') {
+      return (
+        <div className="order-track">
+          <span>📦 {t.carrier_name} · <b>{t.number}</b>{booking.shipment_status ? ` · ${shipmentLabel(booking.shipment_status)}` : ''}</span>
+          {t.url && <a href={t.url} target="_blank" rel="noopener noreferrer">Track</a>}
+        </div>
+      );
+    }
     if (t) {
       return (
         <div className="order-track">

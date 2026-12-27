@@ -88,13 +88,14 @@ export type OrderTracking = { carrier: TrackingCarrier; carrier_name: string; nu
 
 /** Reads order metadata.tracking for the seller app and the buyer's tracking page. */
 export function readTracking(meta: Record<string, unknown> | null | undefined): OrderTracking | null {
-  const t = meta?.tracking as { carrier?: unknown; number?: unknown; url?: unknown; added_at?: unknown } | undefined
+  const t = meta?.tracking as { carrier?: unknown; name?: unknown; number?: unknown; url?: unknown; added_at?: unknown } | undefined
   if (!t || typeof t.number !== "string" || !TRACKING_CARRIERS.includes(t.carrier as TrackingCarrier)) return null
   const carrier = t.carrier as TrackingCarrier
   const url = typeof t.url === "string" ? t.url : null
   return {
     carrier,
-    carrier_name: TRACKING_CARRIER_NAMES[carrier],
+    // A courier booked through live prices (Shipbubble) keeps its own name, e.g. "GIG Logistics".
+    carrier_name: typeof t.name === "string" && t.name ? t.name : TRACKING_CARRIER_NAMES[carrier],
     number: t.number,
     url: trackingLink({ carrier, number: t.number, url }),
     added_at: typeof t.added_at === "string" ? t.added_at : null,

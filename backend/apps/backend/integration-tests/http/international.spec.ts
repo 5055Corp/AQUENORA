@@ -101,7 +101,7 @@ medusaIntegrationTestRunner({
 
       // Buyers see the options, not the seller's ship-from address.
       const pub = (await api.get("/store/sellers/adirehouse", store)).data.store
-      expect(pub.shipping).toEqual({ ships_from: "NG", options: saved.options, excluded: [], cutoff: null, parcel_kg: null })
+      expect(pub.shipping).toEqual({ ships_from: "NG", options: saved.options, excluded: [], cutoff: null, parcel_kg: null, live: false })
       expect(JSON.stringify(pub)).not.toContain("106104")
     })
 

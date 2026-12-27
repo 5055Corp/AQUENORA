@@ -51,14 +51,16 @@ export function ShippingSettings() {
     if (byWeight.some(o => o.rates!.some((b, i, all) => i > 0 && b.up_to_kg <= all[i - 1].up_to_kg))) { setError('List the weights from lightest to heaviest, each one only once.'); return; }
     const fromFilled = from.address.trim() || from.city.trim() || from.phone.trim();
     if (fromFilled && !from.country) { setError('Choose the country you ship from.'); return; }
+    if (draft.live?.enabled && (!from.address.trim() || !from.city.trim() || !from.phone.trim())) { setError('Add your ship-from address, city and phone, so couriers know where to pick up.'); return; }
+    if (draft.live?.enabled && !draft.parcel) { setError('Set your usual parcel first, so couriers can price your orders.'); return; }
     const msg = await saveShipping({ ...draft, from: fromFilled && from.country ? from : draft.from });
     setError(msg);
     if (!msg) setOpen(false);
   };
 
   const intl = shipping.options.filter(o => o.zone === 'international').length;
-  const summary = shipping.options.length
-    ? `${shipping.options.length} delivery option${shipping.options.length > 1 ? 's' : ''}${intl ? `, ${intl} international` : ''}.`
+  const summary = shipping.options.length || shipping.live?.enabled
+    ? [shipping.live?.enabled ? 'Live courier prices on' : '', shipping.options.length ? `${shipping.options.length} delivery option${shipping.options.length > 1 ? 's' : ''}${intl ? `, ${intl} international` : ''}` : ''].filter(Boolean).join(', ') + '.'
     : 'Add DHL, FedEx, UPS or your own courier with your flat rates. Buyers abroad choose one at checkout.';
 
   return (
@@ -126,6 +128,18 @@ export function ShippingSettings() {
             />
             <p className="pickup-sub">The box most of your orders go out in, with its weight once packed. Couriers need this to quote live delivery prices. Products can have their own.</p>
           </div>
+
+          {homeId === 'NG' && (
+            <div className="ship-set ship-cutoff">
+              <label className="ship-cutoff-row">
+                <input type="checkbox" checked={!!draft.live?.enabled} onChange={e => { setDraft(d => ({ ...d, live: e.target.checked ? { enabled: true } : null })); setError(''); }} />
+                <span>
+                  <b>Live courier prices</b>
+                  <small>Buyers see real prices from couriers like GIG and DHL for their address, next to your own options below. They pay delivery with the order, and you tap "Book pickup" to have the courier collect from your ship-from address. Tracking updates by itself.</small>
+                </span>
+              </label>
+            </div>
+          )}
 
           <div className="ship-set">
             <div className="ob-label">Delivery options</div>
