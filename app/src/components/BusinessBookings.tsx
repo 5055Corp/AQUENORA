@@ -3,7 +3,9 @@ import { PhotoStrip } from './PhotoStrip';
 import { useEffect, useState } from 'react';
 import { api, type BookingEmail, type BookingSettings, type Service, type ServiceInput } from '../api';
 import { useStore } from '../store';
-import { defaultBookingSettings } from './Business';
+import { bookingUrl, defaultBookingSettings } from './Business';
+import { canSharePictures } from '../native';
+import { MakePost, type PostItem } from './MakePost';
 
 
 const DEMO_SERVICES: Service[] = [
@@ -15,8 +17,26 @@ const DEMO_SERVICES: Service[] = [
 
 const minutes = (m: number) => (m < 60 ? `${m} min` : m % 60 ? `${Math.floor(m / 60)} hr ${m % 60} min` : `${m / 60} hr`);
 
+/** A service as a post: the booking page, its photos, length and price ("Message to book" for Contact to book). */
+function servicePost(svc: Service, bookLink: string, fmt: (n: number) => string): PostItem {
+  const contact = svc.payment === 'contact';
+  return {
+    kind: 'service',
+    name: svc.name,
+    description: svc.description,
+    price: contact ? null : svc.price > 0 ? `${svc.addons?.length ? 'From ' : ''}${fmt(svc.price)}` : null,
+    detail: contact ? 'Message to book' : minutes(svc.duration_min),
+    photos: svc.images ?? [],
+    link: bookLink,
+    contact,
+    category: 'Services & bookings',
+  };
+}
+
 export function ServicesAndHours() {
-  const { s, live, h1Size, fmt, flash, saveBookings } = useStore();
+  const { s, live, h1Size, fmt, flash, saveBookings, storeUrl } = useStore();
+  const [posting, setPosting] = useState<Service | null>(null);
+  const canPost = canSharePictures();
   const [services, setServices] = useState<Service[] | null>(live ? null : DEMO_SERVICES);
   const [editing, setEditing] = useState<Service | 'new' | null>(null);
   const settings = s.bookings ?? defaultBookingSettings(s.country);
@@ -57,7 +77,8 @@ export function ServicesAndHours() {
         {services === null && <div className="biz-row static"><span className="biz-row-text"><small>Loading…</small></span></div>}
         {services?.length === 0 && <div className="biz-row static"><span className="biz-row-text"><b>No services yet</b><small>Add what customers can book, e.g. "Braids, 3 hours, ₦30,000".</small></span></div>}
         {services?.map(svc => (
-          <button type="button" key={svc.id} className="biz-row" onClick={() => setEditing(svc)}>
+          <div key={svc.id} className="biz-row-wrap">
+          <button type="button" className="biz-row" onClick={() => setEditing(svc)}>
             <span className="biz-row-text">
               <b>{svc.name}{svc.active ? '' : ' (hidden)'}</b>
               <small>{svc.payment === 'contact' ? 'Contact to book' : <>{minutes(svc.duration_min)} · {svc.payment === 'full' ? 'pay in full online' : svc.payment === 'none' ? 'pay at the appointment' : `deposit ${fmt(svc.deposit)}`}</>}
@@ -65,9 +86,12 @@ export function ServicesAndHours() {
             </span>
             <b className="biz-price">{svc.payment === 'contact' && !svc.price ? 'Ask' : fmt(svc.price)}</b>
           </button>
+          {canPost && svc.active && <button type="button" className="btn-sm btn-dark biz-post-btn" aria-label={`Make a post for ${svc.name}`} onClick={() => setPosting(svc)}>Make a post</button>}
+          </div>
         ))}
       </div>
       <button type="button" className="btn-dark biz-wide" onClick={() => setEditing('new')}>+ Add a service</button>
+      {posting && <MakePost item={servicePost(posting, bookingUrl(storeUrl), fmt)} onClose={() => setPosting(null)} />}
 
       <h2 className="biz-sec">Where and rules</h2>
       <div className="card biz-card">

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { request } from 'node:http';
 
 process.env.ROOT_DOMAIN = 'aquenora.com';
-const { server, pageForHost, googleShoppingXml } = await import('./server.mjs');
+const { server, pageForHost, googleShoppingXml, postPhotoAllowed } = await import('./server.mjs');
 let port;
 
 before(() => new Promise(r => server.listen(0, () => { port = server.address().port; r(); })));
@@ -254,4 +254,24 @@ test('Google Shopping: product feed XML and the returns page', async () => {
   const returns = await get('/returns', 'app.aquenora.com');
   assert.equal(returns.status, 200);
   assert.match(returns.body, /Returns and refunds/);
+});
+
+test('Make a post: photos are passed through only from AQUENORA addresses', async () => {
+  const ok = (u) => postPhotoAllowed(u, 'aquenora.com', 'https://api.aquenora.com', 'cdn.example.org');
+  assert.equal(ok('https://files.aquenora.com/uploads/a.jpg'), true);
+  assert.equal(ok('https://api.aquenora.com/static/a.png'), true);
+  assert.equal(ok('https://pub-123.r2.dev/uploads/a.webp'), true);
+  assert.equal(ok('https://cdn.example.org/a.jpg'), true);
+  assert.equal(ok('https://evil.com/a.jpg'), false);
+  assert.equal(ok('https://aquenora.com.evil.com/a.jpg'), false);
+  assert.equal(ok('http://files.aquenora.com/a.jpg'), false);
+  assert.equal(ok('https://files.aquenora.com:8443/a.jpg'), false);
+  assert.equal(ok('https://user:pw@files.aquenora.com/a.jpg'), false);
+  assert.equal(ok('not a url'), false);
+
+  const refused = await get('/post-photo?u=' + encodeURIComponent('https://evil.com/a.jpg'), 'app.aquenora.com');
+  assert.equal(refused.status, 403);
+  assert.equal(refused.headers['access-control-allow-origin'], '*');
+  // Not on shop addresses: there it's just a store page.
+  assert.notEqual((await get('/post-photo?u=x', 'adirehouse.aquenora.com')).status, 403);
 });

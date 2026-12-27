@@ -401,6 +401,60 @@ async function send(req, res, file, status = 200) {
   res.end(req.method === 'HEAD' ? undefined : out);
 }
 
+// ---- Make a post: product photos and logos for the seller app's post pictures ----
+// The app draws posts on a canvas, which can only be saved if its photos come with permission
+// (CORS). Photos live in the file bucket, so they're passed through here with that permission.
+// Only AQUENORA's own addresses are fetched, never any other site.
+
+const POST_PHOTO_MAX = 10 * 1024 * 1024;
+
+/** Whether /post-photo may fetch this address. Exported for tests. */
+export function postPhotoAllowed(address, rootDomain = ROOT_DOMAIN, apiUrl = API_URL, extra = process.env.POST_PHOTO_HOSTS ?? '') {
+  let u;
+  try {
+    u = new URL(address);
+  } catch {
+    return false;
+  }
+  if (u.protocol !== 'https:' || u.username || u.password || u.port) return false;
+  const host = u.hostname.toLowerCase();
+  const allowed = [rootDomain, ...extra.split(',')].map((h) => h.trim().toLowerCase()).filter(Boolean);
+  try {
+    if (apiUrl) allowed.push(new URL(apiUrl).hostname.toLowerCase());
+  } catch {
+    // no API address
+  }
+  if (allowed.some((h) => host === h || host.endsWith(`.${h}`))) return true;
+  // Cloudflare R2's public bucket addresses.
+  return host.endsWith('.r2.dev');
+}
+
+async function postPhoto(req, res, url) {
+  const address = url.searchParams.get('u') ?? '';
+  const fail = (status) => {
+    res.writeHead(status, { ...securityHeaders(req), 'Content-Type': 'text/plain', 'Access-Control-Allow-Origin': '*' });
+    res.end(status === 404 ? 'Not found' : 'Not allowed');
+  };
+  if (!postPhotoAllowed(address)) return fail(403);
+  try {
+    const r = await fetch(address, { redirect: 'error', signal: AbortSignal.timeout(10_000) });
+    const type = r.headers.get('content-type') ?? '';
+    if (!r.ok || !/^image\/(jpeg|png|webp|gif)/i.test(type)) return fail(404);
+    const body = Buffer.from(await r.arrayBuffer());
+    if (body.length > POST_PHOTO_MAX) return fail(404);
+    res.writeHead(200, {
+      ...securityHeaders(req),
+      'Content-Type': type,
+      'Content-Length': body.length,
+      'Cache-Control': 'public, max-age=86400',
+      'Access-Control-Allow-Origin': '*',
+    });
+    return res.end(req.method === 'HEAD' ? undefined : body);
+  } catch {
+    return fail(404);
+  }
+}
+
 // ---- Google Shopping free listings: the product feeds Google Merchant Center fetches ----
 // One feed per country shops ship from (app.aquenora.com/google-shopping/ng.xml); the backend picks
 // the products (lib/google-shopping.ts) and this turns them into Google's RSS format.
@@ -507,6 +561,8 @@ export const server = createServer(async (req, res) => {
       const feed = await googleShoppingFeed(req, url);
       if (feed) return sendText(req, res, feed, 'application/xml; charset=utf-8');
     }
+    // app.aquenora.com/post-photo?u=<photo>: photos for "Make a post" pictures.
+    if (!shop && url.pathname === '/post-photo') return postPhoto(req, res, url);
     // app.aquenora.com/interview: the seller interview (market research).
     const interview = !shop && /^\/interview\/?$/.test(url.pathname);
     // app.aquenora.com/privacy, /support and /seller-agreement: public pages (linked from the App Store listing and Settings).
