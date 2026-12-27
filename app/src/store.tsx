@@ -1018,7 +1018,7 @@ function useStoreValue(settings: Settings) {
    * Add a product from a photo: the AI suggests a name, description, category and type. Saves nothing.
    * The demo answers with a sample after a short wait, with no AI call.
    */
-  const suggestProduct = async (file: File): Promise<{ suggestion: import('./api').ProductSuggestion | null; allowance: import('./api').PhotoAllowance | null }> => {
+  const suggestProduct = async (file: File): Promise<{ suggestion: import('./api').ProductSuggestion | null; failed?: string; allowance: import('./api').PhotoAllowance | null }> => {
     const img = await prepareForSuggestion(file);
     if (!LIVE) {
       await new Promise(r => setTimeout(r, 1200));

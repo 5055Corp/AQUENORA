@@ -52,7 +52,9 @@ export function Products() {
     try {
       const r = await suggestProduct(file);
       if (r.allowance) setAllowance(r.allowance);
-      if (!r.suggestion) {
+      if (r.failed) {
+        setAiNote(FAILED[r.failed] ?? FAILED.unreadable);
+      } else if (!r.suggestion) {
         setAiNote("This photo doesn't look like a product we can describe. Fill in the details yourself.");
       } else {
         set({ newName: r.suggestion.name });
@@ -61,7 +63,17 @@ export function Products() {
         setSuggested(new Set(['name', 'description', 'category']));
       }
     } catch (e) {
-      setAiNote(e instanceof ApiError && e.status > 0 && e.status < 500 && e.status !== 401 ? e.message : e instanceof ApiError && e.status === 0 ? e.message : "We couldn't read this photo. Fill in the details yourself.");
+      // A message from the server (limits, bad file) or the connection; a problem opening the photo here;
+      // otherwise a server error, with its number so it can be traced.
+      setAiNote(
+        e instanceof ApiError
+          ? e.status > 0 && e.status < 500 && e.status !== 401 || e.status === 0
+            ? e.message
+            : `Photo suggestions aren't working right now (error ${e.status}). Fill in the details yourself.`
+          : e instanceof Error && e.message
+            ? e.message
+            : "We couldn't open this photo. Fill in the details yourself.",
+      );
     }
     setReading(false);
   };
@@ -421,6 +433,14 @@ function EditProductSheet({ index, product: p, cost, sym, onClose }: {
     </div>
   );
 }
+
+/** What the seller sees when the AI gave no answer, by the server's reason. The code in brackets helps trace it. */
+const FAILED: Record<string, string> = {
+  unreadable: "We couldn't read this photo. Try a clearer one, or fill in the details yourself.",
+  busy: "Photo suggestions are busy right now. Try again in a minute, or fill in the details yourself.",
+  key: "Photo suggestions aren't working right now (code: key). Fill in the details yourself.",
+  credit: "Photo suggestions aren't working right now (code: credit). Fill in the details yourself.",
+};
 
 /** "Category" and "Type": where the product shows in AQUENORA shopping (default: the store's category). */
 function CategoryPicker({ value, onChange }: { value: { category: string | null; subcategory: string | null }; onChange: (v: { category: string | null; subcategory: string | null }) => void }) {
