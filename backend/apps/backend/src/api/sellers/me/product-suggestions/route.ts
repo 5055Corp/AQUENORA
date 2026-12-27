@@ -49,7 +49,8 @@ export async function POST(req: AuthenticatedMedusaRequest<ProductSuggestionBody
   if (allowance.left <= 0) {
     const msg =
       allowance.month_left <= 0
-        ? `You've used this month's ${allowance.per_month} photo suggestions. They come back on the 1st.${allowance.plan === "free" ? " Pro gives you more." : ""}`
+        ? // No mention of Pro here: the iPhone app shows this too (App Store rule 3.1.1). The app adds it elsewhere.
+          `You've used this month's ${allowance.per_month} photo suggestions. They come back on the 1st.`
         : "You've used today's photo suggestions. Try again tomorrow."
     throw new MedusaError(MedusaError.Types.NOT_ALLOWED, msg)
   }

@@ -10,6 +10,8 @@ import { CollectionPicker, CollectionsCard } from './Collections';
 import { ImportProducts } from './ImportProducts';
 import { DigitalEditor, digitalProblem, sizeText } from './DigitalEditor';
 import { ApiError, type Digital, type PhotoAllowance } from '../api';
+// The iPhone app never mentions Pro (App Store rule 3.1.1).
+import { SELL_PRO_HERE } from '../native';
 
 export function Products() {
   const { s, set, addProduct, setProductCost, setProductImages, products, fmt, country, h1Size, live, uploadPhoto, suggestProduct, photoAllowance } = useStore();
@@ -117,7 +119,7 @@ export function Products() {
             </button>
             <div className="ctl-note">
               Snap or choose a photo. We'll suggest the name, description and category for you to check.
-              {allowance && <> {allowance.left === 0 ? (allowance.month_left === 0 ? `You've used this month's ${allowance.per_month}; they come back on the 1st.` : "You've used today's; try again tomorrow.") : `${allowance.left} left${allowance.left === allowance.month_left ? ' this month' : ' today'}.`}</>}
+              {allowance && <> {allowance.left === 0 ? (allowance.month_left === 0 ? `You've used this month's ${allowance.per_month}; they come back on the 1st.${allowance.plan === 'free' && SELL_PRO_HERE ? ' Pro gives you more.' : ''}` : "You've used today's; try again tomorrow.") : `${allowance.left} left${allowance.left === allowance.month_left ? ' this month' : ' today'}.`}</>}
             </div>
             <input ref={photoInput} type="file" accept="image/*" hidden aria-label="Choose a product photo for suggestions"
               onChange={e => { const f = e.target.files?.[0]; if (photoInput.current) photoInput.current.value = ''; if (f) startFromPhoto(f); }} />
