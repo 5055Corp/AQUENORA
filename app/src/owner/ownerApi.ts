@@ -28,17 +28,28 @@ async function call<T>(path: string, init: { method?: string; body?: unknown } =
   return data as T;
 }
 
+/** Curly quotes and long dashes the iPhone keyboard types, back to the plain characters. */
+const plainPunctuation = (s: string) => s.replace(/[\u2018\u2019\u201A\u2032]/g, "'").replace(/[\u201C\u201D\u201E\u2033]/g, '"').replace(/\u2014/g, '--').replace(/\u2013/g, '-').replace(/\u00A0/g, ' ');
+
 export async function ownerSignIn(email: string, password: string): Promise<void> {
   // Demo app: owner@aquenora.demo opens the sample owner area (previews only).
   if (!LIVE) { if (email !== 'owner@aquenora.demo') throw new OwnerError(401, 'Not an admin'); saveToken('demo'); return; }
-  // The admin login keeps the email's capital letters, so try it as typed, then in lower case.
-  const attempt = (em: string) => fetch(`${API_URL}/auth/user/emailpass`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: em, password }) })
+  const attempt = (em: string, pw: string) => fetch(`${API_URL}/auth/user/emailpass`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: em, password: pw }) })
     .catch(() => { throw new OwnerError(0, "Can't reach AQUENORA. Check your connection."); });
-  let res = await attempt(email);
-  if (res.status === 401 && email !== email.toLowerCase()) res = await attempt(email.toLowerCase());
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok || !data.token) throw new OwnerError(res.status, res.status === 401 ? "That email and password don't match an AQUENORA admin." : 'Could not sign in. Please try again.');
-  saveToken(data.token);
+  // The admin login keeps the email's capital letters, so try it as typed, then in lower case. The iPhone
+  // keyboard can also swap ' " - for curly quotes and dashes, or autofill adds a space: try those fixed too.
+  const emails = [...new Set([email.trim(), email.trim().toLowerCase()])];
+  const passwords = [...new Set([password, plainPunctuation(password), password.trim(), plainPunctuation(password).trim()])];
+  for (const em of emails) {
+    for (const pw of passwords) {
+      const res = await attempt(em, pw);
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.token) { saveToken(data.token); return; }
+      // Anything but "wrong password" (too many tries, server error, blocked app): stop and say so.
+      if (res.status !== 401) throw new OwnerError(res.status, `The AQUENORA admin sign-in answered with error ${res.status}${typeof data.message === 'string' && data.message ? `: ${data.message}` : ''}.`);
+    }
+  }
+  throw new OwnerError(401, "That email and password don't match an AQUENORA admin.");
 }
 
 export type Money = Record<string, number>;
