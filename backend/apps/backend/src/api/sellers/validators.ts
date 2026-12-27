@@ -623,3 +623,6 @@ export const PreviewDiscountSchema = z
   })
   .strict()
 export type PreviewDiscountBody = z.infer<typeof PreviewDiscountSchema>
+
+/** The app's owner-area login (AQUENORA admin). */
+export const OwnerLoginSchema = z.object({ email: z.string().trim().min(3).max(200), password: z.string().min(1).max(200) }).strict()
