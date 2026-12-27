@@ -1,6 +1,7 @@
 // Production web server for the AQUENORA seller app and store pages. No dependencies.
 //
-//   app.<ROOT_DOMAIN>, www.<ROOT_DOMAIN>, <ROOT_DOMAIN>  -> seller app (index.html)
+//   <ROOT_DOMAIN>/ and www.<ROOT_DOMAIN>/                 -> AQUENORA's public home page (home.html)
+//   app.<ROOT_DOMAIN>                                     -> seller app (index.html)
 //   <shop>.<ROOT_DOMAIN>                                  -> that shop's store page (store.html)
 //   a seller's own domain (e.g. adirehouse.com)           -> store page; it asks the backend which shop
 //   localhost, IPs, *.up.railway.app                      -> seller app; stores via /store.html?shop=<shop>
@@ -9,6 +10,7 @@
 //      VITE_API_URL and VITE_MEDUSA_PUBLISHABLE_KEY (the same public values the app is built with)
 //      let store pages carry link previews (photo, name, price) for WhatsApp, Instagram and others,
 //      and Google details (structured data, robots.txt, sitemap.xml) so shops show up in search.
+//      APP_STORE_URL (optional): a different App Store address for the home page's download button.
 
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
@@ -218,8 +220,41 @@ export function shopSitemap(data, origin) {
 /** AQUENORA's own public pages (the seller app's address). */
 export const APP_PAGES = ['/', '/help', '/support', '/privacy', '/seller-agreement', '/returns'];
 
-export function appPagesSitemap(origin) {
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${APP_PAGES.map((p) => `<url><loc>${xmlEsc(origin + p)}</loc></url>`).join('\n')}\n</urlset>\n`;
+export function appPagesSitemap(origin, rootDomain = ROOT_DOMAIN) {
+  // The home page at aquenora.com first (it lives on the root domain, the rest on the app's address).
+  const urls = [...(rootDomain ? [`https://${rootDomain}/`] : []), ...APP_PAGES.map((p) => origin + p)];
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `<url><loc>${xmlEsc(u)}</loc></url>`).join('\n')}\n</urlset>\n`;
+}
+
+// ---- AQUENORA's home page (aquenora.com) ----
+
+/** Whether a request is for the home page's address: aquenora.com itself (through the Cloudflare
+ * Worker, which says so, or straight to this server). Exported for tests. */
+export function isHomeRequest(req, rootDomain = ROOT_DOMAIN) {
+  if (req.headers['x-aquenora-shop-domain']) return false;
+  if (req.headers['x-aquenora-site'] === 'home') return true;
+  const host = String(req.headers.host || '').toLowerCase().split(':')[0];
+  return !!rootDomain && (host === rootDomain || host === `www.${rootDomain}`);
+}
+
+/** AQUENORA: Buy, Sell & Schedule on the App Store (without a country, so each visitor gets their own store). */
+const APP_STORE_URL = 'https://apps.apple.com/app/id6835020894';
+
+/** home.html with its addresses filled in. Exported for tests. */
+export function homePage(html, rootDomain = ROOT_DOMAIN, appStoreUrl = process.env.APP_STORE_URL || APP_STORE_URL) {
+  const home = rootDomain ? `https://${rootDomain}` : '';
+  const app = rootDomain ? `https://app.${rootDomain}` : '';
+  const store = /^https:\/\//.test(appStoreUrl) ? appStoreUrl : '';
+  return html
+    .replace(/<!--APPSTORE-->([\s\S]*?)<!--\/APPSTORE-->/g, (_, b) => (store ? b : ''))
+    .replaceAll('{{APP_STORE_URL}}', esc(store))
+    .replaceAll('{{HOME_URL}}', home)
+    .replaceAll('{{APP_URL}}', app);
+}
+
+/** robots.txt for aquenora.com: everything, and the sitemap on the app's address (it lists every page). */
+export function homeRobotsTxt(rootDomain = ROOT_DOMAIN) {
+  return ['User-agent: *', 'Allow: /', '', ...(rootDomain ? [`Sitemap: https://app.${rootDomain}/sitemap.xml`, ''] : [])].join('\n');
 }
 
 /** The sitemap index on the app's address: AQUENORA's pages, then every shop's own sitemap. Exported for tests. */
@@ -416,14 +451,14 @@ async function seoFile(req, url, shop) {
   return { body: appSitemapIndex(origin, list?.shops ?? []), type: xml };
 }
 
-function sendText(req, res, text, type) {
+function sendText(req, res, text, type, cacheControl = 'public, max-age=3600') {
   const body = Buffer.from(text);
   const useGz = body.length > 1024 && /\bgzip\b/.test(req.headers['accept-encoding'] ?? '');
   const out = useGz ? gzipSync(body) : body;
   res.writeHead(200, {
     ...securityHeaders(req),
     'Content-Type': type,
-    'Cache-Control': 'public, max-age=3600',
+    'Cache-Control': cacheControl,
     Vary: 'Accept-Encoding',
     ...(useGz ? { 'Content-Encoding': 'gzip' } : {}),
     'Content-Length': out.length,
@@ -447,6 +482,21 @@ export const server = createServer(async (req, res) => {
     // which says which domain was visited. It only ever chooses the store page over the app.
     const shop = pageForHost(req.headers.host) === 'store' || !!req.headers['x-aquenora-shop-domain'];
 
+    // aquenora.com: the home page; its pictures and icons are ordinary files; anything else is the seller app's.
+    if (!shop && isHomeRequest(req)) {
+      if (url.pathname === '/') {
+        const html = homePage((await load(join(DIST, 'home.html'))).body.toString('utf8'));
+        return sendText(req, res, html, 'text/html; charset=utf-8', 'no-cache');
+      }
+      if (url.pathname === '/robots.txt') return sendText(req, res, homeRobotsTxt(), 'text/plain; charset=utf-8');
+      const asset = await fileFor(url.pathname);
+      if (asset && !asset.endsWith('.html')) return send(req, res, asset);
+      if (ROOT_DOMAIN) {
+        res.writeHead(302, { ...securityHeaders(req), Location: `https://app.${ROOT_DOMAIN}${url.pathname}${url.search}` });
+        return res.end();
+      }
+    }
+
     // Google: robots.txt and sitemaps, for each shop's address and for AQUENORA's own pages.
     if (/^\/(robots\.txt|sitemap\.xml|sitemap-pages\.xml)$/.test(url.pathname)) {
       const seo = await seoFile(req, url, shop);
@@ -465,7 +515,8 @@ export const server = createServer(async (req, res) => {
 
     // On a shop subdomain every page path shows the store; real files (assets) are still served.
     const file = await fileFor(url.pathname === '/' ? '/__none__' : url.pathname);
-    if (file && !(shop && file.endsWith('.html'))) return send(req, res, file);
+    // home.html is a template (filled in above for aquenora.com), never sent as it is.
+    if (file && !(shop && file.endsWith('.html')) && !file.endsWith(`${sep}home.html`)) return send(req, res, file);
 
     // Paths that look like files but don't exist are real 404s; anything else is a page
     // (on a shop's address, .html requests always get the store page).

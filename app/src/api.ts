@@ -160,6 +160,7 @@ export interface Service {
 }
 export interface Addon { id: string; name: string; price: number; duration_min: number }
 export type ServiceInput = Partial<Pick<Service, 'name' | 'description' | 'duration_min' | 'price' | 'payment' | 'deposit_type' | 'deposit_value' | 'active' | 'images'>> & { addons?: (Omit<Addon, 'id'> & { id?: string })[] };
+export type SellerBookingAction = 'complete' | 'no_show' | 'refunded' | 'cancel' | 'deposit_paid' | 'deposit_not_paid';
 export interface SellerBooking {
   id: string;
   service_id: string;
@@ -185,6 +186,19 @@ export interface SellerBooking {
   refund_due: number;
   refunded_at: string | null;
   cancelled_by: 'customer' | 'seller' | null;
+  /** Paid to the provider directly (outside the payout countries). */
+  direct_pay?: DirectBookingPay | null;
+}
+/** A deposit (or full price) the customer sends to the provider's bank or mobile money. */
+export interface DirectBookingPay {
+  status: 'awaiting' | 'received' | 'not_paid' | 'expired';
+  amount: number;
+  /** Unpaid by then: the booking is cancelled and the time freed. */
+  pay_by: string;
+  /** Put on the transfer so the provider knows who paid. */
+  reference: string;
+  /** The provider's bank / mobile money details (customer side, only while waiting). */
+  details?: string | null;
 }
 export interface EmailAllowance {
   free_per_month: number;
@@ -564,6 +578,8 @@ export type PayChoice = 'deposit' | 'full' | 'later';
 export interface BookingPage {
   shop: { name: string; handle: string; address: string; where?: 'shop' | 'customer' | 'both'; timezone: string; cancel_hours: number; days_ahead: number; currency_code: string; phone?: string | null; email?: string | null; rate_card?: string[] };
   fee_percent: number;
+  /** Deposits and full payments go to the provider directly (bank / mobile money), shown after booking. */
+  pay_direct?: boolean;
   staff?: { id: string; name: string; title: string | null; service_ids: string[] | null }[];
   services: (Service & { pay_choices: PayChoice[] })[];
 }
@@ -574,6 +590,7 @@ export interface CustomerBooking {
   discount?: { code: string; amount: number } | null;
   /** The customer's address when the provider comes to them. */
   address?: string | null;
+  direct_pay?: DirectBookingPay | null;
   shop: { name: string; handle: string; address: string };
 }
 async function storeGet<T>(path: string): Promise<T> {
@@ -873,7 +890,7 @@ export const api = {
   bookings: (token: string, from?: string, to?: string) =>
     request<{ bookings: SellerBooking[]; stats: { today: number; next_7_days: number; paid_online: number; tips: number; refunds_due: number }; timezone: string }>(
       `/sellers/me/bookings${from ? `?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to ?? '')}` : ''}`, { token }),
-  bookingAction: (token: string, id: string, body: { action: 'complete' | 'no_show' | 'refunded' | 'cancel'; reason?: string }) =>
+  bookingAction: (token: string, id: string, body: { action: SellerBookingAction; reason?: string }) =>
     request<{ booking: SellerBooking }>(`/sellers/me/bookings/${encodeURIComponent(id)}`, { token, body }),
   addBooking: (token: string, body: { service_id: string; starts_at: string; name: string; phone?: string; email?: string; note?: string; paid?: number; addon_ids?: string[]; price?: number; staff_id?: string | null }) =>
     request<{ booking: SellerBooking }>('/sellers/me/bookings', { token, body }),
