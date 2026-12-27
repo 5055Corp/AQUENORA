@@ -87,6 +87,8 @@ export interface ApiSeller {
   returns_policy?: string | null;
   /** The seller turned off the Monday "How your shop did" email. */
   weekly_report_off?: boolean;
+  /** The seller turned off the "Running low" emails. */
+  low_stock_email_off?: boolean;
   /** Anti-scam check by AQUENORA: only verified sellers can take payments. */
   verification_status?: VerificationStatus;
   /** Collections inside the store, in display order. */
@@ -291,6 +293,8 @@ export interface ApiProduct {
   digital?: Digital | DigitalPreview | null;
   /** Weight and box size for couriers; null = the shop's usual parcel. */
   parcel?: import('./shipping').Parcel | null;
+  /** "Warn me at" number for low stock alerts (0 = off); the seller's own products only. */
+  warn_at?: number;
 }
 
 export type SellerOrderStatus = 'new' | 'shipped' | 'delivered' | 'ready' | 'collected' | 'canceled';
@@ -860,12 +864,12 @@ export const api = {
     request<{ seller: ApiSeller }>('/sellers/me', { body, token }),
 
   products: (token: string) => request<{ products: ApiProduct[] }>('/sellers/me/products', { token }),
-  addProduct: (token: string, body: { title: string; price: number; description?: string; stock?: number; cost_price?: number; images?: string[]; options?: import('./options').ProductOptions | null; made_to_order_days?: number | null; note_prompt?: string | null; collections?: string[]; digital?: Digital | null; category?: string | null; subcategory?: string | null; parcel?: import('./shipping').Parcel | null }) =>
+  addProduct: (token: string, body: { title: string; price: number; description?: string; stock?: number; cost_price?: number; images?: string[]; options?: import('./options').ProductOptions | null; made_to_order_days?: number | null; note_prompt?: string | null; collections?: string[]; digital?: Digital | null; category?: string | null; subcategory?: string | null; parcel?: import('./shipping').Parcel | null; warn_at?: number | null }) =>
     request<{ product: ApiProduct }>('/sellers/me/products', { body, token }),
   /** Many products at once, from the seller's spreadsheet. */
   importProducts: (token: string, products: import('./productCsv').ImportRow[]) =>
     request<{ created: number; failed: { row: number; title: string; message: string }[] }>('/sellers/me/product-imports', { body: { products }, token }),
-  updateProduct: (token: string, id: string, body: { title?: string; price?: number; stock?: number; cost_price?: number | null; images?: string[]; description?: string; options?: import('./options').ProductOptions | null; made_to_order_days?: number | null; note_prompt?: string | null; collections?: string[]; digital?: Digital | null; category?: string | null; subcategory?: string | null; parcel?: import('./shipping').Parcel | null }) =>
+  updateProduct: (token: string, id: string, body: { title?: string; price?: number; stock?: number; cost_price?: number | null; images?: string[]; description?: string; options?: import('./options').ProductOptions | null; made_to_order_days?: number | null; note_prompt?: string | null; collections?: string[]; digital?: Digital | null; category?: string | null; subcategory?: string | null; parcel?: import('./shipping').Parcel | null; warn_at?: number | null }) =>
     request<{ product: ApiProduct }>(`/sellers/me/products/${encodeURIComponent(id)}`, { body, token }),
   deleteProduct: (token: string, id: string) => request<{ id: string; deleted: true }>(`/sellers/me/products/${id}`, { token, method: 'DELETE' }),
   disputes: (token: string) => request<{ disputes: Dispute[] }>('/sellers/me/disputes', { token }),

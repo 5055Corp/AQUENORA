@@ -11,7 +11,7 @@ import { SELLER_MODULE } from "../modules/seller"
 import type SellerModuleService from "../modules/seller/service"
 
 export type PushToken = { token: string; at: string }
-export type PushMessage = { title: string; body: string; /** Which tab to open: orders, products... */ tab?: string }
+export type PushMessage = { title: string; body: string; /** Which tab to open: orders, products... */ tab?: string; /** A product to open the Add stock sheet for. */ product?: string }
 
 export const pushEnabled = () => !!(process.env.APNS_KEY && process.env.APNS_KEY_ID && process.env.APNS_TEAM_ID)
 
@@ -61,7 +61,7 @@ async function sendToApple(tokens: string[], msg: PushMessage): Promise<string[]
             })
             req.on("error", () => resolve())
             req.setTimeout(10000, () => { req.close(); resolve() })
-            req.end(JSON.stringify({ aps: { alert: { title: msg.title, body: msg.body }, sound: "default" }, tab: msg.tab ?? "home" }))
+            req.end(JSON.stringify({ aps: { alert: { title: msg.title, body: msg.body }, sound: "default" }, tab: msg.tab ?? "home", ...(msg.product ? { product: msg.product } : {}) }))
           })
       )
     )

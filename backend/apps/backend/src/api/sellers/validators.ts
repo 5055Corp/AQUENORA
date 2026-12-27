@@ -83,6 +83,8 @@ export const UpdateSellerSchema = z
     marketplace_listed: z.boolean(),
     /** Business → Settings → "Weekly shop report" switched off. */
     weekly_report_off: z.boolean(),
+    /** Settings → "Running low emails" switched off. */
+    low_stock_email_off: z.boolean(),
     google_shopping: z.boolean(),
     /** Returns and refunds in the seller's words (empty = AQUENORA's default). */
     returns_policy: z
@@ -139,6 +141,7 @@ export const CreateSellerProductSchema = z.object({
   category: productOptionFields.category.optional(),
   subcategory: productOptionFields.subcategory.optional(),
   parcel: productOptionFields.parcel.optional(),
+  warn_at: productOptionFields.warn_at.optional(),
   collections: z.array(z.string().regex(/^[a-z0-9-]{1,40}$/)).max(20).optional(),
 })
 

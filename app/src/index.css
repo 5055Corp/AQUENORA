@@ -918,6 +918,22 @@ button.ob-photo { width: 100%; cursor: pointer; font: inherit; font-family: var(
 .op-form .pb-add { width: 56px; height: 56px; border: 1.5px dashed; border-radius: 10px; background: #fff; font-size: 22px; }
 .op-form .pb-error { color: var(--alert); font-size: 13px; }
 .prod-hidden { font-size: 12.5px; font-weight: 700; color: #8a1f17; background: #fdecea; border-radius: 8px; padding: 4px 8px; margin-top: 4px; align-self: flex-start; }
+.prod-low { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+.prod-low-tag { font-size: 12.5px; font-weight: 700; color: #b54708; background: #fef3e2; border-radius: 8px; padding: 4px 8px; }
+.prod-low-tag.out { color: #b42318; background: #fdecea; }
+.prod-low-btn { padding: 5px 12px; }
+.low-filter { display: flex; gap: 6px; margin: 4px 0 10px; }
+.low-filter button { border: 1px solid var(--line); background: var(--tile); color: var(--chip-ink); border-radius: 999px; padding: 6px 14px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.low-filter button[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+.pe-warn { max-width: 140px; }
+.as-product { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+.as-product img { width: 52px; height: 52px; border-radius: 10px; object-fit: cover; }
+.as-product div { display: flex; flex-direction: column; gap: 2px; }
+.as-product span { font-size: 13px; color: var(--muted); }
+.as-quick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 6px 0 10px; }
+.as-quick button { font-size: 17px; padding: 12px 0; }
+.as-custom { display: flex; gap: 8px; align-items: center; }
+.as-custom input { flex: 1; }
 .prod-waiting { font-size: 12.5px; font-weight: 700; color: #5B21B6; background: #f1ebfd; border-radius: 8px; padding: 4px 8px; margin-top: 4px; align-self: flex-start; }
 .vf-status.suspended { background: #fdecea; border-color: #f5c2bd; }
 

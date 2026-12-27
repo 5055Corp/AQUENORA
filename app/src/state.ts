@@ -77,6 +77,10 @@ export interface State {
   returnsPolicy: string;
   /** Live: gets the Monday "How your shop did" email. */
   weeklyReport: boolean;
+  /** Live: gets the "Running low" email when a product reaches its "Warn me at" number. */
+  lowStockEmail: boolean;
+  /** A product to open the Add stock sheet for (from a push or an email link); '' = none. */
+  restock: string;
   /** Live: AQUENORA's check of the seller (only verified sellers can take payments). Demo: always set up. */
   verification: 'unverified' | 'pending' | 'verified' | 'rejected';
   /** Why AQUENORA couldn't verify the seller last time (shown so they can fix it). */
@@ -202,6 +206,8 @@ export function initialState(settings: Settings): State {
     google: true,
     returnsPolicy: '',
     weeklyReport: true,
+    lowStockEmail: true,
+    restock: '',
     verification: 'verified',
     verifyReason: '',
     suspended: '',

@@ -19,6 +19,7 @@ import { ORDER_FIELDS } from "./finance"
 import { money } from "./order-email"
 import { digitalOf, madeToOrderDays, readOptions, totalStock } from "./product-options"
 import { pushToSeller } from "./push"
+import { lowItems, restockLink } from "./low-stock"
 import { dayOf } from "./visits"
 
 const DAY = 86400000
@@ -195,6 +196,17 @@ export type TipFacts = {
 
 export type Tip = { id: string; title: string; text: string }
 
+/** A product (or one choice of it) at or below its "warn me at" number. */
+export type RunningLow = { product_id: string; name: string; left: number; image?: string | null }
+
+/** Up to 5 running-low items, sold out first, then fewest left. */
+export function runningLow(products: ReportProduct[], max = 5): RunningLow[] {
+  return products
+    .flatMap((p) => lowItems(p.metadata).map((i) => ({ product_id: p.id, name: i.choice ? `${p.title} (${i.choice})` : p.title, left: i.left, image: p.thumbnail ?? null })))
+    .sort((a, b) => a.left - b.left || a.name.localeCompare(b.name))
+    .slice(0, max)
+}
+
 export const SOURCE_NAMES: Record<string, string> = {
   whatsapp: "WhatsApp", instagram: "Instagram", facebook: "Facebook", tiktok: "TikTok", google: "Google",
   aquenora: "AQUENORA shopping", direct: "saved or typed links", other: "other websites",
@@ -262,7 +274,7 @@ export const offUrl = (sellerId: string) => `${publicApiUrl()}/weekly-report/off
 
 // ---------------------------------------------------------------- the email
 
-export function renderWeeklyReport(input: { shopName: string; currency: string; services: boolean; week: ShopWeek; tip: Tip; label: string; offUrl: string }) {
+export function renderWeeklyReport(input: { shopName: string; currency: string; services: boolean; week: ShopWeek; tip: Tip; label: string; offUrl: string; low?: RunningLow[] }) {
   const name = input.shopName.trim() || "Your shop"
   const w = input.week
   const quiet = isQuiet(w)
@@ -289,6 +301,7 @@ export function renderWeeklyReport(input: { shopName: string; currency: string; 
     ? `${name} had a quiet week (${input.label}). Here's one thing that can bring customers in this week.`
     : `Here's how ${name} did last week, ${input.label}.`
   const bestTitle = w.orders ? "Best sellers" : "Most booked"
+  const low = input.low ?? []
   const link = appUrl()
 
   // Plain text
@@ -296,6 +309,7 @@ export function renderWeeklyReport(input: { shopName: string; currency: string; 
     `Hi there,`,
     intro,
     quiet ? null : stats.map((s) => `${s.label}: ${s.value}${s.note ? ` (${s.note})` : ""}`).join("\n") + (from ? `\n${from}` : ""),
+    low.length ? `Running low:\n${low.map((l) => `${l.name}: ${l.left === 0 ? "sold out" : `${l.left} left`}. Add stock: ${restockLink(l.product_id)}`).join("\n")}` : null,
     w.best.length ? `${bestTitle}:\n${w.best.map((b, i) => `${i + 1}. ${b.name}: ${w.orders ? `${b.count} sold` : plural(b.count, "booking")}`).join("\n")}` : null,
     `Tip: ${input.tip.title}\n${input.tip.text}`,
     `Open AQUENORA: ${link}`,
@@ -315,6 +329,11 @@ export function renderWeeklyReport(input: { shopName: string; currency: string; 
     .map((b, i) => `<tr><td style="padding:6px 0;width:56px;">${b.image ? `<img src="${escape(b.image)}" width="48" height="48" alt="" style="display:block;border-radius:8px;object-fit:cover;">` : `<div style="width:48px;height:48px;border-radius:8px;background:#ede9f6;color:#5B21B6;font-weight:800;line-height:48px;text-align:center;">${i + 1}</div>`}</td>
 <td style="padding:6px 0;font-size:15px;">${escape(b.name)}</td><td style="padding:6px 0;font-size:14px;color:#6b645a;text-align:right;white-space:nowrap;">${escape(w.orders ? `${b.count} sold` : plural(b.count, "booking"))}</td></tr>`)
     .join("")
+  const lowRows = low
+    .map((l) => `<tr><td style="padding:6px 0;width:56px;">${l.image ? `<img src="${escape(l.image)}" width="48" height="48" alt="" style="display:block;border-radius:8px;object-fit:cover;">` : `<div style="width:48px;height:48px;border-radius:8px;background:#fef3e2;"></div>`}</td>
+<td style="padding:6px 0;font-size:15px;">${escape(l.name)}<br><span style="font-size:13px;font-weight:700;color:${l.left === 0 ? "#b42318" : "#b54708"};">${l.left === 0 ? "Sold out" : `${l.left} left`}</span></td>
+<td style="padding:6px 0;text-align:right;"><a href="${escape(restockLink(l.product_id))}" style="display:inline-block;background:#5B21B6;color:#fff;text-decoration:none;font-weight:700;font-size:13px;padding:8px 14px;border-radius:999px;white-space:nowrap;">Add stock</a></td></tr>`)
+    .join("")
   const html = `<!doctype html><html><body style="margin:0;background:#f6f3ee;font-family:Arial,Helvetica,sans-serif;color:#1c1a17;">
 <div style="max-width:520px;margin:0 auto;padding:28px 16px;">
 <div style="background:#0A0612;color:#fff;border-radius:16px 16px 0 0;padding:22px;text-align:center;font-weight:800;letter-spacing:4px;font-size:20px;">AQUENORA</div>
@@ -323,6 +342,7 @@ export function renderWeeklyReport(input: { shopName: string; currency: string; 
 <h1 style="font-size:20px;margin:0 0 12px;">${escape(quiet ? `${name} had a quiet week` : `How ${name} did last week`)}</h1>
 <p style="font-size:15px;line-height:1.5;margin:0 0 16px;">Hi there, ${escape(quiet ? "here's one thing that can bring customers in this week." : "here are your numbers.")}</p>
 ${quiet ? "" : `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:0 -4px 8px;"><tr>${statCells}</tr></table>${from ? `<p style="font-size:14px;color:#4a443c;margin:0 0 18px;">${escape(from)}</p>` : ""}`}
+${lowRows ? `<h2 style="font-size:16px;margin:8px 0 6px;">Running low</h2><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:0 0 18px;">${lowRows}</table>` : ""}
 ${best ? `<h2 style="font-size:16px;margin:8px 0 6px;">${bestTitle}</h2><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:0 0 18px;">${best}</table>` : ""}
 <div style="background:#f3efff;border-left:4px solid #5B21B6;border-radius:10px;padding:14px 16px;margin:0 0 20px;">
 <div style="font-size:12px;color:#5B21B6;font-weight:700;text-transform:uppercase;letter-spacing:1px;margin:0 0 4px;">💡 Tip of the week</div>
@@ -418,7 +438,7 @@ export async function buildReport(container: MedusaContainer, sellerId: string, 
     services_count: svc.length,
   }
   const tip = pickTip(w, facts, lastTip === undefined ? s.weekly_report?.last_tip : lastTip)
-  const email = renderWeeklyReport({ shopName: s.name, currency: s.currency_code, services: isServices, week: w, tip, label: weekLabel(week.start), offUrl: offUrl(s.id) })
+  const email = renderWeeklyReport({ shopName: s.name, currency: s.currency_code, services: isServices, week: w, tip, label: weekLabel(week.start), offUrl: offUrl(s.id), low: runningLow(products) })
   return { seller: s, week, numbers: w, tip, email, push: reportPush(w, isServices, s.name), services: isServices }
 }
 

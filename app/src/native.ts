@@ -130,14 +130,14 @@ let pushToken = '';
  * Asks once for permission to send notifications, then gives the backend this iPhone's token
  * (save). Tapping a notification calls openTab with the tab it's about ("orders"...).
  */
-export async function startPush(save: (token: string) => Promise<unknown>, openTab: (tab: string) => void): Promise<void> {
+export async function startPush(save: (token: string) => Promise<unknown>, openTab: (tab: string, product?: string) => void): Promise<void> {
   if (!IOS_APP) return;
   try {
     await PushNotifications.removeAllListeners();
     await PushNotifications.addListener('registration', t => { pushToken = t.value; save(t.value).catch(() => {}); });
     await PushNotifications.addListener('pushNotificationActionPerformed', a => {
-      const tab = (a.notification.data as { tab?: string } | undefined)?.tab;
-      if (tab) openTab(tab);
+      const data = a.notification.data as { tab?: string; product?: string } | undefined;
+      if (data?.tab) openTab(data.tab, typeof data.product === 'string' ? data.product : undefined);
     });
     let perm = await PushNotifications.checkPermissions();
     if (perm.receive === 'prompt' || perm.receive === 'prompt-with-rationale') perm = await PushNotifications.requestPermissions();

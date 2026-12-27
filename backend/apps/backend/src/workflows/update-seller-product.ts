@@ -3,6 +3,7 @@ import { createStep, createWorkflow, StepResponse, transform, when, WorkflowResp
 import { updateProductsWorkflow, updateProductVariantsWorkflow, useQueryGraphStep } from "@medusajs/medusa/core-flows"
 import { checkSubcategory, optionMetadata, type ProductOptions } from "../lib/product-options"
 import type { Parcel } from "../lib/parcel"
+import { syncLowAlerted } from "../lib/low-stock"
 
 export type UpdateSellerProductInput = {
   seller_id: string
@@ -27,6 +28,8 @@ export type UpdateSellerProductInput = {
   subcategory?: string | null
   /** Weight and box size for couriers; null = the shop's usual parcel. */
   parcel?: Parcel | null
+  /** "Warn me at" number for low stock alerts (0 or null = off). */
+  warn_at?: number | null
 }
 
 type OwnedProduct = {
@@ -59,6 +62,9 @@ const prepareSellerProductUpdateStep = createStep(
     if (input.subcategory) checkSubcategory(input.category !== undefined ? input.category : (metadata.category as string | null), input.subcategory)
     // Options last: with stock per choice, the product's stock is the total of its choices.
     Object.assign(metadata, optionMetadata(input))
+    // The seller is setting stock themselves: no alert for what's low now, but the next sale that
+    // takes it down again (after a restock above the number) alerts.
+    if (input.stock !== undefined || input.options !== undefined || input.warn_at !== undefined) syncLowAlerted(metadata)
     return new StepResponse({
       product,
       currency_code: seller.currency_code,

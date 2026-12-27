@@ -44,7 +44,23 @@ async function dataUrlToFile(url: string): Promise<File> {
   return new File([blob], 'product.jpg', { type: blob.type || 'image/jpeg' });
 }
 
-const toProduct = (p: ApiProduct): Product => ({ id: p.id, handle: p.handle, name: p.title, price: p.price, stock: p.stock, cost: p.cost_price, images: p.images ?? [], description: p.description ?? null, options: p.options ?? null, madeToOrderDays: p.made_to_order_days ?? null, notePrompt: p.note_prompt ?? null, hiddenReason: p.hidden ? p.hidden_reason || 'It breaks AQUENORA rules.' : null, collections: p.collections ?? [], digital: p.digital && 'link' in p.digital ? p.digital : null, category: p.category ?? null, subcategory: p.subcategory ?? null, parcel: p.parcel ?? null });
+/**
+ * Where an email link opens the app: ?restock=<product> opens the Add stock sheet on Products,
+ * ?tab=settings a tab. The address bar is cleaned so a refresh doesn't open it again.
+ */
+function linkTarget(): Pick<State, 'tab'> & Partial<Pick<State, 'restock'>> {
+  const url = new URL(window.location.href);
+  const restock = url.searchParams.get('restock')?.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 100) ?? '';
+  const tab = url.searchParams.get('tab');
+  if (!restock && !tab) return { tab: 'home' };
+  url.searchParams.delete('restock');
+  url.searchParams.delete('tab');
+  window.history.replaceState(null, '', url);
+  if (restock) return { tab: 'products', restock };
+  return { tab: tab === 'settings' || tab === 'products' || tab === 'orders' ? tab : 'home' };
+}
+
+const toProduct = (p: ApiProduct): Product => ({ id: p.id, handle: p.handle, name: p.title, price: p.price, stock: p.stock, cost: p.cost_price, images: p.images ?? [], description: p.description ?? null, options: p.options ?? null, madeToOrderDays: p.made_to_order_days ?? null, notePrompt: p.note_prompt ?? null, hiddenReason: p.hidden ? p.hidden_reason || 'It breaks AQUENORA rules.' : null, collections: p.collections ?? [], digital: p.digital && 'link' in p.digital ? p.digital : null, category: p.category ?? null, subcategory: p.subcategory ?? null, parcel: p.parcel ?? null, warnAt: p.warn_at ?? 3 });
 
 function fromSeller(se: ApiSeller): Partial<State> {
   return {
@@ -71,6 +87,7 @@ function fromSeller(se: ApiSeller): Partial<State> {
     google: se.google_shopping !== false,
     returnsPolicy: se.returns_policy ?? '',
     weeklyReport: se.weekly_report_off !== true,
+    lowStockEmail: se.low_stock_email_off !== true,
     verification: se.verification_status ?? 'verified',
     suspended: se.suspended_at ? se.suspend_reason || 'Contact AQUENORA support.' : '',
     collections: se.collections ?? [],
@@ -221,6 +238,20 @@ function useStoreValue(settings: Settings) {
       flash(on ? "You'll get your shop report every Monday" : 'Weekly shop reports are off');
     } catch (e) {
       set({ weeklyReport: before });
+      fail(e);
+    }
+  };
+
+  /** Turns the "Running low" emails on or off (pushes still come). */
+  const setLowStockEmail = async (on: boolean) => {
+    const before = s.lowStockEmail;
+    set({ lowStockEmail: on });
+    if (!LIVE) return;
+    try {
+      await api.updateMe(s.token, { low_stock_email_off: !on });
+      flash(on ? "We'll email you when a product is running low" : 'Running low emails are off');
+    } catch (e) {
+      set({ lowStockEmail: before });
       fail(e);
     }
   };
@@ -401,12 +432,13 @@ function useStoreValue(settings: Settings) {
       orders: orders.map(toOrder),
       plan,
       screen: 'app',
-      tab: 'home',
+      ...linkTarget(),
       busy: false,
       loadError: '',
     });
-    // iPhone notifications for new orders and problems; tapping one opens that tab.
-    startPush(push => api.savePushToken(token, push), tab => set({ tab: (['home', 'orders', 'products', 'settings'].includes(tab) ? tab : 'home') as State['tab'] }));
+    // iPhone notifications for new orders and problems; tapping one opens that tab
+    // (a "Running low" one opens the Add stock sheet for its product).
+    startPush(push => api.savePushToken(token, push), (tab, product) => set({ tab: (['home', 'orders', 'products', 'settings'].includes(tab) ? tab : 'home') as State['tab'], ...(product ? { restock: product } : {}) }));
     // Happy sellers (3+ paid orders) are asked once to rate the iPhone app.
     maybeAskForRating(orders.filter(o => o.status !== 'canceled').length);
     // Problems buyers reported (shown on Orders).
@@ -690,7 +722,7 @@ function useStoreValue(settings: Settings) {
   };
 
   /** Saves changes to a product (name, price, stock, description, cost). Returns an error message, or '' when saved. */
-  const editProduct = async (index: number, changes: { name?: string; price?: number; stock?: number; description?: string; cost?: number | null; options?: ProductOptions | null; madeToOrderDays?: number | null; notePrompt?: string; collections?: string[]; digital?: import('./api').Digital | null; category?: string | null; subcategory?: string | null; parcel?: import('./shipping').Parcel | null }): Promise<string> => {
+  const editProduct = async (index: number, changes: { name?: string; price?: number; stock?: number; description?: string; cost?: number | null; options?: ProductOptions | null; madeToOrderDays?: number | null; notePrompt?: string; collections?: string[]; digital?: import('./api').Digital | null; category?: string | null; subcategory?: string | null; parcel?: import('./shipping').Parcel | null; warnAt?: number }): Promise<string> => {
     const target = products[index];
     if (!target) return 'Product not found.';
     if (changes.name !== undefined && !changes.name.trim()) return 'Add a product name.';
@@ -721,6 +753,7 @@ function useStoreValue(settings: Settings) {
         ...(changes.digital !== undefined ? { digital: changes.digital } : {}),
         ...(changes.category !== undefined ? { category: changes.category, subcategory: changes.subcategory ?? null } : {}),
         ...(changes.parcel !== undefined ? { parcel: changes.parcel } : {}),
+        ...(changes.warnAt !== undefined ? { warn_at: changes.warnAt } : {}),
       });
       set(st => ({ products: (st.products ?? []).map(p => (p.id === product.id ? toProduct(product) : p)) }));
       flash('Product saved');
@@ -1074,7 +1107,7 @@ function useStoreValue(settings: Settings) {
     pickup, savePickup, savePayout,
     s, set, settings, toast, flash, isMobile, framed, country, fmt, fromUsd, slug, shopNameShown, storeUrl,
     products, toggleHelp, advanceOrder, copyLink, shareWhatsApp, startOver,
-    design, setDesign, planInfo, refreshPlan, startTrial, requestUpgrade, setAutoRenew, connectDomain, checkDomain, removeDomain, live: LIVE, submitAuth, confirmDevice, resendDeviceCode, finishOnboarding, addProduct, importProducts, setProductCost, publishDesign, logOut, deleteAccount, setListed, setWeeklyReport, setGoogle, saveReturnsPolicy, saveCity, saveSizeGuide, saveRateCard, saveDirectPay, directPayment, setOrderTracking, retryLoad, joinTeam, skipTeamInvite, dropClaim, submitVerification, disputeAction, setCollections, saveBookings, saveBookingEmail,
+    design, setDesign, planInfo, refreshPlan, startTrial, requestUpgrade, setAutoRenew, connectDomain, checkDomain, removeDomain, live: LIVE, submitAuth, confirmDevice, resendDeviceCode, finishOnboarding, addProduct, importProducts, setProductCost, publishDesign, logOut, deleteAccount, setListed, setWeeklyReport, setLowStockEmail, setGoogle, saveReturnsPolicy, saveCity, saveSizeGuide, saveRateCard, saveDirectPay, directPayment, setOrderTracking, retryLoad, joinTeam, skipTeamInvite, dropClaim, submitVerification, disputeAction, setCollections, saveBookings, saveBookingEmail,
     showHints: settings.showHelpHints,
     h1Size: isMobile ? '30px' : '40px',
   };
