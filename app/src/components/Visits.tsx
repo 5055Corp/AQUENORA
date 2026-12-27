@@ -1,7 +1,7 @@
 import type { VisitStats } from '../api';
 
 const SOURCE_NAMES: Record<string, string> = {
-  whatsapp: 'WhatsApp', instagram: 'Instagram', facebook: 'Facebook', tiktok: 'TikTok', google: 'Google',
+  whatsapp: 'WhatsApp', instagram: 'Instagram', facebook: 'Facebook', tiktok: 'TikTok', google: 'Google', qr: 'Poster / QR',
   aquenora: 'AQUENORA search', direct: 'links typed or opened in apps', other: 'other websites',
 };
 

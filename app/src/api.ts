@@ -529,7 +529,7 @@ export interface PublicStore {
 /** Store visits: this week day by day (oldest first), last week's total, and sources. */
 export interface VisitStats { days: string[]; by_day: number[]; week: number; previous_week: number; sources: Record<string, number> }
 
-export type VisitSource = 'whatsapp' | 'instagram' | 'facebook' | 'tiktok' | 'google' | 'aquenora' | 'direct' | 'other';
+export type VisitSource = 'whatsapp' | 'instagram' | 'facebook' | 'tiktok' | 'google' | 'qr' | 'aquenora' | 'direct' | 'other';
 
 /** Counts one store visit (only a count by source is kept). Never throws. */
 export function recordVisit(handle: string, source: VisitSource) {

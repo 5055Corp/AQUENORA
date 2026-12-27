@@ -31,6 +31,7 @@ function visitSource(embedded: boolean): VisitSource {
   if (hit('facebook') || ref.endsWith('fb.com') || ref === 'fb.me') return 'facebook';
   if (hit('tiktok')) return 'tiktok';
   if (hit('google')) return 'google';
+  if (from === 'qr') return 'qr';
   if (ref.includes('aquenora')) return 'aquenora';
   return ref ? 'other' : 'direct';
 }
