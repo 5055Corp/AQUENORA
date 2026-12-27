@@ -3,7 +3,7 @@
 import type { MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys, generateEntityId } from "@medusajs/framework/utils"
 
-export const VISIT_SOURCES = ["whatsapp", "instagram", "facebook", "tiktok", "google", "aquenora", "direct", "other"] as const
+export const VISIT_SOURCES = ["whatsapp", "instagram", "facebook", "tiktok", "google", "qr", "aquenora", "direct", "other"] as const
 export type VisitSource = (typeof VISIT_SOURCES)[number]
 
 export const dayOf = (d: Date) => d.toISOString().slice(0, 10)

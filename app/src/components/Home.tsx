@@ -7,6 +7,7 @@ import { useStore } from '../store';
 import { demoVisits, visitChange, VisitsCards } from './Visits';
 import { VerifyStatus } from './Verify';
 import { InviteCard } from './InviteCard';
+import { PrintPoster } from './PrintPoster';
 import { daysLeft, formatPrice } from '../plan';
 
 type Key = 'store' | 'product' | 'pay' | 'design' | 'share' | 'order';
@@ -38,6 +39,7 @@ export function Home() {
       ? { k: 'order', label: 'Get your first booking', done: (svcCounts?.bookings ?? 0) > 0 || s.orders.length > 0 }
       : { k: 'order', label: 'Get your first order', done: s.orders.length > 0 },
   ];
+  const [printing, setPrinting] = useState(false);
   const doneCount = checklist.filter(x => x.done).length;
   const total = checklist.length;
 
@@ -218,8 +220,12 @@ export function Home() {
           <a className="share-copy share-view" href={myLink} target="_blank" rel="noopener">
             {bookingsOn ? 'View booking page' : 'View my store'}
           </a>
+          <button type="button" className="share-copy" onClick={() => setPrinting(true)}>
+            {bookingsOn && svc ? 'Print my booking poster' : 'Print my poster'}
+          </button>
         </div>
       </section>
+      {printing && <PrintPoster onClose={() => setPrinting(false)} />}
 
       {live ? (
         <button type="button" className="ob-skip" onClick={() => logOut()}>
