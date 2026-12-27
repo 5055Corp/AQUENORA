@@ -195,7 +195,9 @@ test('home page at aquenora.com: filled in, its own robots.txt, the rest goes to
   assert.equal(home.status, 200);
   assert.match(home.body, /<title>AQUENORA: Sell online, get booked and get paid/);
   assert.match(home.body, /<link rel="canonical" href="https:\/\/aquenora.com\/">/);
-  assert.match(home.body, /href="https:\/\/app.aquenora.com\/">Start your free store/);
+  assert.match(home.body, /href="https:\/\/app.aquenora.com\/" data-signup>Start your free store/);
+  // A shop's "Sell like this on AQUENORA" link (?ref=) is passed on to the sign-up buttons.
+  assert.match(home.body, /querySelectorAll\('a\[data-signup\]'\)/);
   assert.doesNotMatch(home.body, /\{\{/); // no blanks left
   assert.match(home.body, /href="https:\/\/apps.apple.com\/app\/id6835020894">Download on the App Store/);
   JSON.parse(home.body.match(/<script type="application\/ld\+json">(.*?)<\/script>/)[1]);

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { fetchTracking, LIVE, type TrackedOrder } from '../api';
 import { STORE_FONTS, type StoreDesign } from '../design';
 import { ProblemPanel } from './ProblemPanel';
+import { SellLine, type Sell } from './SellLine';
 
 type Step = { label: string; detail: string };
 
@@ -81,13 +82,15 @@ const DEMO_DIGITAL: TrackedOrder = {
 };
 
 /** "Track my order": opened from the link in the buyer's confirmation email (?track=...). */
-export function TrackOrder({ token, design: d, shopName, verified, fmt, onBack }: {
+export function TrackOrder({ token, design: d, shopName, verified, fmt, onBack, sell = null }: {
   token: string;
   design: StoreDesign;
   shopName: string;
   verified: boolean;
   fmt: (n: number) => string;
   onBack: () => void;
+  /** "Sell like this on AQUENORA" (Free shops only). */
+  sell?: Sell | null;
 }) {
   const [state, setState] = useState<{ kind: 'loading' } | { kind: 'ready'; data: TrackedOrder } | { kind: 'error'; message: string }>(() =>
     LIVE ? { kind: 'loading' } : { kind: 'ready', data: token === 'demo-digital' ? DEMO_DIGITAL : DEMO },
@@ -177,6 +180,8 @@ export function TrackOrder({ token, design: d, shopName, verified, fmt, onBack }
         })()}
         <button type="button" className="tr-back" style={{ color: c.text }} onClick={onBack}>← Back to {shopName}</button>
         <div className="tr-brand">AQUENORA</div>
+        {/* Not while the buyer has a problem open with the order. */}
+        <SellLine sell={state.kind === 'ready' && state.data.dispute ? null : sell} from="track" color={c.text} services={false} />
       </main>
     </div>
   );

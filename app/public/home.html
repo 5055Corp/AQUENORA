@@ -93,7 +93,7 @@ a:focus-visible{outline:2px solid #A78BFA;outline-offset:3px}
 <h1 class="h" style="margin:0;font-size:clamp(26px,3.6vw,46px);line-height:1.22;max-width:900px">The online store and booking system for African businesses, at home and abroad.</h1>
 <p style="margin:0;font-size:clamp(17px,1.5vw,20px);line-height:1.6;color:#CFC8DA;max-width:640px">A free store with your own link, bookings for your services, and payments by card and bank transfer. All in one app.</p>
 <div style="display:flex;flex-wrap:wrap;gap:14px;justify-content:center">
-<a class="btn btn-lav" href="{{APP_URL}}/">Start your free store</a>
+<a class="btn btn-lav" href="{{APP_URL}}/" data-signup>Start your free store</a>
 <!--APPSTORE--><a class="btn btn-line" href="{{APP_STORE_URL}}">Download on the App Store</a><!--/APPSTORE-->
 </div>
 <p class="mono" style="margin:0;font-size:12px;color:#CFC8DA">aquenora.com/<span style="color:#A78BFA">yourshop</span></p>
@@ -181,7 +181,7 @@ a:focus-visible{outline:2px solid #A78BFA;outline-offset:3px}
 <p style="margin:0;font-size:17px;color:#CFC8DA">Payouts go to Nigerian bank accounts today.</p>
 </div>
 <div style="display:flex;flex-wrap:wrap;gap:12px">
-<a class="btn btn-lav" href="{{APP_URL}}/">Start your free store</a>
+<a class="btn btn-lav" href="{{APP_URL}}/" data-signup>Start your free store</a>
 <a class="btn btn-line" href="{{APP_URL}}/">Get your booking link</a>
 </div>
 </div>
@@ -204,5 +204,19 @@ a:focus-visible{outline:2px solid #A78BFA;outline-offset:3px}
 </footer>
 
 </div>
+<script>
+// From a shop's "Sell like this on AQUENORA" link (?ref=<shop>): sign-ups count as that shop's invite.
+(function () {
+  try {
+    var ref = (new URLSearchParams(location.search).get('ref') || '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 40);
+    if (!ref) return;
+    document.querySelectorAll('a[data-signup]').forEach(function (a) {
+      var u = new URL(a.href, location.href);
+      u.searchParams.set('ref', ref);
+      a.href = u.href;
+    });
+  } catch (e) {}
+})();
+</script>
 </body>
 </html>

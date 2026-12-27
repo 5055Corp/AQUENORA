@@ -3,6 +3,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto"
 import { shopUrl } from "./campaign-email"
 import { signingSecret } from "./order-tracking"
+import { sellLine, type Sell } from "./sell-line"
 
 /** When to ask: a day after delivery or pickup, and a few hours after an appointment ends. */
 export const ASK_AFTER_ORDER_MS = 24 * 3600000
@@ -118,11 +119,12 @@ export function orderItemTitle(titles: string[]): string {
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")
 
-export function reviewRequestEmail(input: { to: string; name: string | null; shopName: string; item: string; source: "order" | "booking"; link: string }) {
+export function reviewRequestEmail(input: { to: string; name: string | null; shopName: string; item: string; source: "order" | "booking"; link: string; /** "Sell like this on AQUENORA" (Free shops only). */ sell?: Sell }) {
+  const sell = sellLine(input.sell ?? null)
   const hi = input.name ? `Hi ${input.name.split(" ")[0]},` : "Hi,"
   const what = input.source === "booking" ? `your ${input.item} appointment` : `your ${input.item}`
   const subject = input.source === "booking" ? `How was your appointment with ${input.shopName}?` : `How was your order from ${input.shopName}?`
-  const text = `${hi}\n\nHow was ${what} ${input.source === "booking" ? "with" : "from"} ${input.shopName}? It takes 30 seconds to leave a review, and it really helps a small business.\n\nLeave a review: ${input.link}\n\nAQUENORA`
+  const text = `${hi}\n\nHow was ${what} ${input.source === "booking" ? "with" : "from"} ${input.shopName}? It takes 30 seconds to leave a review, and it really helps a small business.\n\nLeave a review: ${input.link}\n\nAQUENORA${sell.text}`
   const stars = [1, 2, 3, 4, 5]
     .map((n) => `<a href="${esc(`${input.link}&stars=${n}`)}" style="text-decoration:none;font-size:34px;color:#e0a100;padding:0 3px;">&#9733;</a>`)
     .join("")
@@ -134,6 +136,6 @@ export function reviewRequestEmail(input: { to: string; name: string | null; sho
 <p style="font-size:14px;color:#6b645a;margin:0 0 14px;">Tap a star. It takes 30 seconds and really helps a small business.</p>
 <div style="margin:0 0 18px;">${stars}</div>
 <a href="${esc(input.link)}" style="display:inline-block;background:#5B21B6;color:#fff;text-decoration:none;font-weight:700;padding:13px 26px;border-radius:999px;">Leave a review</a>
-</div></div></body></html>`
+</div>${sell.html}</div></body></html>`
   return { to: input.to, subject, text, html }
 }

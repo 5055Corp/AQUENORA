@@ -12,6 +12,7 @@ import { z } from "@medusajs/framework/zod"
 import { publicApiUrl, shopUrl } from "./campaign-email"
 import { money } from "./order-email"
 import { signingSecret } from "./order-tracking"
+import { sellFor, sellLine } from "./sell-line"
 
 // ---------------- settings ----------------
 
@@ -504,7 +505,7 @@ export const BookingEmailSchema = z
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")
 const fill = (text: string, values: Record<string, string>) => text.replace(/\{(\w+)\}/g, (all, k: string) => (k in values ? values[k] : all))
 
-type EmailShop = { name: string; handle: string }
+type EmailShop = { name: string; handle: string; pro_paid_until?: string | Date | null }
 
 function details(b: BookingRow, s: BookingSettings) {
   const when = formatWhen(new Date(b.starts_at), s.timezone)
@@ -534,7 +535,7 @@ function details(b: BookingRow, s: BookingSettings) {
   }
 }
 
-function wrap(shop: EmailShop, title: string, intro: string, rows: [string, string][], buttons: { href: string; label: string }[], foot: string) {
+function wrap(shop: EmailShop, title: string, intro: string, rows: [string, string][], buttons: { href: string; label: string }[], foot: string, sell = sellLine(null)) {
   return `<!doctype html><html><body style="margin:0;background:#f6f3ee;font-family:Arial,Helvetica,sans-serif;color:#1c1a17;"><div style="max-width:520px;margin:0 auto;padding:28px 16px;">
 <div style="background:#0A0612;color:#fff;border-radius:16px 16px 0 0;padding:18px;text-align:center;"><div style="font-weight:800;font-size:18px;">${esc(shop.name)}</div><div style="font-size:11px;letter-spacing:3px;color:#cdbcf2;margin-top:3px;">ON AQUENORA</div></div>
 <div style="background:#fff;border-radius:0 0 16px 16px;padding:22px;">
@@ -545,11 +546,11 @@ function wrap(shop: EmailShop, title: string, intro: string, rows: [string, stri
     .join("")}</table>
 ${buttons.map((b, i) => `<p style="text-align:center;margin:0 0 10px;"><a href="${esc(b.href)}" style="display:inline-block;background:${i === 0 ? "#5B21B6" : "#ffffff"};color:${i === 0 ? "#fff" : "#5B21B6"};border:2px solid #5B21B6;text-decoration:none;font-weight:700;padding:12px 24px;border-radius:999px;">${esc(b.label)}</a></p>`).join("")}
 <p style="font-size:12.5px;color:#6b645a;margin:14px 0 0;line-height:1.5;">${esc(foot)}</p>
-</div></div></body></html>`
+</div>${sell.html}</div></body></html>`
 }
 
-function text(intro: string, rows: [string, string][], links: { href: string; label: string }[], foot: string) {
-  return `${intro}\n\n${rows.map(([k, v]) => `${k}: ${v}`).join("\n")}\n\n${links.map((l) => `${l.label}: ${l.href}`).join("\n")}\n\n${foot}\n\nAQUENORA`
+function text(intro: string, rows: [string, string][], links: { href: string; label: string }[], foot: string, sell = sellLine(null)) {
+  return `${intro}\n\n${rows.map(([k, v]) => `${k}: ${v}`).join("\n")}\n\n${links.map((l) => `${l.label}: ${l.href}`).join("\n")}\n\n${foot}\n\nAQUENORA${sell.text}`
 }
 
 /** "Appointment booked", in the provider's own words (subject and message), with the details always included. */
@@ -565,7 +566,8 @@ export function bookingConfirmedEmail(b: BookingRow, shop: EmailShop, s: Booking
     { href: calendarFileUrl(b.id), label: "Add to my calendar" },
   ]
   const foot = `Free changes and cancellations up to ${s.cancel_hours} hours before. We'll remind you the day before and 2 hours before.`
-  return { to: b.email, subject, text: text(intro, d.rows, links, foot), html: wrap(shop, subject, intro, d.rows, links, foot) }
+  const sell = sellLine(sellFor(shop, true))
+  return { to: b.email, subject, text: text(intro, d.rows, links, foot, sell), html: wrap(shop, subject, intro, d.rows, links, foot, sell) }
 }
 
 export function bookingReminderEmail(b: BookingRow, shop: EmailShop, s: BookingSettings, kind: "day" | "hour") {
@@ -578,7 +580,8 @@ export function bookingReminderEmail(b: BookingRow, shop: EmailShop, s: BookingS
   const link = manageUrl(shop.handle, b.id)
   const links = link ? [{ href: link, label: owedOf(b) > 0 ? "Pay the rest now, or change it" : "See or change my booking" }] : []
   const foot = canChange(b, s) ? `Can't make it? Change or cancel for free up to ${s.cancel_hours} hours before.` : "Running late or can't make it? Please let the shop know."
-  return { to: b.email, subject, text: text(intro, d.rows, links, foot), html: wrap(shop, subject, intro, d.rows, links, foot) }
+  const sell = sellLine(sellFor(shop, true))
+  return { to: b.email, subject, text: text(intro, d.rows, links, foot, sell), html: wrap(shop, subject, intro, d.rows, links, foot, sell) }
 }
 
 /** To the customer: changed, cancelled, payment received or tip received. */
@@ -600,7 +603,9 @@ export function bookingUpdateEmail(b: BookingRow, shop: EmailShop, s: BookingSet
   const link = what === "cancelled" ? null : manageUrl(shop.handle, b.id)
   const links = [...(link ? [{ href: link, label: "See my booking" }] : []), ...(what === "rescheduled" ? [{ href: calendarFileUrl(b.id), label: "Add to my calendar" }] : [])]
   const foot = "Questions? Reply to this email."
-  return { to: b.email, subject: subjects[what], text: text(intros[what], d.rows, links, foot), html: wrap(shop, subjects[what], intros[what], d.rows, links, foot) }
+  // Not on a cancellation.
+  const sell = sellLine(what === "cancelled" ? null : sellFor(shop, true))
+  return { to: b.email, subject: subjects[what], text: text(intros[what], d.rows, links, foot, sell), html: wrap(shop, subjects[what], intros[what], d.rows, links, foot, sell) }
 }
 
 /** To the provider: a new booking, a change, a cancellation or money received. */
@@ -637,7 +642,8 @@ export function directHeldEmail(b: BookingRow, shop: EmailShop, s: BookingSettin
   const link = manageUrl(shop.handle, b.id)
   const links = link ? [{ href: link, label: "See my booking" }] : []
   const foot = `If it isn't paid by then, the booking is cancelled and the time is freed. Pay ${shop.name} only to the details above.`
-  return { to: b.email, subject, text: text(intro, rows, links, foot), html: wrap(shop, subject, intro, rows, links, foot) }
+  const sell = sellLine(sellFor(shop, true))
+  return { to: b.email, subject, text: text(intro, rows, links, foot, sell), html: wrap(shop, subject, intro, rows, links, foot, sell) }
 }
 
 /** To the provider: a new booking waiting for the customer's direct payment. */

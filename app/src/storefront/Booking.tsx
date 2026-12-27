@@ -6,8 +6,9 @@ import { bookingApi, LIVE, reviewApi, type BookingPage, type CustomerBooking, ty
 import { ReviewItem, Stars, summarize } from './Reviews';
 import { checkCode, DiscountBox, forgetCode } from './Discount';
 import { cardTextOf, STORE_FONTS, type StoreDesign } from '../design';
+import { SellLine, type Sell } from './SellLine';
 
-type Props = { handle: string; shopName: string; design: StoreDesign; fmt: (n: number) => string; onBack: () => void; /** Open with this service chosen (from the store page). */ startService?: string };
+type Props = { handle: string; shopName: string; design: StoreDesign; fmt: (n: number) => string; onBack: () => void; /** Open with this service chosen (from the store page). */ startService?: string; /** "Take bookings like this on AQUENORA" (Free shops only). */ sell?: Sell | null };
 const DAY = 86400000;
 const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const hm = (iso: string, tz?: string) => new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: tz });
@@ -59,7 +60,7 @@ const DEMO_BOOKING_REVIEWS: PublicReview[] = [
   { id: 'br3', rating: 4, body: 'Lovely result, I waited 15 minutes past my time.', name: 'Funmi O.', photo: null, item_title: 'Silk press', source: 'booking', product_ids: [], service_id: 'd1', staff_name: 'Tolu', posted_at: new Date(Date.now() - 20 * 86400000).toISOString(), reply: null, replied_at: null },
 ];
 
-export function BookingFlow({ handle, shopName, design, fmt, onBack, startService }: Props) {
+export function BookingFlow({ handle, shopName, design, fmt, onBack, startService, sell = null }: Props) {
   const c = useColours(design);
   const [page, setPage] = useState<BookingPage | null>(LIVE ? null : DEMO_PAGE(shopName, handle));
   const [error, setError] = useState('');
@@ -108,7 +109,7 @@ export function BookingFlow({ handle, shopName, design, fmt, onBack, startServic
 
   if (error) return <Shell c={c} title={shopName} onBack={onBack}><p className="bf-empty">{error}</p></Shell>;
   if (!page || !svc) return <Shell c={c} title={shopName} onBack={onBack}><p className="bf-empty">{page ? 'No services to book yet.' : 'Loading…'}</p></Shell>;
-  if (done) return <Shell c={c} title={shopName} onBack={onBack}><Confirmed b={done} fmt={fmt} c={c} /></Shell>;
+  if (done) return <Shell c={c} title={shopName} onBack={onBack}><Confirmed b={done} fmt={fmt} c={c} /><SellLine sell={sell} from="booking" color={c.cardInk} services /></Shell>;
 
   // Add-ons: more money and more time.
   const chosen = (svc.addons ?? []).filter(a => extras.includes(a.id));
@@ -413,7 +414,7 @@ function Confirmed({ b, fmt, c }: { b: CustomerBooking; fmt: (n: number) => stri
 }
 
 /** The customer's own booking page (from the email link, or back from Paystack). */
-export function ManageBooking({ token, reference, design, fmt, onBack }: { token: string; reference: string | null; design: StoreDesign; fmt: (n: number) => string; onBack: () => void }) {
+export function ManageBooking({ token, reference, design, fmt, onBack, sell = null }: { token: string; reference: string | null; design: StoreDesign; fmt: (n: number) => string; onBack: () => void; sell?: Sell | null }) {
   const c = useColours(design);
   const [b, setB] = useState<CustomerBooking | null>(null);
   const [info, setInfo] = useState<{ online: boolean; fee_percent: number }>({ online: true, fee_percent: 3 });
@@ -523,6 +524,8 @@ export function ManageBooking({ token, reference, design, fmt, onBack }: { token
       )}
       {b.status === 'confirmed' && !b.can_change && <p className="bf-fine">Changes online are possible up to {b.cancel_hours} hours before. Please contact {b.shop.name}.</p>}
       {changing && <Reschedule token={token} b={b} c={c} busy={busy} onPick={t => go({ action: 'reschedule', starts_at: t })} />}
+      {/* Not on a cancelled or missed booking. */}
+      {(b.status === 'confirmed' || b.status === 'completed') && <SellLine sell={sell} from="booking" color={c.cardInk} services />}
     </Shell>
   );
 }

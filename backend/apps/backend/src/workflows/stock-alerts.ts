@@ -5,6 +5,7 @@ import { supportEmail } from "../lib/account-email"
 import { backInStock, backInStockEmail } from "../lib/stock-alerts"
 import { SELLER_MODULE } from "../modules/seller"
 import type SellerModuleService from "../modules/seller/service"
+import { sellFor } from "../lib/sell-line"
 
 // ---------------- a shopper asks to be told ----------------
 
@@ -46,7 +47,7 @@ const notifyRestockStep = createStep("notify-restock", async (input: { product_i
   await sellers.updateStockAlerts(ready.map((a) => ({ id: a.id, status: "sent" as const })))
   return new StepResponse(
     ready.map((a) =>
-      backInStockEmail({ to: a.email, shopName: seller.name, handle: seller.handle, productTitle: product.title, productHandle: product.handle, choice: a.choice, image: product.thumbnail })
+      backInStockEmail({ to: a.email, shopName: seller.name, handle: seller.handle, productTitle: product.title, productHandle: product.handle, choice: a.choice, image: product.thumbnail, sell: sellFor(seller, false) })
     )
   )
 })
