@@ -314,7 +314,11 @@ button { font-family: inherit; color: var(--ink); cursor: pointer; }
 .ctl-note { font-size: 12.5px; color: var(--muted); }
 /* Add a product from a photo (AI suggestions the seller checks). */
 .ai-photo { display: flex; flex-direction: column; gap: 6px; padding-bottom: 4px; border-bottom: 1px solid var(--line-soft); }
-.ai-photo-btn { align-self: flex-start; min-height: 44px; padding: 10px 16px; border-radius: 10px; border: 1.5px dashed var(--accent); background: transparent; color: var(--accent-ink); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.ai-photo-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.ai-photo-what { flex: 1 1 200px; font-size: 12.5px; line-height: 1.45; color: var(--muted); }
+.ai-photo-what b { color: var(--ink); font-weight: 600; }
+.ai-new { display: inline-block; padding: 1px 7px; margin-right: 4px; border-radius: 999px; background: var(--accent); color: #fff; font-size: 10.5px; font-weight: 700; letter-spacing: 0.3px; text-transform: uppercase; vertical-align: 1px; }
+.ai-photo-btn { flex: none; min-height: 44px; padding: 10px 16px; border-radius: 10px; border: 1.5px dashed var(--accent); background: transparent; color: var(--accent-ink); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
 .ai-photo-btn:disabled { opacity: 0.6; cursor: default; }
 .ai-check { font-size: 13px; color: var(--accent-ink); }
 .ai-suggested { border-color: var(--accent) !important; box-shadow: 0 0 0 1px var(--accent); }
