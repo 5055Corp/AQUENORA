@@ -26,3 +26,9 @@ export function startErrorAlerts(): void {
     });
   }).catch(() => {});
 }
+
+/** Reports a handled problem (e.g. a live update that failed) when error alerts are on. */
+export function reportError(error: unknown, where: string): void {
+  if (!import.meta.env.VITE_SENTRY_DSN) return;
+  import('@sentry/react').then(Sentry => Sentry.captureException(error, { tags: { where } })).catch(() => {});
+}

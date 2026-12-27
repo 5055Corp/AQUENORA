@@ -6,6 +6,7 @@
 import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { crc32, deflateRawSync } from 'node:zlib';
+import { createHash } from 'node:crypto';
 
 const DIST = new URL('../dist/', import.meta.url).pathname;
 const build = process.argv[2];
@@ -53,6 +54,9 @@ function zip(entries) {
 if (!files.some(([n]) => n === 'index.html')) throw new Error('dist/index.html is missing: run vite build first');
 mkdirSync(join(DIST, 'live'), { recursive: true });
 const name = `bundle-${build}.zip`;
-writeFileSync(join(DIST, 'live', name), zip(files));
-writeFileSync(join(DIST, 'live', 'manifest.json'), JSON.stringify({ version: build, url: `/live/${name}`, min_native: minNative }, null, 2));
+const bundle = zip(files);
+writeFileSync(join(DIST, 'live', name), bundle);
+// The updater only installs a bundle whose SHA-256 matches (it refuses downloads without one).
+const checksum = createHash('sha256').update(bundle).digest('hex');
+writeFileSync(join(DIST, 'live', 'manifest.json'), JSON.stringify({ version: build, url: `/live/${name}`, checksum, min_native: minNative }, null, 2));
 console.log(`Live update ${build}: ${files.length} files → dist/live/${name}`);
