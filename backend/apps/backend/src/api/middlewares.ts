@@ -25,6 +25,7 @@ import {
   PostReviewSchema,
   SellerReviewActionSchema,
   ModerateReviewSchema,
+  ProductSuggestionSchema,
   CheckoutSchema,
   CreateDiscountSchema,
   UpdateDiscountSchema,
@@ -424,6 +425,13 @@ export default defineMiddlewares({
       matcher: "/sellers/me/uploads",
       bodyParser: { sizeLimit: "3mb" },
       middlewares: [sellerAuth, validateAndTransformBody(UploadImageSchema)],
+    },
+    {
+      // Add a product from a photo: AI suggests the name, description, category and type.
+      methods: ["POST"],
+      matcher: "/sellers/me/product-suggestions",
+      bodyParser: { sizeLimit: "3mb" },
+      middlewares: [sellerAuth, validateAndTransformBody(ProductSuggestionSchema)],
     },
     {
       methods: ["POST"],

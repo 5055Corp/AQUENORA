@@ -4,7 +4,7 @@ import { COUNTRIES, nextStep, SERVICE_CATEGORY, type Order, type Product } from 
 import { defaultBookingSettings } from './bookings';
 import { DAY_NAMES, DAYS, normalizePickup, type Pickup } from './pickup';
 import { normalizeShipping, type Shipping } from './shipping';
-import { prepareImage, type ImageKind } from './images';
+import { prepareForSuggestion, prepareImage, type ImageKind } from './images';
 import type { ProductOptions } from './options';
 import type { Settings } from './settings';
 import * as persist from './persist';
@@ -578,7 +578,7 @@ function useStoreValue(settings: Settings) {
   /** The product list with demo cost prices fixed in place, so later edits don't shift them. */
   const withCosts = () => products.map((p, i) => ({ ...p, cost: LIVE ? p.cost ?? null : demoCost(p, i) }));
 
-  const addProduct = async (images: string[] = [], extras: { options?: ProductOptions | null; madeToOrderDays?: number | null; notePrompt?: string; digital?: import('./api').Digital | null; category?: string | null; subcategory?: string | null } = {}) => {
+  const addProduct = async (images: string[] = [], extras: { description?: string; options?: ProductOptions | null; madeToOrderDays?: number | null; notePrompt?: string; digital?: import('./api').Digital | null; category?: string | null; subcategory?: string | null } = {}) => {
     const name = s.newName.trim();
     if (!name) return;
     const price = Number(s.newPrice) || 0;
@@ -586,7 +586,7 @@ function useStoreValue(settings: Settings) {
     const options = extras.options ?? null;
     if (!LIVE) {
       const stock = options?.stock_per_choice ? options.groups[0].choices.reduce((a, c) => a + (c.stock ?? 0), 0) : 1;
-      set({ products: [{ name, price, stock, cost, images, options, madeToOrderDays: extras.madeToOrderDays ?? null, notePrompt: extras.notePrompt || null, digital: extras.digital ?? null, category: extras.category ?? null, subcategory: extras.subcategory ?? null }, ...withCosts()], newName: '', newPrice: '', newCost: '' });
+      set({ products: [{ name, price, stock, cost, images, description: extras.description?.trim() || null, options, madeToOrderDays: extras.madeToOrderDays ?? null, notePrompt: extras.notePrompt || null, digital: extras.digital ?? null, category: extras.category ?? null, subcategory: extras.subcategory ?? null }, ...withCosts()], newName: '', newPrice: '', newCost: '' });
       flash('Product added to your store');
       return true;
     }
@@ -596,6 +596,7 @@ function useStoreValue(settings: Settings) {
         title: name,
         price,
         stock: 1,
+        ...(extras.description?.trim() ? { description: extras.description.trim() } : {}),
         ...(cost != null ? { cost_price: cost } : {}),
         ...(images.length ? { images } : {}),
         ...(options ? { options } : {}),
@@ -1007,6 +1008,25 @@ function useStoreValue(settings: Settings) {
     return (await api.uploadImage(s.token, { kind, mime_type: img.mimeType, data: img.base64 })).url;
   };
 
+  /** Photo suggestions left (null in the demo, where they are unlimited samples). */
+  const photoAllowance = async (): Promise<import('./api').PhotoAllowance | null> => {
+    if (!LIVE) return null;
+    return (await api.photoAllowance(s.token)).allowance;
+  };
+
+  /**
+   * Add a product from a photo: the AI suggests a name, description, category and type. Saves nothing.
+   * The demo answers with a sample after a short wait, with no AI call.
+   */
+  const suggestProduct = async (file: File): Promise<{ suggestion: import('./api').ProductSuggestion | null; allowance: import('./api').PhotoAllowance | null }> => {
+    const img = await prepareForSuggestion(file);
+    if (!LIVE) {
+      await new Promise(r => setTimeout(r, 1200));
+      return { suggestion: { name: 'Red and gold Ankara wrap dress', description: 'A bright wrap dress in red and gold Ankara print. It ties at the waist and falls just below the knee. Easy to dress up for an owambe or wear on a warm day out.', category: 'Fashion & clothing', subcategory: 'Ankara & African prints' }, allowance: null };
+    }
+    return api.suggestProduct(s.token, { mime_type: img.mimeType, data: img.base64 });
+  };
+
   const uploadStoreImage = async (kind: ImageKind, file: File): Promise<string> => {
     try {
       const url = await uploadPhoto(kind, file);
@@ -1018,7 +1038,7 @@ function useStoreValue(settings: Settings) {
   };
 
   return {
-    uploadStoreImage, uploadPhoto, setProductImages, editProduct, deleteProduct,
+    uploadStoreImage, uploadPhoto, photoAllowance, suggestProduct, setProductImages, editProduct, deleteProduct,
     shipping, saveShipping,
     pickup, savePickup, savePayout,
     s, set, settings, toast, flash, isMobile, framed, country, fmt, fromUsd, slug, shopNameShown, storeUrl,

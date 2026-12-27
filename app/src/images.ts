@@ -37,11 +37,11 @@ function blobToDataUrl(blob: Blob): Promise<string> {
 }
 
 /** Resizes and compresses a photo. WebP where the browser can make it; else PNG (logos) or JPEG. */
-export async function prepareImage(file: File, kind: ImageKind): Promise<PreparedImage> {
+export async function prepareImage(file: File, kind: ImageKind, max: { w: number; h: number } = MAX[kind]): Promise<PreparedImage> {
   if (!file.type.startsWith('image/')) throw new Error('Choose a picture (JPG, PNG or WebP).');
   if (file.size > 25 * 1024 * 1024) throw new Error('That picture is very large. Choose one under 25 MB.');
   const img = await loadImage(file);
-  const { w, h } = MAX[kind];
+  const { w, h } = max;
   const scale = Math.min(1, w / img.naturalWidth, h / img.naturalHeight);
   const canvas = document.createElement('canvas');
   canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
@@ -66,3 +66,6 @@ export async function prepareImage(file: File, kind: ImageKind): Promise<Prepare
 export const isImageUrl = (v: unknown): v is string =>
   typeof v === 'string' && v.length <= 3_000_000 &&
   (/^https?:\/\/[^\s"'<>()]+$/.test(v) && v.length <= 500 || /^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+/]+=*$/.test(v));
+
+/** A smaller copy of a product photo for the AI to read (enough to see the item; less to send and pay for). */
+export const prepareForSuggestion = (file: File) => prepareImage(file, 'product', { w: 1000, h: 1000 });

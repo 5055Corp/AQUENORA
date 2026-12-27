@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { SERVICE_CATEGORY, type Product } from '../data';
 import { PRODUCT_CATEGORIES, SUBCATEGORIES } from '../categories';
 import { demoCost } from '../demo';
@@ -9,10 +9,12 @@ import { fromPrice, variesInPrice } from '../options';
 import { CollectionPicker, CollectionsCard } from './Collections';
 import { ImportProducts } from './ImportProducts';
 import { DigitalEditor, digitalProblem, sizeText } from './DigitalEditor';
-import type { Digital } from '../api';
+import { ApiError, type Digital, type PhotoAllowance } from '../api';
+// The iPhone app never mentions Pro (App Store rule 3.1.1).
+import { SELL_PRO_HERE } from '../native';
 
 export function Products() {
-  const { s, set, addProduct, setProductCost, setProductImages, products, fmt, country, h1Size, live } = useStore();
+  const { s, set, addProduct, setProductCost, setProductImages, products, fmt, country, h1Size, live, uploadPhoto, suggestProduct, photoAllowance } = useStore();
   const [editing, setEditing] = useState<number | null>(null);
   const sym = country.sym.trim();
   const [newImages, setNewImages] = useState<string[]>([]);
@@ -24,6 +26,56 @@ export function Products() {
   // Physical item or digital download (files / a link the buyer gets after paying).
   const [digital, setDigital] = useState<Digital | null>(null);
   const [kind, setKind] = useState<{ category: string | null; subcategory: string | null }>({ category: null, subcategory: null });
+  const [description, setDescription] = useState('');
+  // Start from a photo: which fields still hold the AI's suggestion (cleared when the seller edits one).
+  const [suggested, setSuggested] = useState<Set<'name' | 'description' | 'category'>>(new Set());
+  const [reading, setReading] = useState(false);
+  const [aiNote, setAiNote] = useState('');
+  const [aiPhoto, setAiPhoto] = useState<File | null>(null);
+  // undefined: still loading or not available; null: the demo (no limit shown).
+  const [allowance, setAllowance] = useState<PhotoAllowance | null | undefined>(undefined);
+  const photoInput = useRef<HTMLInputElement>(null);
+  const edited = (field: 'name' | 'description' | 'category') => setSuggested(cur => { const next = new Set(cur); next.delete(field); return next; });
+
+  useEffect(() => {
+    let on = true;
+    photoAllowance().then(a => { if (on) setAllowance(a); }).catch(() => {});
+    return () => { on = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const photoOn = allowance === null || !!allowance?.enabled;
+
+  /** Asks the AI to read the photo and fills the form with its suggestion. Saves nothing. */
+  const suggest = async (file: File) => {
+    setReading(true);
+    setAiNote('');
+    try {
+      const r = await suggestProduct(file);
+      if (r.allowance) setAllowance(r.allowance);
+      if (!r.suggestion) {
+        setAiNote("This photo doesn't look like a product we can describe. Fill in the details yourself.");
+      } else {
+        set({ newName: r.suggestion.name });
+        setDescription(r.suggestion.description);
+        setKind({ category: r.suggestion.category, subcategory: r.suggestion.subcategory });
+        setSuggested(new Set(['name', 'description', 'category']));
+      }
+    } catch (e) {
+      setAiNote(e instanceof ApiError && e.status > 0 && e.status < 500 && e.status !== 401 ? e.message : e instanceof ApiError && e.status === 0 ? e.message : "We couldn't read this photo. Fill in the details yourself.");
+    }
+    setReading(false);
+  };
+
+  /** Start from a photo: it becomes the main product photo, and the AI suggests the details. */
+  const startFromPhoto = (file: File) => {
+    setAiPhoto(file);
+    if (newImages.length < 5) {
+      uploadPhoto('product', file)
+        .then(url => setNewImages(imgs => [url, ...imgs].slice(0, 5)))
+        .catch(e => setAiNote(e instanceof Error ? e.message : 'Could not upload the photo. Please try again.'));
+    }
+    suggest(file);
+  };
 
   const add = async (e?: FormEvent) => {
     e?.preventDefault();
@@ -33,14 +85,18 @@ export function Products() {
     setAddError('');
     const clean = cleanSettings(extras);
     const ok = digital
-      ? await addProduct(newImages, { ...kind, digital: { files: digital.files, link: digital.link?.trim() || null } })
-      : await addProduct(newImages, { ...kind, options: clean.options, madeToOrderDays: clean.madeToOrderDays, notePrompt: clean.notePrompt });
+      ? await addProduct(newImages, { ...kind, description, digital: { files: digital.files, link: digital.link?.trim() || null } })
+      : await addProduct(newImages, { ...kind, description, options: clean.options, madeToOrderDays: clean.madeToOrderDays, notePrompt: clean.notePrompt });
     if (ok) {
       setNewImages([]);
       setKind({ category: null, subcategory: null });
       setExtras(emptyExtras);
       setMore(false);
       setDigital(null);
+      setDescription('');
+      setSuggested(new Set());
+      setAiNote('');
+      setAiPhoto(null);
     }
   };
 
@@ -56,14 +112,34 @@ export function Products() {
           <button type="button" aria-pressed={!digital} onClick={() => setDigital(null)}>Physical item</button>
           <button type="button" aria-pressed={!!digital} onClick={() => setDigital(d => d ?? { files: [], link: null })}>Digital download</button>
         </div>
+        {!digital && photoOn && (
+          <div className="ai-photo">
+            <button type="button" className="ai-photo-btn" disabled={reading || s.busy || allowance?.left === 0} onClick={() => photoInput.current?.click()}>
+              {reading ? 'Reading your photo…' : 'Start from a photo'}
+            </button>
+            <div className="ctl-note">
+              Snap or choose a photo. We'll suggest the name, description and category for you to check.
+              {allowance && <> {allowance.left === 0 ? (allowance.month_left === 0 ? `You've used this month's ${allowance.per_month}; they come back on the 1st.${allowance.plan === 'free' && SELL_PRO_HERE ? ' Pro gives you more.' : ''}` : "You've used today's; try again tomorrow.") : `${allowance.left} left${allowance.left === allowance.month_left ? ' this month' : ' today'}.`}</>}
+            </div>
+            <input ref={photoInput} type="file" accept="image/*" hidden aria-label="Choose a product photo for suggestions"
+              onChange={e => { const f = e.target.files?.[0]; if (photoInput.current) photoInput.current.value = ''; if (f) startFromPhoto(f); }} />
+            {aiNote && <div className="form-error" role="alert">{aiNote}</div>}
+            {suggested.size > 0 && (
+              <div className="ai-check" role="status">
+                Suggested from your photo: {[...suggested].join(', ')}. Check them before adding. You know your product best.
+                {aiPhoto && (allowance === null || (allowance?.left ?? 0) > 0) && <> <button type="button" className="link-btn" disabled={reading} onClick={() => suggest(aiPhoto)}>Try again</button></>}
+              </div>
+            )}
+          </div>
+        )}
         <div className="add-row">
           <input
-            className="field"
+            className={'field' + (suggested.has('name') ? ' ai-suggested' : '')}
             style={{ flex: '2 1 180px' }}
             aria-label="Product name"
             placeholder="Product name"
             value={s.newName}
-            onChange={e => set({ newName: e.target.value })}
+            onChange={e => { set({ newName: e.target.value }); edited('name'); }}
           />
           <input
             className="field"
@@ -86,7 +162,12 @@ export function Products() {
           <button type="submit" className="btn-dark" disabled={s.busy}>{s.busy ? 'Adding…' : 'Add'}</button>
         </div>
         <div className="ctl-note">Cost = what one costs you to make or buy. It's only for your Financials page; customers never see it.</div>
-        <CategoryPicker value={kind} onChange={setKind} />
+        <label className="ob-label"><span>Description <span className="pe-opt">(optional)</span></span>
+          <textarea className={'field ob-input pe-desc' + (suggested.has('description') ? ' ai-suggested' : '')} rows={3} maxLength={2000} value={description}
+            placeholder="What it is, what it's made of, what it's good for"
+            onChange={e => { setDescription(e.target.value); edited('description'); }} />
+        </label>
+        <CategoryPicker value={kind} onChange={v => { setKind(v); edited('category'); }} />
         <PhotoStrip images={newImages} onChange={imgs => { setNewImages(imgs); return ''; }} busy={s.busy} />
         {digital ? (
           <DigitalEditor value={digital} onChange={setDigital} />
