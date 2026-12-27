@@ -38,6 +38,12 @@ export async function ownerSignIn(email: string, password: string): Promise<void
     .catch(() => { throw new OwnerError(0, "Can't reach AQUENORA. Check your connection."); });
   // The admin login keeps the email's capital letters, so try it as typed, then in lower case. The iPhone
   // keyboard can also swap ' " - for curly quotes and dashes, or autofill adds a space: try those fixed too.
+  // AQUENORA's own owner login: capitals in the email don't matter.
+  const direct = await fetch(`${API_URL}/auth/owner-login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: email.trim(), password }) })
+    .catch(() => { throw new OwnerError(0, "Can't reach AQUENORA. Check your connection."); });
+  const got = await direct.json().catch(() => ({}));
+  if (direct.ok && got.token) { saveToken(got.token); return; }
+  if (direct.status !== 401 && direct.status !== 404) throw new OwnerError(direct.status, `The AQUENORA admin sign-in answered with error ${direct.status}${typeof got.message === 'string' && got.message ? `: ${got.message}` : ''}.`);
   const emails = [...new Set([email.trim(), email.trim().toLowerCase()])];
   const passwords = [...new Set([password, plainPunctuation(password), password.trim(), plainPunctuation(password).trim()])];
   for (const em of emails) {

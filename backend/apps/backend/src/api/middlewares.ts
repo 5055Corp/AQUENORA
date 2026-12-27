@@ -60,6 +60,7 @@ import {
   CreateScheduleSchema,
   UpdateScheduleSchema,
   UpdateSellerSchema,
+  OwnerLoginSchema,
 } from "./sellers/validators"
 
 // Medusa only applies CORS to /store, /admin and /auth, so the seller app's
@@ -350,6 +351,11 @@ export default defineMiddlewares({
       methods: ["POST"],
       matcher: "/store/sellers/:handle/visit",
       middlewares: [validateAndTransformBody(StoreVisitSchema)],
+    },
+    {
+      methods: ["POST"],
+      matcher: "/auth/owner-login",
+      middlewares: [validateAndTransformBody(OwnerLoginSchema)],
     },
     {
       methods: ["POST"],
