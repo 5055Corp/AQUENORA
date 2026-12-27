@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { CONTINENTS, WORLD, WORLD_BY_CODE } from '../countries';
 import { CARRIERS, CONTINENT_LIST, newOptionId, SUGGESTED_NAME, type Carrier, type ShipFrom, type Shipping, type ShippingOption } from '../shipping';
 import { useStore } from '../store';
+import { ParcelPicker } from './ParcelPicker';
 
 const COUNTRY_OPTIONS = [...WORLD].sort((a, b) => a.name.localeCompare(b.name));
 
@@ -109,6 +110,15 @@ export function ShippingSettings() {
                 <input type="time" className="field" value={draft.cutoff} onChange={e => e.target.value && setDraft(d => ({ ...d, cutoff: e.target.value }))} />
               </label>
             )}
+          </div>
+
+          <div className="ship-set">
+            <ParcelPicker
+              label="Your usual parcel"
+              value={draft.parcel ?? null}
+              onChange={parcel => { setDraft(d => ({ ...d, parcel })); setError(''); }}
+            />
+            <p className="pickup-sub">The box most of your orders go out in, with its weight once packed. Couriers need this to quote live delivery prices. Products can have their own.</p>
           </div>
 
           <div className="ship-set">

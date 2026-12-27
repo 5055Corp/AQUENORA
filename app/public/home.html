@@ -18,203 +18,191 @@
 <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"{{HOME_URL}}/#org","name":"AQUENORA","legalName":"AQUENORA Ltd","url":"{{HOME_URL}}/","logo":"{{HOME_URL}}/brand/aquenora-logo-horizontal-light.png","slogan":"Illuminating possibilities. Connecting the world.","sameAs":["https://www.instagram.com/aquenora.tech/"],"address":{"@type":"PostalAddress","addressCountry":"NG"}},{"@type":"WebSite","@id":"{{HOME_URL}}/#website","name":"AQUENORA","url":"{{HOME_URL}}/","publisher":{"@id":"{{HOME_URL}}/#org"}},{"@type":"SoftwareApplication","name":"AQUENORA: Buy, Sell & Schedule","applicationCategory":"BusinessApplication","operatingSystem":"iOS, Web","url":"{{HOME_URL}}/","description":"Sell products, take bookings for services and get paid, in one app. For African sellers, service providers and the diaspora.","publisher":{"@id":"{{HOME_URL}}/#org"}}]}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Michroma&family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Michroma&family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,700&family=IBM+Plex+Mono:wght@400;500&family=Cormorant+Garamond:ital,wght@1,500&display=swap" rel="stylesheet">
 <style>
-:root{--night:#0A0612;--white:#fff;--lav:#A78BFA;--violet:#5B21B6;--lilac:#CFC8DA;--dusk:#6B6378;--paper:#F6F3EE;--line:#E4DDD2;--body:#3D3747;color-scheme:light}
 *{box-sizing:border-box}
-body{margin:0;background:var(--paper);color:var(--night);font:400 17px/1.6 "Bricolage Grotesque",system-ui,sans-serif}
-a{color:var(--violet)}a:hover{color:#3b1580}
+body{margin:0;background:#0A0612}
 img{max-width:100%}
-.h{font-family:"Michroma",sans-serif;font-weight:400;letter-spacing:.01em}
-.wrap{max-width:1200px;margin:0 auto;padding-left:max(24px,env(safe-area-inset-left));padding-right:max(24px,env(safe-area-inset-right))}
-.skip{position:absolute;left:-9999px}.skip:focus{left:16px;top:16px;background:#fff;padding:8px 12px;z-index:10}
-header{border-bottom:1px solid var(--line)}
-.bar{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding-top:14px;padding-bottom:14px}
-.bar img{height:40px;width:auto;display:block}
-nav.top{display:flex;align-items:center;gap:24px;flex-wrap:wrap;font-weight:600}
-nav.top a{color:var(--night);text-decoration:none;padding:10px 2px}
-nav.top a:hover{color:var(--violet)}
-.hero{background:var(--night);color:var(--white)}
-.hero .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:56px;padding-top:72px;padding-bottom:80px}
-.hero-copy{flex:1 1 460px;min-width:0;display:flex;flex-direction:column;gap:24px}
-.eyebrow{margin:0;font-size:15px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--lav)}
-h1{margin:0;font-size:clamp(30px,4.2vw,54px);line-height:1.18}
-.lead{margin:0;font-size:clamp(18px,1.6vw,21px);line-height:1.55;color:var(--lilac);max-width:560px}
-.ctas{display:flex;flex-wrap:wrap;gap:14px;padding-top:8px}
-.btn{display:inline-block;text-decoration:none;font-weight:700;font-size:17px;padding:16px 26px;border-radius:999px;line-height:1.2}
-.btn-lav{background:var(--lav);color:var(--night)}.btn-lav:hover{background:#c4b2fc;color:var(--night)}
-.btn-line{border:1.5px solid var(--lilac);color:var(--white);font-weight:600;padding:15px 24px}.btn-line:hover{border-color:#fff;color:#fff}
-.btn-white{background:#fff;color:var(--night)}.btn-white:hover{background:#EDE7F7;color:var(--night)}
-.small{margin:0;font-size:15px;color:var(--lilac)}.small b{color:#fff}
-.phone-wrap{flex:1 1 320px;min-width:0;display:flex;justify-content:center}
-.phone{width:min(320px,74vw);aspect-ratio:9/18.5;border-radius:44px;background:#1C1530;border:1px solid #3A3150;padding:14px;display:flex}
-.screen{flex:1;border-radius:32px;background:var(--paper);color:var(--night);padding:22px 18px;display:flex;flex-direction:column;gap:12px;overflow:hidden}
-.screen .link{align-self:flex-start;font-size:13px;font-weight:600;background:#EDE7F7;color:var(--violet);border-radius:999px;padding:6px 12px}
-.screen .shop{font-family:"Michroma",sans-serif;font-size:18px;line-height:1.3;margin:6px 0 0}
-.screen .badge{align-self:flex-start;font-size:12px;font-weight:700;background:var(--night);color:#fff;border-radius:999px;padding:4px 10px}
-.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:4px}
-.tile{background:#fff;border:1px solid var(--line);border-radius:16px;padding:10px;display:flex;flex-direction:column;gap:6px}
-.tile i{display:block;aspect-ratio:1;border-radius:10px;background:linear-gradient(135deg,#EDE7F7,#CFC8DA)}
-.tile span{font-size:12px;font-weight:600}
-.screen .book{margin-top:auto;text-align:center;font-size:14px;font-weight:700;background:var(--violet);color:#fff;border-radius:999px;padding:12px}
-.screen .pay{text-align:center;font-size:12px;color:var(--dusk)}
-section{scroll-margin-top:16px}
-h2{margin:0 0 12px;font-size:clamp(22px,2.4vw,32px);line-height:1.3}
-.sub{margin:0 0 36px;font-size:18px;color:var(--dusk);max-width:640px}
-.row{display:flex;flex-wrap:wrap;gap:20px}
-.card{flex:1 1 260px;min-width:0;background:#fff;border:1px solid var(--line);border-radius:20px;padding:28px;display:flex;flex-direction:column;gap:12px}
-.card h3{margin:0;font-size:22px}
-.card p,.step p,.feat p{margin:0;color:var(--body)}
-.step{flex:1 1 260px;min-width:0;display:flex;gap:16px;align-items:flex-start}
-.num{flex:none;width:48px;height:48px;border-radius:50%;background:var(--violet);color:#fff;display:flex;align-items:center;justify-content:center;font-size:18px}
-.step h3{margin:4px 0 6px;font-size:20px}
-.band{background:#fff;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
-.feats{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:28px 32px}
-.feat h3{margin:0 0 6px;font-size:19px}.feat p{font-size:16px}
-.pair{display:flex;flex-wrap:wrap;gap:24px}
-.where{flex:1 1 420px;min-width:0;background:#EDE7F7;border-radius:24px;padding:36px}
-.where h2{font-size:clamp(20px,2vw,26px);line-height:1.35}
-.where p{margin:0;color:var(--body)}
-.cta{background:var(--violet);color:#fff;border-radius:28px;padding:48px 32px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:24px}
-.cta p{margin:0;font-size:18px;color:#EDE7F7}
-.cta .btn-line{border-color:#fff}
-footer{background:var(--night);color:var(--lilac)}
-footer .cols{display:flex;flex-wrap:wrap;gap:40px;justify-content:space-between;padding-top:56px;padding-bottom:40px}
-footer nav{flex:1 1 320px;min-width:0;display:flex;flex-wrap:wrap;gap:12px 28px;align-content:flex-start}
-footer nav a{color:#fff}
-.copy{font-size:14px;padding-bottom:32px}
-.pad{padding-top:80px;padding-bottom:24px}.pad2{padding-top:64px;padding-bottom:64px}.pad3{padding-top:72px;padding-bottom:72px}
-@media (max-width:640px){.hide-sm{display:none}.hero .wrap{padding-top:48px;padding-bottom:56px;gap:40px}}
+.skip{position:absolute;left:-9999px}.skip:focus{left:16px;top:16px;background:#fff;color:#0A0612;padding:8px 12px;z-index:10}
+a{color:#A78BFA}a:hover{color:#CFC8DA}
+.h{font-family:"Michroma",sans-serif;font-weight:400;letter-spacing:.02em}
+.mono{font-family:"IBM Plex Mono",ui-monospace,monospace;letter-spacing:.08em;text-transform:uppercase}
+.orbit{position:absolute;left:50%;top:50%;border:1px solid rgba(167,139,250,.45);border-radius:50%;transform-origin:center}
+.o1{width:360px;height:120px;margin:-60px 0 0 -180px;animation:spin1 18s linear infinite}
+.o2{width:300px;height:300px;margin:-150px 0 0 -150px;border-color:rgba(207,200,218,.18);animation:spin2 40s linear infinite}
+.o3{width:440px;height:440px;margin:-220px 0 0 -220px;border-style:dashed;border-color:rgba(167,139,250,.2);animation:spin2 70s linear infinite reverse}
+.dot{position:absolute;top:-4px;left:50%;width:8px;height:8px;margin-left:-4px;border-radius:50%;background:#A78BFA}
+@keyframes spin1{from{transform:rotate(-12deg)}to{transform:rotate(348deg)}}
+@keyframes spin2{from{transform:rotate(0)}to{transform:rotate(360deg)}}
+.float{animation:float 6s ease-in-out infinite}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
+.m1{animation:rev1 8s steps(28,end) infinite}
+.m2{animation:rev2 8s steps(22,end) infinite}
+@keyframes rev1{0%{clip-path:inset(0 100% 0 0)}25%,85%{clip-path:inset(0 0 0 0)}100%{clip-path:inset(0 0 0 0)}}
+@keyframes rev2{0%,30%{clip-path:inset(0 100% 0 0)}55%,85%{clip-path:inset(0 0 0 0)}100%{clip-path:inset(0 0 0 0)}}
+.caret{display:inline-block;width:.55em;height:1em;background:#A78BFA;vertical-align:-.12em;margin-left:6px;animation:blink 1s steps(2,start) infinite}
+@keyframes blink{to{visibility:hidden}}
+.nude{background:#F6F3EE !important;background-image:linear-gradient(rgba(10,6,18,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(10,6,18,.05) 1px,transparent 1px) !important;background-size:64px 64px !important;color:#0A0612;border-top-color:rgba(10,6,18,.08) !important}
+.nude p:not(.mono):not(.h){color:#3D3747 !important;font-size:17px !important;line-height:1.6 !important}
+.nude h2,.nude h2.h,.nude h3,.nude b{color:#0A0612 !important}
+.nude .mono,.nude .h,.nude p.mono{color:#5B21B6 !important}
+.nude div{border-top-color:#5B21B6}
+.nude .glass{background:#FFFFFF;border-color:#E4DDD2;box-shadow:none}
+.glass{background:rgba(255,255,255,.04);border:1px solid rgba(207,200,218,.14);border-radius:20px}
+@media (prefers-reduced-motion: reduce){.o1,.o2,.o3,.float,.m1,.m2,.caret{animation:none}}
+@media (max-width:640px){.hide-sm{display:none !important}}
+.btn{display:inline-block;font-size:17px;text-decoration:none;padding:15px 26px;border:1px solid transparent;border-radius:999px}
+.btn-lav,.btn-lav:hover{background:#A78BFA;color:#0A0612;font-weight:700}
+.btn-line,.btn-line:hover{border-color:rgba(207,200,218,.5);color:#fff;font-weight:600}
+.btn:hover{opacity:.9}
+a:focus-visible{outline:2px solid #A78BFA;outline-offset:3px}
 </style>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
-<header>
-<div class="wrap bar">
-<a href="{{HOME_URL}}/" aria-label="AQUENORA home"><img src="/brand/aquenora-logo-bold.png" alt="AQUENORA" width="600" height="128"></a>
-<nav class="top" aria-label="Main">
-<a class="hide-sm" href="#who">Sell</a>
-<a class="hide-sm" href="#who">Bookings</a>
-<a class="hide-sm" href="#how">How it works</a>
-<a class="hide-sm" href="{{APP_URL}}/help">Help</a>
-<a href="{{APP_URL}}/">Log in</a>
+<div style="font-family:'Bricolage Grotesque',system-ui,sans-serif;color:#FFFFFF;background:#0A0612;background-image:linear-gradient(rgba(207,200,218,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(207,200,218,.05) 1px,transparent 1px);background-size:64px 64px;width:100%;overflow:hidden">
+
+<header style="border-bottom:1px solid rgba(207,200,218,.12)">
+<div style="max-width:1200px;margin:0 auto;padding:18px 24px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap">
+<a href="{{HOME_URL}}/" aria-label="AQUENORA home" style="display:flex;align-items:center;gap:12px;text-decoration:none;color:#FFFFFF">
+<img src="/brand/aquenora-mark-white.png" alt="" style="height:34px;width:auto;display:block">
+<span class="h" style="font-size:16px;letter-spacing:.18em">AQUENORA</span>
+</a>
+<nav style="display:flex;align-items:center;gap:28px;flex-wrap:wrap;font-size:13px">
+<a class="mono hide-sm" href="#platform" style="color:#CFC8DA;text-decoration:none">Platform</a>
+<a class="mono hide-sm" href="#how" style="color:#CFC8DA;text-decoration:none">How it works</a>
+<a class="mono hide-sm" href="#about" style="color:#CFC8DA;text-decoration:none">About</a>
+<a class="mono" href="{{APP_URL}}/" style="color:#0A0612;background:#A78BFA;text-decoration:none;padding:12px 18px;border-radius:999px">Log in</a>
 </nav>
 </div>
 </header>
 
 <main id="main">
-<section class="hero">
-<div class="wrap">
-<div class="hero-copy">
-<p class="eyebrow">For African businesses at home and abroad</p>
-<h1 class="h">Sell online, get booked and get paid. In one app.</h1>
-<p class="lead">AQUENORA gives you a free online store with your own link, a booking page for your services, and payments by card and bank transfer. Stop chasing DMs. Look professional from day one.</p>
-<div class="ctas">
+<section id="top" style="max-width:1200px;margin:0 auto;padding:64px 24px 88px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:28px">
+<div style="position:relative;width:min(460px,86vw);height:min(460px,86vw);display:flex;align-items:center;justify-content:center" aria-hidden="true">
+<div class="orbit o3"></div>
+<div class="orbit o2"><span class="dot" style="background:#CFC8DA;width:6px;height:6px;top:-3px;margin-left:-3px"></span></div>
+<div class="orbit o1"><span class="dot"></span></div>
+<img class="float" src="/brand/aquenora-mark-white.png" alt="" style="width:min(180px,34vw);height:auto;position:relative">
+</div>
+<div class="h" style="font-size:clamp(17px,2.2vw,28px);line-height:1.5;color:#FFFFFF;display:flex;flex-direction:column;align-items:center;gap:4px" role="img" aria-label="Illuminating possibilities. Connecting the world.">
+<span class="m1" style="white-space:nowrap">Illuminating possibilities.</span>
+<span style="white-space:nowrap"><span class="m2" style="display:inline-block;color:#A78BFA">Connecting the world.</span><span class="caret"></span></span>
+</div>
+<p class="mono" style="margin:8px 0 0;font-size:12px;color:#A78BFA">Sell · Schedule · Get paid</p>
+<h1 class="h" style="margin:0;font-size:clamp(26px,3.6vw,46px);line-height:1.22;max-width:900px">The online store and booking system for African businesses, at home and abroad.</h1>
+<p style="margin:0;font-size:clamp(17px,1.5vw,20px);line-height:1.6;color:#CFC8DA;max-width:640px">A free store with your own link, bookings for your services, and payments by card and bank transfer. All in one app.</p>
+<div style="display:flex;flex-wrap:wrap;gap:14px;justify-content:center">
 <a class="btn btn-lav" href="{{APP_URL}}/">Start your free store</a>
 <!--APPSTORE--><a class="btn btn-line" href="{{APP_STORE_URL}}">Download on the App Store</a><!--/APPSTORE-->
 </div>
-<p class="small">Your store lives at <b>aquenora.com/yourshop</b></p>
+<p class="mono" style="margin:0;font-size:12px;color:#CFC8DA">aquenora.com/<span style="color:#A78BFA">yourshop</span></p>
+</section>
+
+<section id="platform" class="nude" style="border-top:1px solid rgba(207,200,218,.12)">
+<div style="max-width:1200px;margin:0 auto;padding:80px 24px">
+<p class="mono" style="margin:0 0 14px;font-size:12px;color:#A78BFA">01 / Platform</p>
+<h2 class="h" style="margin:0 0 40px;font-size:clamp(22px,2.4vw,32px);line-height:1.3;max-width:760px">One app. Three ways to grow.</h2>
+<div style="display:flex;flex-wrap:wrap;gap:20px">
+<div class="glass" style="flex:1 1 260px;min-width:0;padding:30px;display:flex;flex-direction:column;gap:14px">
+<div style="display:flex;align-items:center;gap:14px"><svg aria-hidden="true" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#5B21B6" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l1.5-5h15L21 9"/><path d="M3 9h18v2a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0z"/><path d="M5 13v7h14v-7"/></svg><span class="mono" style="font-size:16px;font-weight:500;color:#A78BFA">Sell</span></div>
+<h3 style="margin:0;font-size:22px;font-weight:700">Product sellers</h3>
+<p style="margin:0;font-size:16px;line-height:1.65;color:#CFC8DA">Fashion, hair, beauty, food, crafts and more. List your products in minutes, accept secure payments and track every order from checkout to delivery.</p>
 </div>
-<div class="phone-wrap" aria-hidden="true">
-<div class="phone"><div class="screen">
-<span class="link">aquenora.com/yourshop</span>
-<p class="shop">Your shop name</p>
-<span class="badge">✓ Verified seller</span>
-<div class="tiles">
-<div class="tile"><i></i><span>Your product</span></div>
-<div class="tile"><i></i><span>Your service</span></div>
-<div class="tile"><i></i><span>Your product</span></div>
-<div class="tile"><i></i><span>Your service</span></div>
+<div class="glass" style="flex:1 1 260px;min-width:0;padding:30px;display:flex;flex-direction:column;gap:14px">
+<div style="display:flex;align-items:center;gap:14px"><svg aria-hidden="true" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#5B21B6" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="M9 15l2 2 4-4"/></svg><span class="mono" style="font-size:16px;font-weight:500;color:#A78BFA">Schedule</span></div>
+<h3 style="margin:0;font-size:22px;font-weight:700">Service providers</h3>
+<p style="margin:0;font-size:16px;line-height:1.65;color:#CFC8DA">Stylists, makeup artists, barbers, lash and nail techs, photographers and tutors. A booking link with deposits, add-ons, working hours and your team.</p>
 </div>
-<span class="book">Book an appointment</span>
-<span class="pay">Card or bank transfer</span>
-</div></div>
+<div class="glass" style="flex:1 1 260px;min-width:0;padding:30px;display:flex;flex-direction:column;gap:14px">
+<div style="display:flex;align-items:center;gap:14px"><svg aria-hidden="true" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#5B21B6" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg><span class="mono" style="font-size:16px;font-weight:500;color:#A78BFA">Shop</span></div>
+<h3 style="margin:0;font-size:22px;font-weight:700">Buyers everywhere</h3>
+<p style="margin:0;font-size:16px;line-height:1.65;color:#CFC8DA">Shop from African businesses and book appointments, at home or in the diaspora. Pay safely, choose delivery or pickup, and follow your order.</p>
+</div>
 </div>
 </div>
 </section>
 
-<section id="who" class="wrap pad">
-<h2 class="h">Made for how you already work</h2>
-<p class="sub">Whether you sell wigs from Lagos, braid hair in Accra or shop from London, AQUENORA fits.</p>
-<div class="row">
-<div class="card">
-<svg aria-hidden="true" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#5B21B6" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l1.5-5h15L21 9"/><path d="M3 9h18v2a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0z"/><path d="M5 13v7h14v-7"/></svg>
-<h3>Product sellers</h3>
-<p>Fashion, hair and wigs, beauty, food, crafts and home goods. Add photos, sizes and colours, take payment and track every order from paid to delivered.</p>
-</div>
-<div class="card">
-<svg aria-hidden="true" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#5B21B6" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="M9 15l2 2 4-4"/></svg>
-<h3>Service providers</h3>
-<p>Stylists, makeup artists, barbers, lash and nail techs, photographers and tutors. Share your booking link and get booked while you sleep, with deposits, add-ons and your team.</p>
-</div>
-<div class="card">
-<svg aria-hidden="true" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#5B21B6" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
-<h3>Buyers everywhere</h3>
-<p>Shop from African businesses and book appointments, at home or in the diaspora. Pay safely, then choose delivery or pickup and follow your order.</p>
+<section style="border-top:1px solid rgba(207,200,218,.12)">
+<div style="max-width:1200px;margin:0 auto;padding:80px 24px">
+<p class="mono" style="margin:0 0 14px;font-size:12px;color:#A78BFA">02 / Built in</p>
+<h2 class="h" style="margin:0 0 40px;font-size:clamp(22px,2.4vw,32px);line-height:1.3">Everything you need to run it</h2>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:1px;background:rgba(207,200,218,.14);border:1px solid rgba(207,200,218,.14);border-radius:20px;overflow:hidden">
+<div style="background:#0E0918;padding:26px"><p class="mono" style="margin:0 0 10px;font-size:11px;color:#A78BFA">Payments</p><p style="margin:0;font-size:16px;line-height:1.6;color:#CFC8DA"><b style="color:#FFFFFF">Card and bank transfer</b> through Paystack. No fake alerts.</p></div>
+<div style="background:#0E0918;padding:26px"><p class="mono" style="margin:0 0 10px;font-size:11px;color:#A78BFA">Brand</p><p style="margin:0;font-size:16px;line-height:1.6;color:#CFC8DA"><b style="color:#FFFFFF">Your own link</b>, colours and logo.</p></div>
+<div style="background:#0E0918;padding:26px"><p class="mono" style="margin:0 0 10px;font-size:11px;color:#A78BFA">Fulfilment</p><p style="margin:0;font-size:16px;line-height:1.6;color:#CFC8DA"><b style="color:#FFFFFF">Delivery or pickup</b>, your choice.</p></div>
+<div style="background:#0E0918;padding:26px"><p class="mono" style="margin:0 0 10px;font-size:11px;color:#A78BFA">Trust</p><p style="margin:0;font-size:16px;line-height:1.6;color:#CFC8DA"><b style="color:#FFFFFF">Verified sellers</b> keep buyers safe.</p></div>
+<div style="background:#0E0918;padding:26px"><p class="mono" style="margin:0 0 10px;font-size:11px;color:#A78BFA">Financials</p><p style="margin:0;font-size:16px;line-height:1.6;color:#CFC8DA"><b style="color:#FFFFFF">Sales, costs and profit</b> in one place.</p></div>
+<div style="background:#0E0918;padding:26px"><p class="mono" style="margin:0 0 10px;font-size:11px;color:#A78BFA">Campaigns</p><p style="margin:0;font-size:16px;line-height:1.6;color:#CFC8DA"><b style="color:#FFFFFF">100 free emails a month</b> to past buyers.</p></div>
+<div style="background:#0E0918;padding:26px"><p class="mono" style="margin:0 0 10px;font-size:11px;color:#A78BFA">Discovery</p><p style="margin:0;font-size:16px;line-height:1.6;color:#CFC8DA"><b style="color:#FFFFFF">AQUENORA search</b> helps new buyers find you.</p></div>
+<div style="background:#0E0918;padding:26px"><p class="mono" style="margin:0 0 10px;font-size:11px;color:#A78BFA">Alerts</p><p style="margin:0;font-size:16px;line-height:1.6;color:#CFC8DA"><b style="color:#FFFFFF">Push notifications</b> for orders and bookings.</p></div>
 </div>
 </div>
 </section>
 
-<section id="how" class="wrap pad2">
-<h2 class="h" style="margin-bottom:36px">Live in three steps</h2>
-<div class="row">
-<div class="step"><span class="num h">1</span><div><h3>Download the app</h3><p>Get AQUENORA: Buy, Sell &amp; Schedule on the App Store, or start on the web.</p></div></div>
-<div class="step"><span class="num h">2</span><div><h3>Set up your store or services</h3><p>Add your products or services, your colours and your logo, all from your phone.</p></div></div>
-<div class="step"><span class="num h">3</span><div><h3>Share your link</h3><p>Put it on WhatsApp, Instagram and TikTok. Orders and bookings come to you.</p></div></div>
-</div>
-</section>
-
-<section class="band">
-<div class="wrap pad3">
-<h2 class="h" style="margin-bottom:36px">Everything you need to run it</h2>
-<div class="feats">
-<div class="feat"><h3>Get paid properly</h3><p>Card and bank transfer through Paystack. No more fake payment alerts.</p></div>
-<div class="feat"><h3>Your brand, your store</h3><p>A free store with your own link, colours and logo.</p></div>
-<div class="feat"><h3>Delivery or pickup</h3><p>Set your delivery options, or let buyers collect in store.</p></div>
-<div class="feat"><h3>Verified sellers</h3><p>Seller verification keeps buyers safe from scams.</p></div>
-<div class="feat"><h3>Know your numbers</h3><p>Sales, costs, profit and payouts in Financials. Visits on Home.</p></div>
-<div class="feat"><h3>Bring buyers back</h3><p>Email campaigns to past buyers. 100 free emails a month.</p></div>
-<div class="feat"><h3>Found in AQUENORA search</h3><p>An optional listing so new buyers can discover you.</p></div>
-<div class="feat"><h3>Never miss an order</h3><p>Push notifications for new orders and bookings.</p></div>
+<section id="how" class="nude" style="border-top:1px solid rgba(207,200,218,.12)">
+<div style="max-width:1200px;margin:0 auto;padding:80px 24px">
+<p class="mono" style="margin:0 0 14px;font-size:12px;color:#A78BFA">03 / How it works</p>
+<h2 class="h" style="margin:0 0 40px;font-size:clamp(22px,2.4vw,32px);line-height:1.3">Live in three steps</h2>
+<div style="display:flex;flex-wrap:wrap;gap:20px">
+<div style="flex:1 1 260px;min-width:0;border-top:1px solid #A78BFA;padding-top:20px"><p class="h" style="margin:0 0 12px;font-size:28px;color:#A78BFA">01</p><h3 style="margin:0 0 6px;font-size:20px">Download the app</h3><p style="margin:0;font-size:16px;line-height:1.6;color:#CFC8DA">AQUENORA: Buy, Sell &amp; Schedule on the App Store, or start on the web.</p></div>
+<div style="flex:1 1 260px;min-width:0;border-top:1px solid #A78BFA;padding-top:20px"><p class="h" style="margin:0 0 12px;font-size:28px;color:#A78BFA">02</p><h3 style="margin:0 0 6px;font-size:20px">Set up your store or services</h3><p style="margin:0;font-size:16px;line-height:1.6;color:#CFC8DA">Products or services, your colours and logo, all from your phone.</p></div>
+<div style="flex:1 1 260px;min-width:0;border-top:1px solid #A78BFA;padding-top:20px"><p class="h" style="margin:0 0 12px;font-size:28px;color:#A78BFA">03</p><h3 style="margin:0 0 6px;font-size:20px">Share your link</h3><p style="margin:0;font-size:16px;line-height:1.6;color:#CFC8DA">WhatsApp, Instagram, TikTok. Orders and bookings come to you.</p></div>
 </div>
 </div>
 </section>
 
-<section class="wrap pad3">
-<div class="pair">
-<div class="where">
-<h2 class="h">Where you can sell from</h2>
-<p>Payouts go to Nigerian bank accounts today. Ghana, Kenya, South Africa and other countries are coming soon. Buyers can shop from anywhere.</p>
+<section id="about" style="border-top:1px solid rgba(207,200,218,.12);background:linear-gradient(180deg,rgba(91,33,182,.18),rgba(10,6,18,0))">
+<div style="max-width:1200px;margin:0 auto;padding:88px 24px;display:flex;flex-wrap:wrap;gap:48px">
+<div style="flex:1 1 480px;min-width:0;display:flex;flex-direction:column;gap:20px">
+<p class="mono" style="margin:0;font-size:12px;color:#A78BFA">04 / About AQUENORA</p>
+<h2 class="h" style="margin:0;font-size:clamp(22px,2.4vw,32px);line-height:1.3">Built for how African businesses really sell</h2>
+<p style="margin:0;font-size:18px;line-height:1.7;color:#CFC8DA">Every day, talented sellers and service providers run their business through WhatsApp and Instagram DMs: answering the same questions, chasing payments and checking screenshots. AQUENORA began in 2026 with one idea: give them a real store that sells at home and to the diaspora abroad, powered by smart tools built right in.</p>
+<p style="margin:0;font-size:18px;line-height:1.7;color:#CFC8DA">Scheduling followed as a platform update, so service providers across Africa and the diaspora can take appointments around the clock, connecting talent and clients across borders. AQUENORA Ltd is based in Nigeria and is engineering the future of commerce for the whole continent.</p>
+<p style="margin:0;font-size:18px;line-height:1.7;color:#FFFFFF;border-left:2px solid #A78BFA;padding-left:18px">The name AQUENORA means <i style="color:#A78BFA">fountain of light</i>, inspired by Isaiah 60:1: “Arise, shine, for your light has come.” That’s the heart of it. Every seller, stylist and maker has a light worth seeing. I built AQUENORA so your business can shine beyond your neighbourhood, and so buyers everywhere can find you.</p>
+<div style="display:flex;flex-wrap:wrap;gap:12px;padding-top:8px">
+<span class="mono glass" style="font-size:11px;padding:10px 14px;color:#CFC8DA">2026 · The idea</span>
+<span class="mono glass" style="font-size:11px;padding:10px 14px;color:#CFC8DA">v1.2 · Scheduling</span>
+<span class="mono glass" style="font-size:11px;padding:10px 14px;color:#CFC8DA">Now · On the App Store</span>
+</div>
+</div>
+<div style="flex:1 1 320px;min-width:0;display:flex;flex-direction:column;gap:16px">
+<div class="glass" style="width:100%;box-sizing:border-box;padding:40px 32px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:22px;border-color:rgba(167,139,250,.35)"><img src="/brand/aquenora-mark-white.png" alt="" style="width:96px;height:auto;display:block"><p class="h" style="margin:0;font-size:clamp(18px,1.8vw,22px);line-height:1.5;color:#FFFFFF">“Arise, shine, for your light has come.”</p><p class="mono" style="margin:0;font-size:12px;line-height:1.8;color:#A78BFA"><span class="m1" style="display:inline-block;white-space:nowrap">Illuminating possibilities.</span><br><span class="m2" style="display:inline-block;white-space:nowrap">Connecting the world.</span><span class="caret" style="width:.5em"></span></p></div>
+<p style="margin:0;font-family:'Cormorant Garamond',Georgia,serif;font-style:italic;font-weight:500;font-size:30px;line-height:1.1">Steph-Nora J.O</p>
+<p class="mono" style="margin:0;font-size:11px;color:#A78BFA">Founder, AQUENORA</p>
 </div>
 </div>
 </section>
 
-<section class="wrap" style="padding-bottom:88px">
-<div class="cta">
+<section style="max-width:1200px;margin:0 auto;padding:16px 24px 88px">
+<div class="glass" style="padding:48px 32px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:24px;border-color:rgba(167,139,250,.45)">
 <div style="flex:1 1 380px;min-width:0">
-<h2 class="h" style="margin-bottom:10px">Your store is waiting</h2>
-<p>Set it up today and share your link tonight.</p>
+<h2 class="h" style="margin:0 0 10px;font-size:clamp(22px,2.4vw,32px);line-height:1.3">Your store is waiting</h2>
+<p style="margin:0;font-size:17px;color:#CFC8DA">Payouts go to Nigerian bank accounts today.</p>
 </div>
-<div class="ctas" style="padding-top:0">
-<a class="btn btn-white" href="{{APP_URL}}/">Start your free store</a>
+<div style="display:flex;flex-wrap:wrap;gap:12px">
+<a class="btn btn-lav" href="{{APP_URL}}/">Start your free store</a>
 <a class="btn btn-line" href="{{APP_URL}}/">Get your booking link</a>
 </div>
 </div>
 </section>
+
 </main>
 
-<footer>
-<div class="wrap cols">
-<img src="/brand/aquenora-logo-stacked-white.png" alt="AQUENORA: Illuminating possibilities. Connecting the world." width="200" height="109" style="height:auto">
-<nav aria-label="Footer">
-<a href="{{APP_URL}}/help">Help centre</a>
-<a href="{{APP_URL}}/support">Support</a>
-<a href="{{APP_URL}}/privacy">Privacy</a>
-<a href="{{APP_URL}}/seller-agreement">Seller agreement</a>
-<a href="https://www.instagram.com/aquenora.tech/">Instagram @aquenora.tech</a>
+<footer style="border-top:1px solid rgba(207,200,218,.12)">
+<div style="max-width:1200px;margin:0 auto;padding:48px 24px 32px;display:flex;flex-wrap:wrap;gap:32px;justify-content:space-between;align-items:flex-start">
+<img src="/brand/aquenora-logo-stacked-white.png" alt="AQUENORA: Illuminating possibilities. Connecting the world." style="width:180px;height:auto;display:block">
+<nav aria-label="Footer" style="display:flex;flex-wrap:wrap;gap:12px 28px;font-size:13px">
+<a class="mono" href="{{APP_URL}}/help" style="color:#CFC8DA">Help</a>
+<a class="mono" href="{{APP_URL}}/support" style="color:#CFC8DA">Support</a>
+<a class="mono" href="{{APP_URL}}/privacy" style="color:#CFC8DA">Privacy</a>
+<a class="mono" href="{{APP_URL}}/seller-agreement" style="color:#CFC8DA">Seller agreement</a>
+<a class="mono" href="https://www.instagram.com/aquenora.tech/" style="color:#CFC8DA">@aquenora.tech</a>
 </nav>
 </div>
-<div class="wrap copy">© 2026 AQUENORA Ltd, Nigeria</div>
+<p class="mono" style="max-width:1200px;margin:0 auto;padding:0 24px 32px;font-size:11px;color:#8F879C">© 2026 AQUENORA Ltd · Nigeria</p>
 </footer>
+
+</div>
 </body>
 </html>

@@ -214,3 +214,15 @@ export async function suggestFromPhoto(input: {
   }
   return { suggestion: cleanSuggestion(parsed), ...billed }
 }
+
+/**
+ * Why a suggestion failed, as a short code the app turns into a message:
+ * "key" (key rejected), "credit" (no AI credit left), "busy" (AI slow, busy or unreachable), "unreadable" (no usable answer).
+ */
+export function failureReason(e: unknown): "key" | "credit" | "busy" | "unreadable" {
+  if (e instanceof PhotoSuggestError) return "unreadable"
+  if (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError) return "key"
+  if (e instanceof Anthropic.BadRequestError && /credit|billing|balance/i.test(e.message)) return "credit"
+  if (e instanceof Anthropic.RateLimitError || e instanceof Anthropic.InternalServerError || e instanceof Anthropic.APIConnectionError) return "busy"
+  return "unreadable"
+}

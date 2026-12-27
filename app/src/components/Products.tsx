@@ -4,6 +4,8 @@ import { PRODUCT_CATEGORIES, SUBCATEGORIES } from '../categories';
 import { demoCost } from '../demo';
 import { useStore } from '../store';
 import { PhotoStrip } from './PhotoStrip';
+import { ParcelPicker } from './ParcelPicker';
+import type { Parcel } from '../shipping';
 import { cleanSettings, OptionsEditor, optionsProblem, type OptionSettings } from './OptionsEditor';
 import { fromPrice, variesInPrice } from '../options';
 import { CollectionPicker, CollectionsCard } from './Collections';
@@ -11,11 +13,13 @@ import { ImportProducts } from './ImportProducts';
 import { DigitalEditor, digitalProblem, sizeText } from './DigitalEditor';
 import { ApiError, type Digital, type PhotoAllowance } from '../api';
 // The iPhone app never mentions Pro (App Store rule 3.1.1).
-import { SELL_PRO_HERE } from '../native';
+import { canSharePictures, SELL_PRO_HERE } from '../native';
+import { MakePost, type PostItem } from './MakePost';
 
 export function Products() {
-  const { s, set, addProduct, setProductCost, setProductImages, products, fmt, country, h1Size, live, uploadPhoto, suggestProduct, photoAllowance } = useStore();
+  const { s, set, addProduct, setProductCost, setProductImages, products, fmt, country, h1Size, live, uploadPhoto, suggestProduct, photoAllowance, storeUrl } = useStore();
   const [editing, setEditing] = useState<number | null>(null);
+  const [posting, setPosting] = useState<Product | null>(null);
   const sym = country.sym.trim();
   const [newImages, setNewImages] = useState<string[]>([]);
   const emptyExtras: OptionSettings = { options: null, madeToOrderDays: null, notePrompt: '' };
@@ -52,7 +56,9 @@ export function Products() {
     try {
       const r = await suggestProduct(file);
       if (r.allowance) setAllowance(r.allowance);
-      if (!r.suggestion) {
+      if (r.failed) {
+        setAiNote(FAILED[r.failed] ?? FAILED.unreadable);
+      } else if (!r.suggestion) {
         setAiNote("This photo doesn't look like a product we can describe. Fill in the details yourself.");
       } else {
         set({ newName: r.suggestion.name });
@@ -61,7 +67,17 @@ export function Products() {
         setSuggested(new Set(['name', 'description', 'category']));
       }
     } catch (e) {
-      setAiNote(e instanceof ApiError && e.status > 0 && e.status < 500 && e.status !== 401 ? e.message : e instanceof ApiError && e.status === 0 ? e.message : "We couldn't read this photo. Fill in the details yourself.");
+      // A message from the server (limits, bad file) or the connection; a problem opening the photo here;
+      // otherwise a server error, with its number so it can be traced.
+      setAiNote(
+        e instanceof ApiError
+          ? e.status > 0 && e.status < 500 && e.status !== 401 || e.status === 0
+            ? e.message
+            : `Photo suggestions aren't working right now (error ${e.status}). Fill in the details yourself.`
+          : e instanceof Error && e.message
+            ? e.message
+            : "We couldn't open this photo. Fill in the details yourself.",
+      );
     }
     setReading(false);
   };
@@ -187,14 +203,32 @@ export function Products() {
       {products.length === 0 && <div className="empty">No products yet. Add your first one above.</div>}
       <div className="list">
         {products.map((p, i) => (
-          <ProductRow key={p.id ?? i + p.name} product={p} cost={costOf(p, i)} fmt={fmt} sym={sym} onSaveCost={c => setProductCost(i, c)} onSaveImages={imgs => setProductImages(i, imgs)} onEdit={() => setEditing(i)} waiting={s.waiting[p.id ?? p.name]} />
+          <ProductRow key={p.id ?? i + p.name} product={p} cost={costOf(p, i)} fmt={fmt} sym={sym} onSaveCost={c => setProductCost(i, c)} onSaveImages={imgs => setProductImages(i, imgs)} onEdit={() => setEditing(i)} onPost={canSharePictures() ? () => setPosting(p) : undefined} waiting={s.waiting[p.id ?? p.name]} />
         ))}
       </div>
       {editing !== null && products[editing] && (
         <EditProductSheet index={editing} product={products[editing]} cost={costOf(products[editing], editing)} sym={sym} onClose={() => setEditing(null)} />
       )}
+      {posting && <MakePost item={productPost(posting, storeUrl, fmt)} onClose={() => setPosting(null)} />}
     </>
   );
+}
+
+/** A product as a post: its page, main photos, price and a line about it. */
+function productPost(p: Product, storeUrl: string, fmt: (n: number) => string): PostItem {
+  const page = storeUrl.includes('?') || !(p.handle || p.id) ? storeUrl : `${storeUrl.replace(/\/$/, '')}/p/${p.handle ?? p.id}`;
+  const soldOut = !p.digital && p.stock === 0 && !p.madeToOrderDays;
+  return {
+    kind: 'product',
+    name: p.name,
+    description: p.description,
+    price: p.price > 0 ? `${variesInPrice(p.price, p.options) ? 'From ' : ''}${fmt(fromPrice(p.price, p.options))}` : null,
+    detail: p.madeToOrderDays ? `Made to order · ${p.madeToOrderDays} days` : p.digital ? 'Instant download' : null,
+    photos: p.images ?? [],
+    link: page,
+    soldOut,
+    category: p.category,
+  };
 }
 
 /** "3 people waiting" / "2 waiting for 20 inch, 1 for 12 inch". */
@@ -208,8 +242,10 @@ function waitingText(w: Record<string, number> | undefined): string {
   return `${people}: ${parts.map(([c, n]) => `${n} for ${c || 'any'}`).join(', ')}`;
 }
 
-function ProductRow({ product: p, cost, fmt, sym, onSaveCost, onSaveImages, onEdit, waiting }: {
+function ProductRow({ product: p, cost, fmt, sym, onSaveCost, onSaveImages, onEdit, onPost, waiting }: {
   waiting?: Record<string, number>;
+  /** Make a post (absent where the device can't share pictures). */
+  onPost?: () => void;
   product: Product;
   cost: number | null;
   fmt: (n: number) => string;
@@ -286,6 +322,7 @@ function ProductRow({ product: p, cost, fmt, sym, onSaveCost, onSaveImages, onEd
           {photos ? 'Done' : images.length ? `Photos (${images.length})` : 'Add photos'}
         </button>
         <button type="button" className="btn-sm pickup-edit prod-edit-btn" onClick={onEdit} aria-label={`Edit ${p.name}`}>Edit</button>
+        {onPost && !p.hiddenReason && <button type="button" className="btn-sm btn-dark prod-post-btn" onClick={onPost} aria-label={`Make a post for ${p.name}`}>Make a post</button>}
       </div>
       {photos && <div className="prod-photos"><PhotoStrip images={images} onChange={onSaveImages} /></div>}
     </div>
@@ -300,7 +337,7 @@ function EditProductSheet({ index, product: p, cost, sym, onClose }: {
   sym: string;
   onClose: () => void;
 }) {
-  const { editProduct, deleteProduct, setProductImages } = useStore();
+  const { editProduct, deleteProduct, setProductImages, shipping } = useStore();
   const [name, setName] = useState(p.name);
   const [price, setPrice] = useState(String(p.price));
   const [stock, setStock] = useState(String(p.stock));
@@ -313,6 +350,7 @@ function EditProductSheet({ index, product: p, cost, sym, onClose }: {
   const [collections, setCollections] = useState<string[]>(p.collections ?? []);
   const [digital, setDigital] = useState<Digital | null>(p.digital ?? null);
   const [kind, setKind] = useState({ category: p.category ?? null, subcategory: p.subcategory ?? null });
+  const [parcel, setParcel] = useState<Parcel | null>(p.parcel ?? null);
   const perChoice = !!extras.options?.stock_per_choice;
   const digits = (v: string) => v.replace(/[^0-9]/g, '');
 
@@ -345,6 +383,7 @@ function EditProductSheet({ index, product: p, cost, sym, onClose }: {
       notePrompt: clean.notePrompt,
       collections,
       ...kind,
+      parcel,
     });
     setBusy(false);
     if (msg) setError(msg);
@@ -407,6 +446,14 @@ function EditProductSheet({ index, product: p, cost, sym, onClose }: {
             <CategoryPicker value={kind} onChange={setKind} />
             <CollectionPicker value={collections} onChange={setCollections} />
             {digital ? <DigitalEditor value={digital} onChange={setDigital} /> : <OptionsEditor value={extras} onChange={setExtras} sym={sym} basePrice={Number(price) || 0} />}
+            {!digital && (
+              <ParcelPicker
+                label="Parcel for delivery"
+                value={parcel}
+                onChange={setParcel}
+                fallback={{ label: 'My usual parcel', parcel: shipping.parcel ?? null }}
+              />
+            )}
             <PhotoStrip images={p.images ?? []} onChange={imgs => setProductImages(index, imgs)} />
             {error && <div className="form-error" role="alert">{error}</div>}
             <div className="vf-actions pe-actions">
@@ -421,6 +468,14 @@ function EditProductSheet({ index, product: p, cost, sym, onClose }: {
     </div>
   );
 }
+
+/** What the seller sees when the AI gave no answer, by the server's reason. The code in brackets helps trace it. */
+const FAILED: Record<string, string> = {
+  unreadable: "We couldn't read this photo. Try a clearer one, or fill in the details yourself.",
+  busy: "Photo suggestions are busy right now. Try again in a minute, or fill in the details yourself.",
+  key: "Photo suggestions aren't working right now (code: key). Fill in the details yourself.",
+  credit: "Photo suggestions aren't working right now (code: credit). Fill in the details yourself.",
+};
 
 /** "Category" and "Type": where the product shows in AQUENORA shopping (default: the store's category). */
 function CategoryPicker({ value, onChange }: { value: { category: string | null; subcategory: string | null }; onChange: (v: { category: string | null; subcategory: string | null }) => void }) {

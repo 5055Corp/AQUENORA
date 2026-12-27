@@ -289,6 +289,8 @@ export interface ApiProduct {
   hidden_reason?: string | null;
   /** Digital download: the seller's own products show the files; the store page only a preview. */
   digital?: Digital | DigitalPreview | null;
+  /** Weight and box size for couriers; null = the shop's usual parcel. */
+  parcel?: import('./shipping').Parcel | null;
 }
 
 export type SellerOrderStatus = 'new' | 'shipped' | 'delivered' | 'ready' | 'collected' | 'canceled';
@@ -313,6 +315,17 @@ export interface ApiOrder {
   discount?: { code: string; amount: number } | null;
   /** Paid directly to the seller: "awaiting" until they mark it paid. */
   direct_pay?: 'awaiting' | 'received' | null;
+  /** The courier and waybill number, once added. */
+  tracking?: OrderTracking | null;
+}
+
+/** A parcel's courier and waybill number; url = the courier's own tracking page, when there is one. */
+export interface OrderTracking {
+  carrier: import('./shipping').TrackingCarrier;
+  carrier_name: string;
+  number: string;
+  url: string | null;
+  added_at: string | null;
 }
 
 export type Period = '7d' | '30d' | 'all';
@@ -542,6 +555,7 @@ export interface TrackedOrder {
     service_fee?: number | null;
     shipping: { name: string; price: number; days: string } | null;
     made_to_order_days: number | null;
+    tracking?: OrderTracking | null;
     place: string | null;
     pickup_address: string | null;
     /** Paid directly to the shop: its details stay here until the shop confirms the money arrived. */
@@ -846,12 +860,12 @@ export const api = {
     request<{ seller: ApiSeller }>('/sellers/me', { body, token }),
 
   products: (token: string) => request<{ products: ApiProduct[] }>('/sellers/me/products', { token }),
-  addProduct: (token: string, body: { title: string; price: number; description?: string; stock?: number; cost_price?: number; images?: string[]; options?: import('./options').ProductOptions | null; made_to_order_days?: number | null; note_prompt?: string | null; collections?: string[]; digital?: Digital | null; category?: string | null; subcategory?: string | null }) =>
+  addProduct: (token: string, body: { title: string; price: number; description?: string; stock?: number; cost_price?: number; images?: string[]; options?: import('./options').ProductOptions | null; made_to_order_days?: number | null; note_prompt?: string | null; collections?: string[]; digital?: Digital | null; category?: string | null; subcategory?: string | null; parcel?: import('./shipping').Parcel | null }) =>
     request<{ product: ApiProduct }>('/sellers/me/products', { body, token }),
   /** Many products at once, from the seller's spreadsheet. */
   importProducts: (token: string, products: import('./productCsv').ImportRow[]) =>
     request<{ created: number; failed: { row: number; title: string; message: string }[] }>('/sellers/me/product-imports', { body: { products }, token }),
-  updateProduct: (token: string, id: string, body: { title?: string; price?: number; stock?: number; cost_price?: number | null; images?: string[]; description?: string; options?: import('./options').ProductOptions | null; made_to_order_days?: number | null; note_prompt?: string | null; collections?: string[]; digital?: Digital | null; category?: string | null; subcategory?: string | null }) =>
+  updateProduct: (token: string, id: string, body: { title?: string; price?: number; stock?: number; cost_price?: number | null; images?: string[]; description?: string; options?: import('./options').ProductOptions | null; made_to_order_days?: number | null; note_prompt?: string | null; collections?: string[]; digital?: Digital | null; category?: string | null; subcategory?: string | null; parcel?: import('./shipping').Parcel | null }) =>
     request<{ product: ApiProduct }>(`/sellers/me/products/${encodeURIComponent(id)}`, { body, token }),
   deleteProduct: (token: string, id: string) => request<{ id: string; deleted: true }>(`/sellers/me/products/${id}`, { token, method: 'DELETE' }),
   disputes: (token: string) => request<{ disputes: Dispute[] }>('/sellers/me/disputes', { token }),
@@ -869,6 +883,8 @@ export const api = {
   orders: (token: string) => request<{ orders: ApiOrder[] }>('/sellers/me/orders', { token }),
   updateOrder: (token: string, id: string, status: 'shipped' | 'delivered' | 'ready' | 'collected') =>
     request<{ order: ApiOrder }>(`/sellers/me/orders/${encodeURIComponent(id)}`, { body: { status }, token }),
+  setOrderTracking: (token: string, id: string, tracking: { carrier: import('./shipping').TrackingCarrier; number: string; url?: string | null } | null) =>
+    request<{ order: ApiOrder }>(`/sellers/me/orders/${encodeURIComponent(id)}/tracking`, { body: { tracking }, token }),
   /** A "pay the shop directly" order: the money arrived (paid) or never came (not-paid: cancelled, back in stock). */
   directPayment: (token: string, id: string, outcome: 'paid' | 'not-paid') =>
     request<{ order: ApiOrder }>(`/sellers/me/orders/${encodeURIComponent(id)}/${outcome}`, { body: {}, token }),
@@ -920,9 +936,9 @@ export const api = {
   calendarLink: (token: string, renew = false) => request<{ url: string; webcal: string }>('/sellers/me/booking-calendar', { token, body: { renew } }),
   // ---- email blasts ----
   photoAllowance: (token: string) => request<{ allowance: PhotoAllowance }>('/sellers/me/product-suggestions', { token }),
-  /** Suggestion is null when the photo doesn't show a product. */
+  /** Suggestion is null when the photo doesn't show a product, or when the AI gave no answer (`failed` says why). */
   suggestProduct: (token: string, body: { mime_type: string; data: string }) =>
-    request<{ suggestion: ProductSuggestion | null; allowance: PhotoAllowance }>('/sellers/me/product-suggestions', { body, token }),
+    request<{ suggestion: ProductSuggestion | null; failed?: 'key' | 'credit' | 'busy' | 'unreadable'; allowance: PhotoAllowance }>('/sellers/me/product-suggestions', { body, token }),
   emailAllowance: (token: string) => request<{ allowance: EmailAllowance }>('/sellers/me/email-allowance', { token }),
   buyEmails: (token: string, count: number, return_url: string) =>
     request<{ payment_url: string; amount: number; currency_code: string }>('/sellers/me/email-credits', { token, body: { count, return_url } }),

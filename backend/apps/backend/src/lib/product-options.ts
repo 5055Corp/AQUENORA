@@ -5,6 +5,7 @@
 //   metadata.options          { groups: [{ name, choices: [{ label, price?, extra?, stock? }] }], stock_per_choice? }
 //   metadata.made_to_order    number of days to make it, or absent
 //   metadata.note_prompt      the question for the buyer's notes box, or absent
+//   metadata.parcel           { weight_kg, length_cm, width_cm, height_cm }, or absent (lib/parcel.ts)
 //
 // Pricing: the FIRST option sets the full price per choice (e.g. Length: 12" = 45,000, 20" = 60,000;
 // a choice without a price uses the product's price). Every other option is free or adds an extra
@@ -15,6 +16,7 @@ import { MedusaError } from "@medusajs/framework/utils"
 import { z } from "@medusajs/framework/zod"
 import { isOwnFileUrl } from "./files"
 import { PRODUCT_CATEGORIES, SUBCATEGORIES } from "./categories"
+import { ParcelSchema, type Parcel } from "./parcel"
 
 export const MAX_OPTION_GROUPS = 7
 export const MAX_CHOICES = 30
@@ -113,6 +115,8 @@ export const productOptionFields = {
   /** The product's own category (null = the store's) and subcategory, e.g. Home & decor → Bedding. */
   category: z.enum(PRODUCT_CATEGORIES as [string, ...string[]]).nullable(),
   subcategory: z.string().max(60).nullable(),
+  /** Weight and box size for couriers (null = the shop's usual parcel). */
+  parcel: ParcelSchema.nullable(),
 }
 
 /** A subcategory must belong to its category. */
@@ -233,6 +237,7 @@ export function optionMetadata(input: {
   digital?: { files: Digital["files"]; link?: string | null } | null
   category?: string | null
   subcategory?: string | null
+  parcel?: Parcel | null
 }): Record<string, unknown> {
   const out: Record<string, unknown> = {}
   if (input.options !== undefined) {
@@ -248,6 +253,7 @@ export function optionMetadata(input: {
     if (input.subcategory === undefined) out.subcategory = null
   }
   if (input.subcategory !== undefined) out.subcategory = input.subcategory || null
+  if (input.parcel !== undefined) out.parcel = input.parcel ?? null
   if (input.digital !== undefined) out.digital = input.digital ? { files: input.digital.files, link: input.digital.link ?? null } : null
   return out
 }

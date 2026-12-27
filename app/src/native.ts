@@ -6,6 +6,7 @@ import { InAppReview } from '@capacitor-community/in-app-review';
 import { PushNotifications } from '@capacitor/push-notifications';
 import { CapacitorUpdater } from '@capgo/capacitor-updater';
 import { Share } from '@capacitor/share';
+import { Directory, Filesystem } from '@capacitor/filesystem';
 import { SplashScreen } from '@capacitor/splash-screen';
 import { StatusBar, Style } from '@capacitor/status-bar';
 
@@ -37,6 +38,63 @@ export async function shareLink(url: string, text: string): Promise<void> {
     if (e instanceof DOMException && e.name === 'AbortError') return;
     throw e;
   }
+}
+
+/**
+ * Whether this device can hand a picture to the share sheet. In the iPhone app that needs the
+ * Filesystem plugin, which only exists from version 1.4 (a live update can't add it), so older
+ * installs hide "Make a post" instead of showing a button that can't work.
+ */
+export function canSharePictures(): boolean {
+  if (IOS_APP) return Capacitor.isPluginAvailable('Filesystem');
+  return true;
+}
+
+/**
+ * Shares a picture (WhatsApp Status, Instagram, Save image...). Returns 'shared', 'cancelled', or
+ * 'downloaded' when the browser can't share files and the picture was downloaded instead.
+ */
+export async function sharePicture(picture: Blob, fileName: string): Promise<'shared' | 'cancelled' | 'downloaded'> {
+  if (IOS_APP) {
+    const data = await blobToBase64(picture);
+    const { uri } = await Filesystem.writeFile({ path: fileName, data, directory: Directory.Cache });
+    try {
+      await Share.share({ files: [uri], dialogTitle: 'Share your post' });
+      return 'shared';
+    } catch (e) {
+      if (/cancel/i.test(e instanceof Error ? e.message : String(e))) return 'cancelled';
+      throw e;
+    }
+  }
+  const file = new File([picture], fileName, { type: picture.type || 'image/jpeg' });
+  if (navigator.canShare?.({ files: [file] })) {
+    try {
+      // Text is left out: Instagram drops it and some apps then refuse the picture. The caption is copied instead.
+      await navigator.share({ files: [file] });
+      return 'shared';
+    } catch (e) {
+      if (e instanceof DOMException && e.name === 'AbortError') return 'cancelled';
+      throw e;
+    }
+  }
+  const url = URL.createObjectURL(picture);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = fileName;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  return 'downloaded';
+}
+
+function blobToBase64(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const fr = new FileReader();
+    fr.onload = () => resolve(String(fr.result).replace(/^data:[^,]*,/, ''));
+    fr.onerror = () => reject(new Error('Could not read the picture.'));
+    fr.readAsDataURL(blob);
+  });
 }
 
 /** Dark status-bar text on the app's light pages; hide the launch screen once the app has drawn. */
