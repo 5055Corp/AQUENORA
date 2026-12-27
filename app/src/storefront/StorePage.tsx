@@ -94,6 +94,8 @@ export interface StoreData {
   topSeller: boolean;
   /** The store's size guide (shown next to Size), or null. */
   sizeGuide: SizeGuide | null;
+  /** The shop's returns policy in the seller's words, or null (AQUENORA's default text is shown). */
+  returnsPolicy: string | null;
 }
 
 type Load =
@@ -143,6 +145,7 @@ function demoStore(): StoreData {
     location: s.city ? placeText(s.city, country.id === 'DI' ? '' : country.name) : '',
     topSeller: true,
     sizeGuide: normalizeSizeGuide(s.sizeGuide),
+    returnsPolicy: (s.returnsPolicy ?? '').trim() || null,
   };
 }
 
@@ -187,6 +190,7 @@ export async function liveStore(handle: string): Promise<StoreData> {
     rating: store.rating ?? { average: 0, count: 0 },
     topSeller: store.top_seller === true,
     sizeGuide: normalizeSizeGuide(store.size_guide),
+    returnsPolicy: typeof store.returns_policy === 'string' && store.returns_policy.trim() ? store.returns_policy.trim() : null,
     location: store.city ? placeText(store.city, store.country_code === 'DI' ? '' : liveCountryName(store.country_code)) : '',
     collections: store.collections ?? [],
     shipping: normalizeShipping({ from: null, options: store.shipping?.options ?? [], excluded: store.shipping?.excluded ?? [], cutoff: store.shipping?.cutoff ?? null }),
@@ -853,6 +857,8 @@ export function Store({ data, embedded }: { data: StoreData; embedded?: Embedded
 
       {data.pickup && <ShopVisit pickup={data.pickup} country={data.country} ink={cardInk} card={d.colors.card} />}
 
+      <Returns policy={data.returnsPolicy} shop={data.name} ink={cardInk} card={d.colors.card} />
+
       <footer className="sp-foot">
         <label className="sp-cur">
           <span>Prices in</span>
@@ -1428,5 +1434,18 @@ function ProductPhotos({ item, rating, show, design: d, sizeGuide, onClose, onAd
         </div>
       </div>
     </div>
+  );
+}
+
+/** Returns and refunds: the shop's own rules, or how problems with orders are handled on AQUENORA. Google Shopping asks for this. */
+function Returns({ policy, shop, ink, card }: { policy: string | null; shop: string; ink: string; card: string }) {
+  return (
+    <details className="sp-returns" id="returns" style={{ color: ink, background: card, borderColor: ink + '22' }}>
+      <summary>Returns and refunds</summary>
+      {policy
+        ? <p className="sp-returns-text">{policy}</p>
+        : <p className="sp-returns-text">If your order hasn't arrived, is the wrong item, is damaged or isn't as described, tap <b>Problem with your order?</b> on your order tracking page. {shop} replies within 2 working days.</p>}
+      <a href="https://app.aquenora.com/returns" target="_blank" rel="noopener" style={{ color: ink }}>How returns work on AQUENORA</a>
+    </details>
   );
 }

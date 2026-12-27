@@ -216,7 +216,7 @@ export function shopSitemap(data, origin) {
 }
 
 /** AQUENORA's own public pages (the seller app's address). */
-export const APP_PAGES = ['/', '/help', '/support', '/privacy', '/seller-agreement'];
+export const APP_PAGES = ['/', '/help', '/support', '/privacy', '/seller-agreement', '/returns'];
 
 export function appPagesSitemap(origin) {
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${APP_PAGES.map((p) => `<url><loc>${xmlEsc(origin + p)}</loc></url>`).join('\n')}\n</urlset>\n`;
@@ -366,6 +366,39 @@ async function send(req, res, file, status = 200) {
   res.end(req.method === 'HEAD' ? undefined : out);
 }
 
+// ---- Google Shopping free listings: the product feeds Google Merchant Center fetches ----
+// One feed per country shops ship from (app.aquenora.com/google-shopping/ng.xml); the backend picks
+// the products (lib/google-shopping.ts) and this turns them into Google's RSS format.
+
+const G_SINGLE = ['id', 'title', 'description', 'link', 'image_link', 'availability', 'price', 'condition', 'brand', 'identifier_exists', 'product_type', 'google_product_category', 'external_seller_id', 'max_handling_time'];
+
+/** Google's product feed (RSS 2.0 with the g: namespace) for these items. Exported for tests. */
+export function googleShoppingXml(items, origin, country) {
+  const tag = (name, value) => `<g:${name}>${xmlEsc(String(value))}</g:${name}>`;
+  const entries = items.map((it) => {
+    const parts = G_SINGLE.filter((k) => it[k] != null && it[k] !== '').map((k) => tag(k, it[k]));
+    for (const img of it.additional_image_link ?? []) parts.push(tag('additional_image_link', img));
+    for (const s of it.shipping ?? []) parts.push(`<g:shipping>${tag('country', s.country)}${tag('service', s.service)}${tag('price', s.price)}</g:shipping>`);
+    return `<item>${parts.join('')}</item>`;
+  });
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0" xmlns:g="http://base.google.com/ns/1.0">\n<channel>\n<title>AQUENORA shops${country ? ` (${xmlEsc(country)})` : ''}</title>\n<link>${xmlEsc(origin + '/')}</link>\n<description>Products from shops on AQUENORA</description>\n${entries.join('\n')}\n</channel>\n</rss>\n`;
+}
+
+/** The feed for /google-shopping/<country>.xml, or null (a 404 follows). */
+async function googleShoppingFeed(req, url) {
+  const country = url.pathname.match(/^\/google-shopping\/([a-z]{2})\.xml$/i)?.[1]?.toUpperCase();
+  if (!country || !API_URL) return null;
+  try {
+    // Its own request: a whole country's products take longer than the 2.5 s page lookups allow.
+    const res = await fetch(`${API_URL}/store/google-shopping?country=${country}`, { headers: { 'x-publishable-api-key': PUBLISHABLE_KEY }, signal: AbortSignal.timeout(30_000) });
+    if (!res.ok) return null;
+    const data = await res.json();
+    return googleShoppingXml(data.items ?? [], originOf(req), country);
+  } catch {
+    return null;
+  }
+}
+
 /** robots.txt and sitemaps; null when there's nothing to send (a 404 follows). */
 async function seoFile(req, url, shop) {
   const origin = originOf(req);
@@ -419,10 +452,15 @@ export const server = createServer(async (req, res) => {
       const seo = await seoFile(req, url, shop);
       if (seo) return sendText(req, res, seo.body, seo.type);
     }
+    // app.aquenora.com/google-shopping/ng.xml: the product feeds for Google Shopping's free listings.
+    if (!shop && url.pathname.startsWith('/google-shopping/')) {
+      const feed = await googleShoppingFeed(req, url);
+      if (feed) return sendText(req, res, feed, 'application/xml; charset=utf-8');
+    }
     // app.aquenora.com/interview: the seller interview (market research).
     const interview = !shop && /^\/interview\/?$/.test(url.pathname);
     // app.aquenora.com/privacy, /support and /seller-agreement: public pages (linked from the App Store listing and Settings).
-    const info = !shop && url.pathname.match(/^\/(privacy|support|seller-agreement|help)\/?$/)?.[1];
+    const info = !shop && url.pathname.match(/^\/(privacy|support|seller-agreement|help|returns)\/?$/)?.[1];
     const page = join(DIST, shop ? 'store.html' : interview ? 'interview.html' : info ? `${info}.html` : 'index.html');
 
     // On a shop subdomain every page path shows the store; real files (assets) are still served.

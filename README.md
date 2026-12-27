@@ -2,7 +2,7 @@
 
 ***Illuminating possibilities. Connecting the world.***
 
-An online store builder for African sellers and the diaspora: sell at home and abroad from one store. The seller app and store pages are in [`app/`](app/), the backend in [`backend/`](backend/). To put it online, see [`DEPLOY.md`](DEPLOY.md).
+An online store builder for African sellers and the diaspora: sell at home and abroad from one store. The seller app and store pages are in [`app/`](app/), the backend in [`backend/`](backend/). To put it online, see [`DEPLOY.md`](DEPLOY.md). To list shops' products on Google Shopping, see [`GOOGLE-SHOPPING.md`](GOOGLE-SHOPPING.md).
 
 ---
 

@@ -67,6 +67,8 @@ function fromSeller(se: ApiSeller): Partial<State> {
     payout: se.payout ?? null,
     paystack: !!se.paystack_subaccount_code,
     listed: se.marketplace_listed !== false,
+    google: se.google_shopping !== false,
+    returnsPolicy: se.returns_policy ?? '',
     weeklyReport: se.weekly_report_off !== true,
     verification: se.verification_status ?? 'verified',
     suspended: se.suspended_at ? se.suspend_reason || 'Contact AQUENORA support.' : '',
@@ -219,6 +221,32 @@ function useStoreValue(settings: Settings) {
     } catch (e) {
       set({ weeklyReport: before });
       fail(e);
+    }
+  };
+
+  /** Sends the store's products to Google Shopping, or stops. */
+  const setGoogle = async (google: boolean) => {
+    const before = s.google;
+    set({ google });
+    if (!LIVE) return;
+    try {
+      await api.updateMe(s.token, { google_shopping: google });
+      flash(google ? 'Your products will show on Google Shopping' : 'Your products will be taken off Google Shopping');
+    } catch (e) {
+      set({ google: before });
+      fail(e);
+    }
+  };
+
+  /** Saves the shop's returns policy ('' = AQUENORA's default). Returns an error message, or '' when saved. */
+  const saveReturnsPolicy = async (text: string): Promise<string> => {
+    if (!LIVE) { set({ returnsPolicy: text.trim() }); return ''; }
+    try {
+      const { seller } = await api.updateMe(s.token, { returns_policy: text.trim() || null });
+      set({ returnsPolicy: seller.returns_policy ?? '' });
+      return '';
+    } catch (e) {
+      return e instanceof Error ? e.message : 'Could not save your returns policy.';
     }
   };
 
@@ -995,7 +1023,7 @@ function useStoreValue(settings: Settings) {
     pickup, savePickup, savePayout,
     s, set, settings, toast, flash, isMobile, framed, country, fmt, fromUsd, slug, shopNameShown, storeUrl,
     products, toggleHelp, advanceOrder, copyLink, shareWhatsApp, startOver,
-    design, setDesign, planInfo, refreshPlan, startTrial, requestUpgrade, setAutoRenew, connectDomain, checkDomain, removeDomain, live: LIVE, submitAuth, confirmDevice, resendDeviceCode, finishOnboarding, addProduct, importProducts, setProductCost, publishDesign, logOut, deleteAccount, setListed, setWeeklyReport, saveCity, saveSizeGuide, saveRateCard, saveDirectPay, directPayment, retryLoad, joinTeam, skipTeamInvite, submitVerification, disputeAction, setCollections, saveBookings, saveBookingEmail,
+    design, setDesign, planInfo, refreshPlan, startTrial, requestUpgrade, setAutoRenew, connectDomain, checkDomain, removeDomain, live: LIVE, submitAuth, confirmDevice, resendDeviceCode, finishOnboarding, addProduct, importProducts, setProductCost, publishDesign, logOut, deleteAccount, setListed, setWeeklyReport, setGoogle, saveReturnsPolicy, saveCity, saveSizeGuide, saveRateCard, saveDirectPay, directPayment, retryLoad, joinTeam, skipTeamInvite, submitVerification, disputeAction, setCollections, saveBookings, saveBookingEmail,
     showHints: settings.showHelpHints,
     h1Size: isMobile ? '30px' : '40px',
   };

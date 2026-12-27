@@ -40,6 +40,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
       "suspended_at",
       "direct_pay",
       "collections",
+      "returns_policy",
       "booking_settings",
       "shipping",
       "trial_ends_at",

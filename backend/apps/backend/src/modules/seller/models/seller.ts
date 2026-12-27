@@ -51,6 +51,10 @@ const Seller = model.define("seller", {
   verified_at: model.dateTime().nullable(),
   // Shown in AQUENORA's shopping search (the seller can turn this off in Settings).
   marketplace_listed: model.boolean().default(true),
+  // Products sent to Google Shopping's free listings (lib/google-shopping.ts); the seller can turn this off.
+  google_shopping: model.boolean().default(true),
+  // The shop's returns and refund rules in the seller's words, shown on its store (null = AQUENORA's default text).
+  returns_policy: model.text().nullable(),
   // ---- plan ----
   // Pro is active while either date is in the future. A trial keeps the "Powered by AQUENORA" badge.
   trial_ends_at: model.dateTime().nullable(),

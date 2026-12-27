@@ -80,6 +80,13 @@ export const UpdateSellerSchema = z
     marketplace_listed: z.boolean(),
     /** Business → Settings → "Weekly shop report" switched off. */
     weekly_report_off: z.boolean(),
+    google_shopping: z.boolean(),
+    /** Returns and refunds in the seller's words (empty = AQUENORA's default). */
+    returns_policy: z
+      .string()
+      .max(1500, "Keep your returns policy under 1,500 characters.")
+      .transform((s) => s.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "").trim() || null)
+      .nullable(),
     design: StoreDesignSchema,
     pickup: PickupSchema,
     shipping: ShippingSchema,

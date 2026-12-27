@@ -10,7 +10,7 @@ const SITE = 'https://app.aquenora.com';
 
 /** Account settings: who's logged in, help links, and (at the very bottom) deleting the account. */
 export function Settings() {
-  const { s, h1Size, shopNameShown, storeUrl, live, logOut, deleteAccount, setListed, setWeeklyReport } = useStore();
+  const { s, h1Size, shopNameShown, storeUrl, live, logOut, deleteAccount, setListed, setWeeklyReport, setGoogle } = useStore();
   const [deleting, setDeleting] = useState(false);
 
   return (
@@ -52,6 +52,16 @@ export function Settings() {
           <input type="checkbox" role="switch" checked={s.listed} onChange={e => setListed(e.target.checked)} />
           <span className="set-switch-ui" aria-hidden="true" />
         </label>
+        <label className="set-switch">
+          <span>
+            <b>Show my products on Google Shopping</b>
+            <small>{s.listed
+              ? 'Free listings on Google: shoppers searching Google can find your products and open them in your store. Only products with a photo and in stock are sent. Changes can take a day to show.'
+              : 'Turn on "Show my store in AQUENORA search" first. Google gets the same products shoppers see on AQUENORA.'}</small>
+          </span>
+          <input type="checkbox" role="switch" checked={s.google && s.listed} disabled={!s.listed} onChange={e => setGoogle(e.target.checked)} />
+          <span className="set-switch-ui" aria-hidden="true" />
+        </label>
         <nav className="set-links">
           <button type="button" className="set-link-btn" onClick={() => goToSide('shop')}>Switch to shopping<span>›</span></button>
         </nav>
@@ -70,6 +80,8 @@ export function Settings() {
           </label>
         </section>
       )}
+
+      <ReturnsPolicy />
 
       <section className="card money-card" aria-labelledby="set-help">
         <h2 id="set-help" className="card-title">Help</h2>
@@ -130,5 +142,48 @@ function LocationRow() {
         )}
       </dd>
     </div>
+  );
+}
+
+/** Settings → Returns and refunds: the shop's own rules, shown on its store (Google Shopping asks for one). */
+function ReturnsPolicy() {
+  const { s, saveReturnsPolicy, flash } = useStore();
+  const [editing, setEditing] = useState(false);
+  const [text, setText] = useState(s.returnsPolicy);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const save = async () => {
+    setBusy(true);
+    const err = await saveReturnsPolicy(text);
+    setBusy(false);
+    if (err) return setError(err);
+    flash(text.trim() ? 'Returns policy saved' : 'Using AQUENORA\'s standard returns text');
+    setEditing(false);
+  };
+  return (
+    <section className="card money-card" aria-labelledby="set-returns">
+      <h2 id="set-returns" className="card-title">Returns and refunds</h2>
+      {!editing ? (
+        <>
+          <p className="set-returns-text">{s.returnsPolicy || 'Not set yet. Your store shows AQUENORA\'s standard text: buyers report a problem from their tracking page and you reply within 2 working days.'}</p>
+          <div className="ob-actions">
+            <button type="button" className="btn-sm pickup-edit" onClick={() => { setText(s.returnsPolicy); setError(''); setEditing(true); }}>{s.returnsPolicy ? 'Edit' : 'Write your policy'}</button>
+          </div>
+        </>
+      ) : (
+        <>
+          <label className="set-returns-edit">
+            <span>Say which items buyers can return, how many days they have, who pays for return delivery and how you refund. Shown on your store under Returns.</span>
+            <textarea rows={6} maxLength={1500} value={text} onChange={e => setText(e.target.value)}
+              placeholder="e.g. Unworn items can be returned within 7 days of delivery. Buyers pay return delivery. Custom-made and sale items can't be returned. Refunds are sent within 3 working days of getting the item back." />
+          </label>
+          {error && <p className="field-error" role="alert">{error}</p>}
+          <div className="ob-actions">
+            <button type="button" className="btn-sm pickup-edit" onClick={() => setEditing(false)}>Cancel</button>
+            <button type="button" className="btn-dark btn-sm" disabled={busy} onClick={save}>{busy ? 'Saving…' : 'Save'}</button>
+          </div>
+        </>
+      )}
+    </section>
   );
 }

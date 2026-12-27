@@ -31,6 +31,8 @@ export const SELLER_FIELDS = [
   "onboarding_completed",
   "marketplace_listed",
   "weekly_report_off",
+  "google_shopping",
+  "returns_policy",
   "verification_status",
   "created_at",
 ]

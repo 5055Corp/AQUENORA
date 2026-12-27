@@ -71,6 +71,10 @@ export interface State {
   email: string;
   /** Live: whether the store shows in AQUENORA's shopping search. */
   listed: boolean;
+  /** Live: whether the store's products go to Google Shopping (free listings). */
+  google: boolean;
+  /** The shop's returns policy ('' = AQUENORA's default text). */
+  returnsPolicy: string;
   /** Live: gets the Monday "How your shop did" email. */
   weeklyReport: boolean;
   /** Live: AQUENORA's check of the seller (only verified sellers can take payments). Demo: always set up. */
@@ -180,6 +184,8 @@ export function initialState(settings: Settings): State {
     authMode: 'signup',
     email: '',
     listed: true,
+    google: true,
+    returnsPolicy: '',
     weeklyReport: true,
     verification: 'verified',
     verifyReason: '',
