@@ -10,7 +10,7 @@ const SITE = 'https://app.aquenora.com';
 
 /** Account settings: who's logged in, help links, and (at the very bottom) deleting the account. */
 export function Settings() {
-  const { s, h1Size, shopNameShown, storeUrl, live, logOut, deleteAccount, setListed } = useStore();
+  const { s, h1Size, shopNameShown, storeUrl, live, logOut, deleteAccount, setListed, setWeeklyReport } = useStore();
   const [deleting, setDeleting] = useState(false);
 
   return (
@@ -56,6 +56,20 @@ export function Settings() {
           <button type="button" className="set-link-btn" onClick={() => goToSide('shop')}>Switch to shopping<span>›</span></button>
         </nav>
       </section>
+
+      {!s.staffName && (
+        <section className="card money-card" aria-labelledby="set-emails">
+          <h2 id="set-emails" className="card-title">Emails from AQUENORA</h2>
+          <label className="set-switch">
+            <span>
+              <b>Weekly shop report</b>
+              <small>Every Monday morning: last week's visits, orders, best sellers and one tip for your shop.</small>
+            </span>
+            <input type="checkbox" role="switch" checked={s.weeklyReport} onChange={e => setWeeklyReport(e.target.checked)} />
+            <span className="set-switch-ui" aria-hidden="true" />
+          </label>
+        </section>
+      )}
 
       <section className="card money-card" aria-labelledby="set-help">
         <h2 id="set-help" className="card-title">Help</h2>

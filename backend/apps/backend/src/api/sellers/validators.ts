@@ -78,6 +78,8 @@ export const UpdateSellerSchema = z
     announcement: z.string().trim().max(120).nullable(),
     onboarding_completed: z.boolean(),
     marketplace_listed: z.boolean(),
+    /** Business → Settings → "Weekly shop report" switched off. */
+    weekly_report_off: z.boolean(),
     design: StoreDesignSchema,
     pickup: PickupSchema,
     shipping: ShippingSchema,

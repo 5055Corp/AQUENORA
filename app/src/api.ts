@@ -81,6 +81,8 @@ export interface ApiSeller {
   onboarding_completed: boolean;
   /** Shown in AQUENORA's shopping search. */
   marketplace_listed?: boolean;
+  /** The seller turned off the Monday "How your shop did" email. */
+  weekly_report_off?: boolean;
   /** Anti-scam check by AQUENORA: only verified sellers can take payments. */
   verification_status?: VerificationStatus;
   /** Collections inside the store, in display order. */

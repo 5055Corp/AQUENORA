@@ -67,6 +67,7 @@ function fromSeller(se: ApiSeller): Partial<State> {
     payout: se.payout ?? null,
     paystack: !!se.paystack_subaccount_code,
     listed: se.marketplace_listed !== false,
+    weeklyReport: se.weekly_report_off !== true,
     verification: se.verification_status ?? 'verified',
     suspended: se.suspended_at ? se.suspend_reason || 'Contact AQUENORA support.' : '',
     collections: se.collections ?? [],
@@ -203,6 +204,20 @@ function useStoreValue(settings: Settings) {
       flash(listed ? 'Your store shows in AQUENORA search' : 'Your store is hidden from AQUENORA search');
     } catch (e) {
       set({ listed: before });
+      fail(e);
+    }
+  };
+
+  /** Turns the Monday "How your shop did" email on or off. */
+  const setWeeklyReport = async (on: boolean) => {
+    const before = s.weeklyReport;
+    set({ weeklyReport: on });
+    if (!LIVE) return;
+    try {
+      await api.updateMe(s.token, { weekly_report_off: !on });
+      flash(on ? "You'll get your shop report every Monday" : 'Weekly shop reports are off');
+    } catch (e) {
+      set({ weeklyReport: before });
       fail(e);
     }
   };
@@ -980,7 +995,7 @@ function useStoreValue(settings: Settings) {
     pickup, savePickup, savePayout,
     s, set, settings, toast, flash, isMobile, framed, country, fmt, fromUsd, slug, shopNameShown, storeUrl,
     products, toggleHelp, advanceOrder, copyLink, shareWhatsApp, startOver,
-    design, setDesign, planInfo, refreshPlan, startTrial, requestUpgrade, setAutoRenew, connectDomain, checkDomain, removeDomain, live: LIVE, submitAuth, confirmDevice, resendDeviceCode, finishOnboarding, addProduct, importProducts, setProductCost, publishDesign, logOut, deleteAccount, setListed, saveCity, saveSizeGuide, saveRateCard, saveDirectPay, directPayment, retryLoad, joinTeam, skipTeamInvite, submitVerification, disputeAction, setCollections, saveBookings, saveBookingEmail,
+    design, setDesign, planInfo, refreshPlan, startTrial, requestUpgrade, setAutoRenew, connectDomain, checkDomain, removeDomain, live: LIVE, submitAuth, confirmDevice, resendDeviceCode, finishOnboarding, addProduct, importProducts, setProductCost, publishDesign, logOut, deleteAccount, setListed, setWeeklyReport, saveCity, saveSizeGuide, saveRateCard, saveDirectPay, directPayment, retryLoad, joinTeam, skipTeamInvite, submitVerification, disputeAction, setCollections, saveBookings, saveBookingEmail,
     showHints: settings.showHelpHints,
     h1Size: isMobile ? '30px' : '40px',
   };

@@ -71,6 +71,8 @@ export interface State {
   email: string;
   /** Live: whether the store shows in AQUENORA's shopping search. */
   listed: boolean;
+  /** Live: gets the Monday "How your shop did" email. */
+  weeklyReport: boolean;
   /** Live: AQUENORA's check of the seller (only verified sellers can take payments). Demo: always set up. */
   verification: 'unverified' | 'pending' | 'verified' | 'rejected';
   /** Why AQUENORA couldn't verify the seller last time (shown so they can fix it). */
@@ -178,6 +180,7 @@ export function initialState(settings: Settings): State {
     authMode: 'signup',
     email: '',
     listed: true,
+    weeklyReport: true,
     verification: 'verified',
     verifyReason: '',
     suspended: '',
