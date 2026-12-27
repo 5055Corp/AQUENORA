@@ -69,6 +69,9 @@ export const ShippingSchema = z
     cutoff: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Times look like 14:00").nullable().optional(),
     // The usual parcel (weight and box size) for products that don't have their own.
     parcel: ParcelSchema.nullable().optional(),
+    // Live courier prices (Shipbubble, Nigeria): buyers see couriers' prices for their address next to
+    // the shop's own options, and the seller books the pickup from the order.
+    live: z.object({ enabled: z.boolean() }).strict().nullable().optional(),
     // How the printable shipping form looks (Business → Shipping forms).
     form: z
       .object({
@@ -91,6 +94,11 @@ export const ShippingSchema = z
     (s) => !s.options.some((o) => o.rates?.length) || !!s.parcel,
     "Set your usual parcel weight first, so prices by weight work for every product"
   )
+  .refine(
+    (s) => !s.live?.enabled || (!!s.from?.address && !!s.from.city && !!s.from.phone),
+    "Add your ship-from address and phone first, so couriers know where to pick up"
+  )
+  .refine((s) => !s.live?.enabled || !!s.parcel, "Set your usual parcel weight first, so couriers can price your orders")
 
 export type Shipping = z.infer<typeof ShippingSchema>
 export type ShippingOptionT = Shipping["options"][number]

@@ -36,6 +36,7 @@ const toOrder = (o: ApiOrder): Order => ({
   items: o.items,
   directPay: o.direct_pay ?? null,
   tracking: o.tracking ?? null,
+  courierBooking: o.courier_booking ?? null,
 });
 
 /** A photo kept as a data: address, back into a file for uploading. */
@@ -348,6 +349,22 @@ function useStoreValue(settings: Settings) {
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) logOut('Please log in again.');
       return e instanceof Error ? e.message : 'Could not save. Please try again.';
+    }
+  };
+
+  /** Books the courier for an order paid with a live courier price. Returns an error message, or ''. */
+  const bookCourier = async (id: string): Promise<string> => {
+    if (!LIVE) {
+      set(st => ({ orders: st.orders.map(o => (o.id === id ? { ...o, courierBooking: { status: 'booked', shipment_status: 'pending' }, tracking: { carrier: 'other', carrier_name: o.shipping?.name ?? 'Courier', number: 'SB-DEMO1234', url: null, added_at: new Date().toISOString() } } : o)) }));
+      return '';
+    }
+    try {
+      const { order } = await api.bookCourier(s.token, id);
+      set(st => ({ orders: st.orders.map(o => (o.id === id ? toOrder(order) : o)) }));
+      return '';
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) logOut('Please log in again.');
+      return e instanceof Error ? e.message : 'Could not book the courier. Please try again.';
     }
   };
 
@@ -1107,7 +1124,7 @@ function useStoreValue(settings: Settings) {
     pickup, savePickup, savePayout,
     s, set, settings, toast, flash, isMobile, framed, country, fmt, fromUsd, slug, shopNameShown, storeUrl,
     products, toggleHelp, advanceOrder, copyLink, shareWhatsApp, startOver,
-    design, setDesign, planInfo, refreshPlan, startTrial, requestUpgrade, setAutoRenew, connectDomain, checkDomain, removeDomain, live: LIVE, submitAuth, confirmDevice, resendDeviceCode, finishOnboarding, addProduct, importProducts, setProductCost, publishDesign, logOut, deleteAccount, setListed, setWeeklyReport, setLowStockEmail, setGoogle, saveReturnsPolicy, saveCity, saveSizeGuide, saveRateCard, saveDirectPay, directPayment, setOrderTracking, retryLoad, joinTeam, skipTeamInvite, dropClaim, submitVerification, disputeAction, setCollections, saveBookings, saveBookingEmail,
+    design, setDesign, planInfo, refreshPlan, startTrial, requestUpgrade, setAutoRenew, connectDomain, checkDomain, removeDomain, live: LIVE, submitAuth, confirmDevice, resendDeviceCode, finishOnboarding, addProduct, importProducts, setProductCost, publishDesign, logOut, deleteAccount, setListed, setWeeklyReport, setLowStockEmail, setGoogle, saveReturnsPolicy, saveCity, saveSizeGuide, saveRateCard, saveDirectPay, directPayment, setOrderTracking, bookCourier, retryLoad, joinTeam, skipTeamInvite, dropClaim, submitVerification, disputeAction, setCollections, saveBookings, saveBookingEmail,
     showHints: settings.showHelpHints,
     h1Size: isMobile ? '30px' : '40px',
   };

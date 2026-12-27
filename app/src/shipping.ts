@@ -56,6 +56,8 @@ export interface Shipping {
   cutoff?: string | null;
   /** The usual parcel for products without their own weight and box size. */
   parcel?: Parcel | null;
+  /** Live courier prices (Nigeria): buyers see couriers' prices for their address, the seller books the pickup. */
+  live?: { enabled: boolean } | null;
 }
 
 /** Weight and box size, which couriers need to quote a live delivery price. */
@@ -204,7 +206,7 @@ export function normalizeShipping(raw: unknown): Shipping {
     }];
   });
   const excluded = (Array.isArray(r.excluded) ? r.excluded : []).filter((c): c is string => typeof c === 'string' && WORLD_BY_CODE.has(c));
-  return { from, options, ...(excluded.length ? { excluded } : {}), ...(r.form ? { form: normalizeForm(r.form) } : {}), ...(typeof r.cutoff === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(r.cutoff) ? { cutoff: r.cutoff } : {}), ...(normalizeParcel(r.parcel) ? { parcel: normalizeParcel(r.parcel) } : {}) };
+  return { from, options, ...(excluded.length ? { excluded } : {}), ...(r.form ? { form: normalizeForm(r.form) } : {}), ...(typeof r.cutoff === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(r.cutoff) ? { cutoff: r.cutoff } : {}), ...(normalizeParcel(r.parcel) ? { parcel: normalizeParcel(r.parcel) } : {}), ...(r.live && typeof r.live === 'object' && r.live.enabled === true ? { live: { enabled: true } } : {}) };
 }
 
 /** Country the seller ships from: their business country, or (sellers abroad) their ship-from address. */

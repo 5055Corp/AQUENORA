@@ -4,7 +4,9 @@
 //      checkout, and asks Paystack for a payment page. AQUENORA's service fee is added on top for the
 //      buyer (items after any discount x the shop's plan rate) and goes to AQUENORA (transaction_charge);
 //      the seller's subaccount gets the full price of the items plus delivery, minus Paystack's fee
-//      (bearer: subaccount).
+//      (bearer: subaccount). Live courier prices (Shipbubble, Nigeria) are the exception: the buyer's
+//      delivery money goes to AQUENORA too (in transaction_charge), because AQUENORA's Shipbubble
+//      wallet pays the courier when the seller books the pickup.
 //   2. The buyer pays on Paystack's page and comes back to the store (callback_url ?reference=...).
 //   3. confirmPayment runs from the return page (POST /store/payments/verify) and from Paystack's
 //      webhook (POST /paystack/webhook), whichever is first. It asks Paystack whether the payment
@@ -35,6 +37,8 @@ import {
 } from "./paystack"
 import { resolvePlan } from "./plans"
 import { WORLD_BY_CODE } from "./countries"
+import { productCategory } from "./categories"
+import { addressCode, bagKey, categoryFor, fetchRates, LIVE_ORIGINS, readQuote, shipbubbleEnabled, signQuote } from "./shipbubble"
 import { bagWeight, homeCountry, optionsFor, pricedOptionsFor, type Shipping } from "../modules/seller/shipping"
 import { readParcel } from "./parcel"
 import { availableStock, digitalOf, madeToOrderDays, notePrompt, priceWithChoices } from "./product-options"
@@ -75,7 +79,16 @@ type CheckoutData = {
   region?: string
   postal_code?: string
   country?: string
-  shipping?: { id: string; carrier: string; name: string; price: number; days: string; weight_kg?: number }
+  shipping?: {
+    id: string
+    carrier: string
+    name: string
+    price: number
+    days: string
+    weight_kg?: number
+    /** A live courier price (Shipbubble): what books the courier later. AQUENORA keeps the delivery money. */
+    live?: { request_token: string; courier_id: string; service_code: string }
+  }
   display_currency?: string
   marketing_opt_in: boolean
   /** A discount code used: money off the items (the amount already takes it off). */
@@ -242,7 +255,7 @@ export async function startCheckout(container: MedusaContainer, handle: string, 
   if (itemsPaid <= 0) {
     throw new MedusaError(MedusaError.Types.INVALID_DATA, "This code can't make your order free. Please contact the shop.")
   }
-  const shipping = fulfillment === "delivery" ? chooseShipping(seller, body, items) : undefined
+  const shipping = fulfillment === "delivery" ? chooseShipping(seller, body, items, !!direct) : undefined
   // The buyer pays for the items (after any discount), delivery, and AQUENORA's service fee on top.
   // The fee is on the items only (never delivery), so the shop gets its full price.
   // Paying the seller directly: AQUENORA takes no fee (the money never passes through us).
@@ -293,7 +306,8 @@ export async function startCheckout(container: MedusaContainer, handle: string, 
     reference,
     callback_url: callback.toString(),
     subaccount: seller.paystack_subaccount_code!,
-    transaction_charge: toSubunit(platformFee),
+    // AQUENORA's fee, plus a live courier's price (AQUENORA's Shipbubble wallet pays the courier).
+    transaction_charge: toSubunit(platformFee + (shipping?.live ? shipping.price : 0)),
     metadata: {
       seller: seller.handle,
       fulfillment: data.fulfillment,
@@ -439,7 +453,7 @@ export async function previewBagDiscount(container: MedusaContainer, handle: str
  * The delivery option for this buyer's country. A shop with no delivery options arranges
  * delivery with the buyer in its own country only.
  */
-function chooseShipping(seller: CheckoutSeller, body: CheckoutBody, items: CheckoutData["items"]): CheckoutData["shipping"] {
+function chooseShipping(seller: CheckoutSeller, body: CheckoutBody, items: CheckoutData["items"], direct: boolean): CheckoutData["shipping"] {
   const country = body.country!
   const where = WORLD_BY_CODE.get(country)
   if (!where) {
@@ -449,6 +463,26 @@ function chooseShipping(seller: CheckoutSeller, body: CheckoutBody, items: Check
   if (country !== home && seller.sells_abroad === false) {
     const homeName = home ? WORLD_BY_CODE.get(home)?.name : null
     throw new MedusaError(MedusaError.Types.NOT_ALLOWED, homeName ? `This shop only delivers within ${homeName}.` : "This shop doesn't deliver abroad.")
+  }
+  if (seller.shipping?.excluded?.includes(country)) {
+    throw new MedusaError(MedusaError.Types.NOT_ALLOWED, `This shop doesn't deliver to ${where.name} yet.`)
+  }
+  // A live courier price the buyer chose: it must be ours, for this shop, this bag and this country.
+  if (body.shipping_quote) {
+    const q = readQuote(body.shipping_quote)
+    if (!q || direct || !liveOn(seller) || q.h !== seller.handle || q.cc !== country || q.bag !== bagKey(items.filter((i) => !i.digital))) {
+      throw new MedusaError(MedusaError.Types.INVALID_DATA, "Those delivery prices have changed. Please get delivery prices again.")
+    }
+    const kg = weighBag(seller, items)
+    return {
+      id: "live",
+      carrier: "other",
+      name: q.n,
+      price: q.p,
+      days: q.d,
+      ...(kg > 0 ? { weight_kg: kg } : {}),
+      live: { request_token: q.rt, courier_id: q.c, service_code: q.s },
+    }
   }
   if (!(seller.shipping?.options ?? []).length && country === home) {
     return undefined
@@ -469,12 +503,106 @@ function chooseShipping(seller: CheckoutSeller, body: CheckoutBody, items: Check
   return { id: chosen.id, carrier: chosen.carrier, name: chosen.name, price: chosen.price, days: chosen.days, ...(kg > 0 ? { weight_kg: kg } : {}) }
 }
 
-/** The bag's weight: each product's own parcel weight, or the shop's usual parcel. */
-function weighBag(seller: CheckoutSeller, items: CheckoutData["items"]): number {
-  const meta = new Map((seller.products ?? []).filter(Boolean).map((p) => {
+/** Live courier prices are on for this shop (Nigeria, paid online through Paystack). */
+function liveOn(seller: CheckoutSeller): boolean {
+  return (
+    !!seller.shipping?.live?.enabled &&
+    shipbubbleEnabled() &&
+    LIVE_ORIGINS.has(homeCountry(seller) ?? "") &&
+    !!seller.shipping.from?.address &&
+    paymentsBlocker(seller) === null
+  )
+}
+
+export const liveShippingOn = (seller: Parameters<typeof liveOn>[0]) => liveOn(seller)
+
+/**
+ * "Get delivery prices" at checkout: couriers' live prices (Shipbubble) for this bag from the shop's
+ * ship-from address to the buyer's address. Each comes with a signed quote the buyer sends with checkout.
+ */
+export async function liveShippingQuotes(
+  container: MedusaContainer,
+  handle: string,
+  input: { name: string; email: string; phone: string; address: string; city: string; region?: string; country: string; items: { product_id: string; quantity: number; choices?: string[] }[] }
+) {
+  const seller = await sellerByHandle(container, handle)
+  if (seller.suspended_at || !liveOn(seller)) {
+    throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "This shop doesn't have live delivery prices.")
+  }
+  const where = WORLD_BY_CODE.get(input.country)
+  if (!where) throw new MedusaError(MedusaError.Types.INVALID_DATA, "Choose your country from the list.")
+  const home = homeCountry(seller)
+  if (seller.shipping?.excluded?.includes(input.country) || (input.country !== home && seller.sells_abroad === false)) {
+    throw new MedusaError(MedusaError.Types.NOT_ALLOWED, `This shop doesn't deliver to ${where.name}.`)
+  }
+  const items = priceBag(seller, input.items).filter((i) => !i.digital)
+  if (!items.length) throw new MedusaError(MedusaError.Types.INVALID_DATA, "Nothing in your bag needs delivery.")
+
+  const meta = productMeta(seller)
+  const usual = seller.shipping?.parcel ?? null
+  const parcels = items.map((i) => readParcel(meta.get(i.product_id)?.parcel) ?? usual)
+  // The biggest box in the bag (Shipbubble prices by weight and box size).
+  const box = parcels.reduce<{ length: number; width: number; height: number }>(
+    (b, p) => (p && p.length_cm * p.width_cm * p.height_cm > b.length * b.width * b.height ? { length: p.length_cm, width: p.width_cm, height: p.height_cm } : b),
+    { length: 10, width: 10, height: 5 }
+  )
+  const from = seller.shipping!.from!
+  const place = (parts: (string | undefined | null)[]) => parts.map((p) => p?.trim()).filter(Boolean).join(", ")
+  const [sender, receiver] = await Promise.all([
+    addressCode({
+      name: from.name || seller.name,
+      email: seller.email,
+      phone: from.phone,
+      address: place([from.address, from.city, from.region, WORLD_BY_CODE.get(from.country)?.name]),
+    }),
+    addressCode({
+      name: input.name,
+      email: input.email,
+      phone: input.phone,
+      address: place([input.address, input.city, input.region, where.name]),
+    }),
+  ])
+  const firstMeta = meta.get(items[0].product_id)
+  const category = await categoryFor(productCategory(firstMeta).category)
+  const { request_token, rates } = await fetchRates({
+    sender_address_code: sender,
+    reciever_address_code: receiver,
+    category_id: category,
+    items: items.map((i, n) => ({
+      name: i.title,
+      description: i.options?.map((o) => o.value).join(", ") || i.title,
+      unit_weight: parcels[n]?.weight_kg ?? 0.5,
+      unit_amount: i.unit_price,
+      quantity: i.quantity,
+    })),
+    dimension: box,
+  })
+  const bag = bagKey(items)
+  // A quote is good for 2 hours (couriers' prices change; Shipbubble keeps the booking open 7 days).
+  const exp = Date.now() + 2 * 3600_000
+  const quotes = rates
+    .filter((r) => r.currency === seller.currency_code.toLowerCase())
+    .sort((a, b) => a.price - b.price)
+    .slice(0, 8)
+    .map((r) => ({
+      name: r.courier_name,
+      price: r.price,
+      days: r.delivery_eta,
+      quote: signQuote({ h: seller.handle, bag, cc: input.country, rt: request_token, c: r.courier_id, s: r.service_code, n: r.courier_name, p: r.price, d: r.delivery_eta, exp }),
+    }))
+  return { quotes, currency_code: seller.currency_code }
+}
+
+function productMeta(seller: CheckoutSeller): Map<string, Record<string, unknown> | null> {
+  return new Map((seller.products ?? []).filter(Boolean).map((p) => {
     const raw = p as unknown as { id: string; metadata?: Record<string, unknown> | null }
     return [raw.id, raw.metadata ?? null]
   }))
+}
+
+/** The bag's weight: each product's own parcel weight, or the shop's usual parcel. */
+function weighBag(seller: CheckoutSeller, items: CheckoutData["items"]): number {
+  const meta = productMeta(seller)
   return bagWeight(
     items.map((i) => ({ quantity: i.quantity, digital: i.digital, weight_kg: readParcel(meta.get(i.product_id)?.parcel)?.weight_kg ?? null })),
     seller.shipping?.parcel?.weight_kg ?? null

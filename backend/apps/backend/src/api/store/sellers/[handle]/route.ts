@@ -1,7 +1,7 @@
 import { topSellerIds } from "../../../../lib/top-seller"
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/utils"
-import { directPayDetails, paymentsBlocker } from "../../../../lib/checkout"
+import { directPayDetails, liveShippingOn, paymentsBlocker } from "../../../../lib/checkout"
 import { homeCountry, type Shipping } from "../../../../modules/seller/shipping"
 import { resolvePlan } from "../../../../lib/plans"
 import { SELLER_MODULE } from "../../../../modules/seller"
@@ -104,6 +104,8 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
         cutoff: shipping?.cutoff ?? null,
         // The shop's usual parcel weight, for products without their own (prices by weight).
         parcel_kg: shipping?.parcel?.weight_kg ?? null,
+        // Live courier prices: the checkout offers "Get delivery prices" for the buyer's address.
+        live: liveShippingOn({ ...(store as unknown as { handle: string; country_code: string }), shipping, paystack_subaccount_code, verification_status, suspended_at } as Parameters<typeof liveShippingOn>[0]),
       },
       accepts_payments: paymentsBlocker({ country_code: store.country_code, paystack_subaccount_code, verification_status }) === null || !!payDirect,
       // Outside the payout countries: buyers pay the shop directly (details are shown after the order is placed).

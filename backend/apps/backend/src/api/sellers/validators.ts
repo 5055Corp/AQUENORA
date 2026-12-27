@@ -256,6 +256,8 @@ export const CheckoutSchema = z
     postal_code: z.string().trim().max(20).optional(),
     /** The delivery option chosen (see the store's shipping options). */
     shipping_option_id: z.string().max(24).optional(),
+    /** A live courier price chosen instead (the signed quote from /store/sellers/:handle/shipping/quotes). */
+    shipping_quote: z.string().max(4000).optional(),
     /** The currency prices were shown in (for the seller's information; payment is in the seller's currency). */
     display_currency: z.string().trim().toUpperCase().regex(/^[A-Z]{3}$/).optional(),
     marketing_opt_in: z.boolean().default(false),
@@ -285,6 +287,32 @@ export const CheckoutSchema = z
     path: ["address"],
   })
 export type CheckoutBody = z.infer<typeof CheckoutSchema>
+
+/** "Get delivery prices" at checkout: live courier prices for this address and bag. */
+export const LiveQuotesSchema = z
+  .object({
+    email: z.string().trim().email("Enter a valid email address").max(200),
+    name: z.string().trim().min(1, "Enter your name").max(100),
+    phone: z.string().trim().regex(/^\+?[0-9 ()-]{7,20}$/, "Enter a valid phone number"),
+    address: z.string().trim().min(3, "Enter your delivery address").max(200),
+    city: z.string().trim().min(1, "Enter your city").max(80),
+    region: z.string().trim().max(80).optional(),
+    country: z.string().trim().toUpperCase().regex(/^[A-Z]{2}$/, "Choose your country"),
+    items: z
+      .array(
+        z
+          .object({
+            product_id: z.string().min(1).max(100),
+            quantity: z.number().int().min(1).max(100),
+            choices: z.array(z.string().trim().max(40)).max(7).optional(),
+          })
+          .strict()
+      )
+      .min(1, "Your bag is empty")
+      .max(50),
+  })
+  .strict()
+export type LiveQuotesBody = z.infer<typeof LiveQuotesSchema>
 
 export const VerifyPaymentSchema = z.object({ reference: z.string().trim().min(4).max(100) }).strict()
 export type VerifyPaymentBody = z.infer<typeof VerifyPaymentSchema>
