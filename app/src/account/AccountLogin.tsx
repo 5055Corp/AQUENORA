@@ -38,7 +38,7 @@ export function AccountLogin({ startSeller, onShopper, onSeller, onBack, initial
       setBusy(true);
       setError('');
       try {
-        await requestPasswordReset(em);
+        await requestPasswordReset(em, email);
         setSent(em);
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Something went wrong. Please try again.');
