@@ -12,12 +12,15 @@ const EVENT = 'aq-owner-changed';
  * 'ok' if this is an AQUENORA admin login (it's then saved on this device), 'no' if it isn't,
  * 'unreachable' if the admin login couldn't be checked at all (no connection, or the server refused this app).
  */
-export async function tryOwnerSignIn(email: string, password: string): Promise<'ok' | 'no' | 'unreachable'> {
+/** 'ok', 'no' (not an admin login), 'unreachable', or the admin sign-in's own error message. */
+export async function tryOwnerSignIn(email: string, password: string): Promise<'ok' | 'no' | 'unreachable' | { error: string }> {
   try {
     await ownerSignIn(email, password);
     return 'ok';
   } catch (e) {
-    return e instanceof OwnerError && e.status === 0 ? 'unreachable' : 'no';
+    if (e instanceof OwnerError && e.status === 0) return 'unreachable';
+    if (e instanceof OwnerError && e.status !== 401) return { error: e.message };
+    return 'no';
   }
 }
 
