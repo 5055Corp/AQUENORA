@@ -193,6 +193,20 @@ New uploads then go to R2. Pictures uploaded before stay on the volume and keep 
 
   **Pro plan by card:** sellers pay for Pro on Paystack's card page, and the same card is charged automatically each month (about a day before their month ends) at the price set in **Plans & pricing**. All of it goes to your Paystack account. Failed charges are retried for 3 days, then Pro simply ends. If your Paystack account can also charge US dollars, set `PAYSTACK_ACCOUNT_CURRENCIES=NGN,USD`; otherwise prices in other currencies are converted to Naira.
 
+## Part 7: Add a product from a photo (AI)
+
+Sellers can tap **Start from a photo** on the Products page: Claude, Anthropic's AI, suggests the product name, description, category and type, and the seller checks them before adding. AQUENORA pays Anthropic per photo; sellers and buyers pay nothing extra.
+
+1. Make an account at [platform.claude.com](https://platform.claude.com), add prepaid credit under **Billing** (start small, e.g. $20) and create an API key.
+2. On the backend service in Railway, set `ANTHROPIC_API_KEY` to it. Never paste it in chat or commit it to GitHub. Until it is set, the button is hidden.
+3. Optional settings (defaults in brackets):
+   - `PHOTO_AI_MODEL` (`claude-opus-5-6`, about $0.02 a photo). `claude-sonnet-5-6` is about half that, `claude-haiku-5-5` about $0.0005.
+   - `PHOTO_AI_FREE_PER_MONTH` (20) and `PHOTO_AI_PRO_PER_MONTH` (300): photos per seller each month. The free trial counts as Pro.
+   - `PHOTO_AI_DAILY_CAP` (50): photos per seller per day.
+   - `PHOTO_AI_MONTHLY_BUDGET_USD` (50): once the month's total AI spend reaches this, suggestions pause for everyone until the 1st. `0` means no ceiling.
+
+Each photo's tokens and cost are written to the server log (`photo-suggest ...`), and the month's total is kept in the `ai_spend` table.
+
 ## Keeping it safe
 
 - **Automatic checks:** every change on GitHub runs the checks in `.github/workflows/ci.yml`. Only merge pull requests where CI is green.

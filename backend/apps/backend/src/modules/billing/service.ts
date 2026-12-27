@@ -3,6 +3,7 @@ import BillingSettings from "./models/billing-settings"
 import PlanPrice from "./models/plan-price"
 import ProPayment from "./models/pro-payment"
 import EmailPurchase from "./models/email-purchase"
+import AiSpend from "./models/ai-spend"
 
 export type Settings = {
   free_commission_percent: number
@@ -35,7 +36,7 @@ export const DEFAULT_PRICES: Record<string, { currency_code: string; monthly_pri
   DI: { currency_code: "usd", monthly_price: 25 },
 }
 
-class BillingModuleService extends MedusaService({ PlanPrice, BillingSettings, ProPayment, EmailPurchase }) {
+class BillingModuleService extends MedusaService({ PlanPrice, BillingSettings, ProPayment, EmailPurchase, AiSpend }) {
   async getSettings(): Promise<Settings> {
     const [row] = await this.listBillingSettings({}, { take: 1 })
     if (!row) {
@@ -48,6 +49,22 @@ class BillingModuleService extends MedusaService({ PlanPrice, BillingSettings, P
       booking_fee_percent: Number(row.booking_fee_percent ?? DEFAULT_SETTINGS.booking_fee_percent),
       free_emails_per_month: Number(row.free_emails_per_month ?? DEFAULT_SETTINGS.free_emails_per_month),
       extra_email_price_ngn: Number(row.extra_email_price_ngn ?? DEFAULT_SETTINGS.extra_email_price_ngn),
+    }
+  }
+
+  /** AI spend so far in a month ("2026-12"), in US dollars. */
+  async getAiSpend(month: string): Promise<number> {
+    const [row] = await this.listAiSpends({ month }, { take: 1 })
+    return row ? Number(row.cost_usd) || 0 : 0
+  }
+
+  /** Adds one AI request's cost to the month's total. */
+  async addAiSpend(month: string, cost_usd: number): Promise<void> {
+    const [row] = await this.listAiSpends({ month }, { take: 1 })
+    if (row) {
+      await this.updateAiSpends({ id: row.id, cost_usd: (Number(row.cost_usd) || 0) + cost_usd, requests: (Number(row.requests) || 0) + 1 })
+    } else {
+      await this.createAiSpends({ month, cost_usd, requests: 1 })
     }
   }
 

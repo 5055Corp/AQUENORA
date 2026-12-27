@@ -83,6 +83,9 @@ const Seller = model.define("seller", {
   // { month: "2026-11", sent: 40 }
   email_usage: model.json().nullable(),
   email_credits: model.number().default(0),
+  // ---- product suggestions from a photo (AI): allowance per month and per day ----
+  // { month: "2026-12", used: 4, day: "2026-12-27", day_used: 2 }
+  photo_ai_usage: model.json().nullable(),
   // ---- referrals ----
   // The seller who invited this one (their id), and when both got their free Pro month.
   referred_by: model.text().nullable(),

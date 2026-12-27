@@ -180,6 +180,26 @@ export interface SellerBooking {
   refunded_at: string | null;
   cancelled_by: 'customer' | 'seller' | null;
 }
+/** Add a product from a photo: AI suggestions left this month and today. */
+export interface PhotoAllowance {
+  enabled: boolean;
+  plan: 'free' | 'pro';
+  per_month: number;
+  used_this_month: number;
+  /** What the seller can still use now (this month's and today's limit). */
+  left: number;
+  month_left: number;
+  resets_at: string;
+}
+
+/** What the AI suggests from a product photo; the seller checks it before adding. */
+export interface ProductSuggestion {
+  name: string;
+  description: string;
+  category: string;
+  subcategory: string | null;
+}
+
 export interface EmailAllowance {
   free_per_month: number;
   used_this_month: number;
@@ -800,7 +820,7 @@ export const api = {
     request<{ seller: ApiSeller }>('/sellers/me', { body, token }),
 
   products: (token: string) => request<{ products: ApiProduct[] }>('/sellers/me/products', { token }),
-  addProduct: (token: string, body: { title: string; price: number; stock?: number; cost_price?: number; images?: string[]; options?: import('./options').ProductOptions | null; made_to_order_days?: number | null; note_prompt?: string | null; collections?: string[]; digital?: Digital | null; category?: string | null; subcategory?: string | null }) =>
+  addProduct: (token: string, body: { title: string; price: number; description?: string; stock?: number; cost_price?: number; images?: string[]; options?: import('./options').ProductOptions | null; made_to_order_days?: number | null; note_prompt?: string | null; collections?: string[]; digital?: Digital | null; category?: string | null; subcategory?: string | null }) =>
     request<{ product: ApiProduct }>('/sellers/me/products', { body, token }),
   /** Many products at once, from the seller's spreadsheet. */
   importProducts: (token: string, products: import('./productCsv').ImportRow[]) =>
@@ -873,6 +893,10 @@ export const api = {
     request<{ booking: SellerBooking }>('/sellers/me/bookings', { token, body }),
   calendarLink: (token: string, renew = false) => request<{ url: string; webcal: string }>('/sellers/me/booking-calendar', { token, body: { renew } }),
   // ---- email blasts ----
+  photoAllowance: (token: string) => request<{ allowance: PhotoAllowance }>('/sellers/me/product-suggestions', { token }),
+  /** Suggestion is null when the photo doesn't show a product. */
+  suggestProduct: (token: string, body: { mime_type: string; data: string }) =>
+    request<{ suggestion: ProductSuggestion | null; allowance: PhotoAllowance }>('/sellers/me/product-suggestions', { body, token }),
   emailAllowance: (token: string) => request<{ allowance: EmailAllowance }>('/sellers/me/email-allowance', { token }),
   buyEmails: (token: string, count: number, return_url: string) =>
     request<{ payment_url: string; amount: number; currency_code: string }>('/sellers/me/email-credits', { token, body: { count, return_url } }),

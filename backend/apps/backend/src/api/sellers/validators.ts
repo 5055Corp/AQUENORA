@@ -280,6 +280,16 @@ export const UploadImageSchema = z
   .strict()
 export type UploadImageBody = z.infer<typeof UploadImageSchema>
 
+// ---- Add a product from a photo (AI suggestions) ----
+export const ProductSuggestionSchema = z
+  .object({
+    mime_type: z.enum(["image/webp", "image/jpeg", "image/png"]),
+    // About 1.5 MB of image at most once decoded (the app sends a ~1,000 px copy).
+    data: z.string().min(16).max(2_100_000).regex(/^[A-Za-z0-9+/]+=*$/, "Not an image"),
+  })
+  .strict()
+export type ProductSuggestionBody = z.infer<typeof ProductSuggestionSchema>
+
 // ---- Pro by card ----
 export const ProCheckoutSchema = z.object({ return_url: z.string().url().max(500) }).strict()
 export type ProCheckoutBody = z.infer<typeof ProCheckoutSchema>
