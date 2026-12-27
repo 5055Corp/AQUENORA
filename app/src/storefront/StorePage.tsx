@@ -56,6 +56,7 @@ import { bagWeight, cutoffText, homeCountry, normalizeShipping, optionsFor, pric
 import { WORLD, WORLD_BY_CODE } from '../countries';
 import { placeText } from '../cities';
 import { isSizeOption, normalizeSizeGuide, type SizeGuide } from '../sizeGuide';
+import { SellLine, type Sell } from './SellLine';
 import { convert, currencyChoices, formatMoney, guessBuyerCountry, loadCurrency, saveCurrency, sellerCurrency, useRates } from './currency';
 
 export interface StoreData {
@@ -442,6 +443,9 @@ export function Store({ data, embedded }: { data: StoreData; embedded?: Embedded
   const ink = d.colors.text;
   // Words on card-coloured panels (receipt, bag, checkout, shop visit): the "Text on products" colour.
   const cardInk = cardTextOf(d);
+  // "Sell like this on AQUENORA": the same rule as the "Powered by" badge (gone once Pro is paid), and
+  // never inside the AQUENORA app, where the buyer is already one step from selling.
+  const sell: Sell | null = data.showBadge && !embedded ? { handle: data.handle, services: data.bookings } : null;
   // ?track=... (from the buyer's confirmation email): the order's progress instead of the shop.
   const [tracking, setTracking] = useState(() => (embedded ? '' : new URLSearchParams(window.location.search).get('track') ?? ''));
   const openTracking = (token: string) => {
@@ -774,17 +778,17 @@ export function Store({ data, embedded }: { data: StoreData; embedded?: Embedded
   const fieldError = (k: keyof Buyer) => (showErrors && errors[k] ? errors[k] : '');
 
   if (reviewToken) {
-    return <ReviewInvitePage token={reviewToken} design={d} shopName={data.name} onBack={closeReview} />;
+    return <ReviewInvitePage token={reviewToken} design={d} shopName={data.name} onBack={closeReview} sell={sell} />;
   }
   if (bookingToken) {
     const ref = new URLSearchParams(window.location.search).get('reference');
-    return <ManageBooking token={bookingToken} reference={ref?.startsWith('aqb_') ? ref : null} design={d} fmt={fmt} onBack={closeBooking} />;
+    return <ManageBooking token={bookingToken} reference={ref?.startsWith('aqb_') ? ref : null} design={d} fmt={fmt} onBack={closeBooking} sell={sell} />;
   }
   if (bookOpen) {
-    return <BookingFlow handle={data.handle} shopName={data.name} design={d} fmt={fmt} onBack={closeBooking} startService={bookService} />;
+    return <BookingFlow handle={data.handle} shopName={data.name} design={d} fmt={fmt} onBack={closeBooking} startService={bookService} sell={sell} />;
   }
   if (tracking) {
-    return <TrackOrder token={tracking} design={d} shopName={data.name} verified={data.verified} fmt={fmt} onBack={closeTracking} />;
+    return <TrackOrder token={tracking} design={d} shopName={data.name} verified={data.verified} fmt={fmt} onBack={closeTracking} sell={sell} />;
   }
 
   return (
@@ -880,6 +884,7 @@ export function Store({ data, embedded }: { data: StoreData; embedded?: Embedded
             Powered by <Mark size="1.5em" /> <b>AQUENORA</b>
           </a>
         )}
+        <SellLine sell={sell} from="store" color={ink} services={data.bookings && !data.items.length} />
       </footer>
 
       {note && <div className="toast" role="status">{note}</div>}
@@ -914,6 +919,7 @@ export function Store({ data, embedded }: { data: StoreData; embedded?: Embedded
                 <button type="button" className={paid.trackToken && !embedded ? 'sp-back' : 'sp-checkout'} style={paid.trackToken && !embedded ? { color: cardInk } : { background: d.colors.accent, color: d.colors.accent_text, opacity: 1 }} onClick={() => setPaid(null)}>
                   Keep shopping
                 </button>
+                <SellLine sell={sell} from="receipt" color={cardInk} services={false} />
               </>
             )}
             {paid.kind === 'paid' && !paid.payTo && (
@@ -952,6 +958,7 @@ export function Store({ data, embedded }: { data: StoreData; embedded?: Embedded
                 <button type="button" className={paid.trackToken && !embedded ? 'sp-back' : 'sp-checkout'} style={paid.trackToken && !embedded ? { color: cardInk } : { background: d.colors.accent, color: d.colors.accent_text, opacity: 1 }} onClick={() => setPaid(null)}>
                   Keep shopping
                 </button>
+                <SellLine sell={sell} from="receipt" color={cardInk} services={false} />
               </>
             )}
             {(paid.kind === 'pending' || paid.kind === 'failed' || paid.kind === 'error') && (

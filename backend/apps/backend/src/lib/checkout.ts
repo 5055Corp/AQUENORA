@@ -38,6 +38,7 @@ import { bagWeight, homeCountry, optionsFor, pricedOptionsFor, type Shipping } f
 import { readParcel } from "./parcel"
 import { availableStock, digitalOf, madeToOrderDays, notePrompt, priceWithChoices } from "./product-options"
 import { renderOrderConfirmation, ordersFrom } from "./order-email"
+import { sellFor } from "./sell-line"
 import { trackToken, trackUrl } from "./order-tracking"
 import { supportEmail } from "./account-email"
 import { applyDiscount, recordDiscountUse, type AppliedDiscount } from "./discounts"
@@ -349,8 +350,9 @@ async function placeDirectOrder(
     await recordDiscountUse(container, { seller_id: seller.id, code: data.discount.code, amount: data.discount.amount, sales, email: data.email, source: "order", source_id: order.id }).catch(() => undefined)
   }
   const query = container.resolve(ContainerRegistrationKeys.QUERY)
-  const { data: rows } = await query.graph({ entity: "seller", fields: ["design"], filters: { id: seller.id } })
-  await emailBuyer(container, { seller: { name: seller.name, handle: seller.handle, design: (rows[0] as { design?: unknown } | undefined)?.design }, data, order, currency: seller.currency_code, payDirect: { details, amount } })
+  const { data: rows } = await query.graph({ entity: "seller", fields: ["design", "pro_paid_until"], filters: { id: seller.id } })
+  const extra = rows[0] as { design?: unknown; pro_paid_until?: string | Date | null } | undefined
+  await emailBuyer(container, { seller: { name: seller.name, handle: seller.handle, design: extra?.design, pro_paid_until: extra?.pro_paid_until }, data, order, currency: seller.currency_code, payDirect: { details, amount } })
   await pushToSeller(container, seller.id, {
     title: `New order #${order.display_id}: waiting for payment`,
     body: `${data.name.split(/\s+/)[0]} will pay you ${money(amount, seller.currency_code)} directly for ${data.items.map((i) => `${i.quantity} × ${i.title}`).join(", ")}. Mark it paid once the money arrives.`.slice(0, 180),
@@ -542,10 +544,10 @@ async function confirmLocked(container: MedusaContainer, reference: string): Pro
   const query = container.resolve(ContainerRegistrationKeys.QUERY)
   const { data: rows } = await query.graph({
     entity: "seller",
-    fields: ["id", "name", "handle", "country_code", "design"],
+    fields: ["id", "name", "handle", "country_code", "design", "pro_paid_until"],
     filters: { id: checkout.seller_id },
   })
-  const seller = rows[0] as unknown as { id: string; name: string; handle: string; country_code: string; design?: unknown }
+  const seller = rows[0] as unknown as { id: string; name: string; handle: string; country_code: string; design?: unknown; pro_paid_until?: string | Date | null }
   summary.seller_handle = seller.handle
   const cardCountry = tx.authorization?.country_code?.toUpperCase()
   const international = !!cardCountry && seller.country_code !== "DI" && cardCountry !== seller.country_code
@@ -620,7 +622,7 @@ async function orderRef(container: MedusaContainer, id: string) {
 /** "Order confirmed" email with the tracking link. A failed email never undoes the order. */
 async function emailBuyer(
   container: MedusaContainer,
-  input: { seller: { name: string; handle: string; design?: unknown }; data: CheckoutData; order: { id: string; display_id: number }; currency: string; payDirect?: { details: string; amount: number } }
+  input: { seller: { name: string; handle: string; design?: unknown; pro_paid_until?: string | Date | null }; data: CheckoutData; order: { id: string; display_id: number }; currency: string; payDirect?: { details: string; amount: number } }
 ) {
   try {
     const days = Math.max(0, ...input.data.items.map((i) => i.made_to_order_days ?? 0))
@@ -640,6 +642,7 @@ async function emailBuyer(
       digitalOnly: input.data.fulfillment === "digital",
       whatsapp: (input.seller.design as { social?: { whatsapp?: string } } | null | undefined)?.social?.whatsapp || null,
       payDirect: input.payDirect ?? null,
+      sell: sellFor(input.seller, false),
     })
     await container.resolve(Modules.NOTIFICATION).createNotifications({
       to: input.data.email,

@@ -29,7 +29,7 @@ npm run build    # type-check + production build into dist/
 - **Upgrade prompts:**
   - On the Free plan, Financials shows totals and replaces the chart and product table with an upgrade card.
   - Home shows a plan banner. On phones this banner is how sellers reach the Plan page; it's in the sidebar on computers.
-- **Store page:** shows "Powered by AQUENORA" unless the seller pays for Pro, and opens on a seller's own domain via `/store/domains/:host`.
+- **Store page:** shows "Powered by AQUENORA" and a small "Sell like this on AQUENORA" link (also on the receipt, Track, booking and review pages, and in buyer emails; it carries the shop's invite, `?ref=`) unless the seller pays for Pro, and opens on a seller's own domain via `/store/domains/:host`.
 - **Demo mode:** the trial and domain are pretend (`src/plan.ts`).
 
 ## Financials and Customers pages

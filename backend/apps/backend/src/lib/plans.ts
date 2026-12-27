@@ -34,6 +34,10 @@ export type PlanInfo = {
 
 const iso = (d: string | Date | null | undefined) => (d ? new Date(d).toISOString() : null)
 
+/** "Powered by AQUENORA" (and "Sell like this on AQUENORA") show until the seller pays for Pro; the trial keeps them. */
+export const showsBadge = (seller: Pick<PlanSeller, "pro_paid_until">, now = new Date()) =>
+  !(seller.pro_paid_until && new Date(seller.pro_paid_until) > now)
+
 export function planFor(seller: PlanSeller, settings: Settings, now = new Date()): PlanInfo {
   const paid = !!seller.pro_paid_until && new Date(seller.pro_paid_until) > now
   const trial = !paid && !!seller.trial_ends_at && new Date(seller.trial_ends_at) > now
@@ -44,7 +48,7 @@ export function planFor(seller: PlanSeller, settings: Settings, now = new Date()
     trial_ends_at: iso(seller.trial_ends_at),
     pro_paid_until: iso(seller.pro_paid_until),
     trial_used: !!seller.trial_ends_at,
-    show_badge: !paid,
+    show_badge: showsBadge(seller, now),
     commission_percent: pro ? settings.pro_commission_percent : settings.free_commission_percent,
     features: {
       custom_domain: pro,

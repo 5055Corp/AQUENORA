@@ -1,4 +1,5 @@
 // The buyer's "order confirmed" email, sent from orders@ once a payment is confirmed.
+import { sellLine, type Sell } from "./sell-line"
 
 const escape = (s: string) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;")
@@ -35,7 +36,10 @@ export function renderOrderConfirmation(input: {
   whatsapp?: string | null
   /** The buyer pays the shop directly (bank or mobile money): their details and the amount to send. */
   payDirect?: { details: string; amount: number } | null
+  /** "Sell like this on AQUENORA" (Free shops only). */
+  sell?: Sell
 }) {
+  const sell = sellLine(input.sell ?? null)
   const total = input.items.reduce((a, i) => a + i.quantity * i.unit_price, 0) - (input.discount?.amount ?? 0) + (input.shipping?.price ?? 0) + (input.serviceFee ?? 0)
   const first = input.buyerName.trim().split(/\s+/)[0] || "there"
   const pay = input.payDirect
@@ -67,7 +71,7 @@ ${wa ? `Contact ${input.shopName} on WhatsApp: ${wa}
 
 ` : ""}Questions about your order? Reply to this email and the AQUENORA team will help.
 
-AQUENORA. Illuminating possibilities. Connecting the world.`
+AQUENORA. Illuminating possibilities. Connecting the world.${sell.text}`
   const rows = input.items
     .map((i) => `<tr><td style="padding:8px 0;font-size:15px;line-height:1.4;">${i.quantity} × ${escape(i.title)}${i.note ? `<br><span style="color:#6b645a;font-size:13px;">Your note: ${escape(i.note)}</span>` : ""}</td><td style="padding:8px 0;text-align:right;font-size:15px;white-space:nowrap;vertical-align:top;">${money(i.quantity * i.unit_price, input.currency)}</td></tr>`)
     .join("")
@@ -87,7 +91,7 @@ ${input.trackUrl ? `<p style="text-align:center;margin:0 0 18px;"><a href="${esc
 ${wa ? `<p style="text-align:center;margin:0 0 18px;"><a href="${escape(wa)}" style="display:inline-block;background:#25D366;color:#fff;text-decoration:none;font-weight:700;padding:12px 24px;border-radius:999px;">Contact ${escape(input.shopName)} on WhatsApp</a></p>` : ""}
 <p style="font-size:13px;line-height:1.5;color:#6b645a;margin:0;">Questions about your order? Reply to this email and the AQUENORA team will help.</p>
 </div>
-<p style="text-align:center;font-size:11px;letter-spacing:3px;color:#7a7368;margin:16px 0 0;">AQUENORA</p>
+<p style="text-align:center;font-size:11px;letter-spacing:3px;color:#7a7368;margin:16px 0 0;">AQUENORA</p>${sell.html}
 </div></body></html>`
   return { subject, text, html }
 }

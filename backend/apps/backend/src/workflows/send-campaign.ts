@@ -1,6 +1,7 @@
 import { createWorkflow, transform, WorkflowResponse } from "@medusajs/framework/workflows-sdk"
 import { sendNotificationsStep, useQueryGraphStep } from "@medusajs/medusa/core-flows"
 import { publicApiUrl, renderCampaignEmail, shopUrl } from "../lib/campaign-email"
+import { sellFor } from "../lib/sell-line"
 import type { Audience } from "../lib/customers"
 import { chargeEmailsStep, createCampaignStep, prepareCampaignRecipientsStep, recordCampaignResultStep } from "./steps/marketing-steps"
 
@@ -24,6 +25,7 @@ export const sendCampaignWorkflow = createWorkflow("send-campaign", function (in
       "handle",
       "trial_ends_at",
       "pro_paid_until",
+      "booking_settings",
       "orders.status",
       "orders.email",
       "orders.created_at",
@@ -36,7 +38,7 @@ export const sendCampaignWorkflow = createWorkflow("send-campaign", function (in
     options: { throwIfKeyNotFound: true },
   })
 
-  const seller = transform({ sellers }, ({ sellers }) => sellers[0] as unknown as { id: string; name: string; handle: string; trial_ends_at?: string | null; pro_paid_until?: string | null; orders?: unknown[] | null })
+  const seller = transform({ sellers }, ({ sellers }) => sellers[0] as unknown as { id: string; name: string; handle: string; trial_ends_at?: string | null; pro_paid_until?: string | null; booking_settings?: { enabled?: boolean } | null; orders?: unknown[] | null })
   const orders = transform({ seller }, ({ seller }) => (seller.orders ?? []).filter(Boolean))
 
   const { recipients } = prepareCampaignRecipientsStep({ seller_id: input.seller_id, audience: input.audience, orders, seller })
@@ -66,6 +68,7 @@ export const sendCampaignWorkflow = createWorkflow("send-campaign", function (in
         recipientName: r.name,
         storeUrl: shopUrl(seller.handle),
         unsubscribeUrl: `${publicApiUrl()}/marketing/unsubscribe/${r.unsubscribe_token}`,
+        sell: sellFor(seller, !!seller.booking_settings?.enabled),
       }),
     }))
   )

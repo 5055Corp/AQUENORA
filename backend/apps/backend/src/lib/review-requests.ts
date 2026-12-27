@@ -7,6 +7,7 @@ import { ASK_AFTER_BOOKING_MS, reviewRequestEmail, reviewUrl, type ReviewRow } f
 import { SELLER_MODULE } from "../modules/seller"
 import type SellerModuleService from "../modules/seller/service"
 import { markReviewsAskedWorkflow, queueBookingReviewsWorkflow } from "../workflows/reviews"
+import { sellFor } from "./sell-line"
 
 const DAY = 24 * 3600000
 
@@ -36,11 +37,11 @@ export async function sendReviewRequests(container: MedusaContainer, now = Date.
 
   const due = (await sellers.listReviews({ status: "waiting", ask_at: { $lte: new Date(now) } } as never, { take: 300 })) as unknown as ReviewRow[]
   if (!due.length) return 0
-  const shops = new Map((await sellers.listSellers({ id: [...new Set(due.map((r) => r.seller_id))] }, { select: ["id", "name", "handle", "suspended_at"] })).map((s) => [s.id, s]))
+  const shops = new Map((await sellers.listSellers({ id: [...new Set(due.map((r) => r.seller_id))] }, { select: ["id", "name", "handle", "suspended_at", "pro_paid_until"] })).map((s) => [s.id, s]))
   const mails = due.flatMap((r) => {
-    const s = shops.get(r.seller_id) as { name: string; handle: string; suspended_at?: Date | null } | undefined
+    const s = shops.get(r.seller_id) as { name: string; handle: string; suspended_at?: Date | null; pro_paid_until?: Date | null } | undefined
     const link = s && !s.suspended_at ? reviewUrl(s.handle, r.id) : null
-    return link ? [reviewRequestEmail({ to: r.email, name: r.customer_name, shopName: s!.name, item: r.item_title, source: r.source, link })] : []
+    return link ? [reviewRequestEmail({ to: r.email, name: r.customer_name, shopName: s!.name, item: r.item_title, source: r.source, link, sell: sellFor(s!, r.source === "booking") })] : []
   })
   if (mails.length) {
     await container.resolve(Modules.NOTIFICATION).createNotifications(

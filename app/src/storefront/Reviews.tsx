@@ -3,6 +3,7 @@ import { LIVE, reviewApi, type PublicReview, type RatingSummary, type ReviewInvi
 import { prepareImage } from '../images';
 import { type StoreDesign } from '../design';
 import { Shell, useColours } from './Booking';
+import { SellLine, type Sell } from './SellLine';
 
 /** ★★★★☆ for a rating (rounded to the nearest whole star). */
 export function Stars({ value, size }: { value: number; size?: number }) {
@@ -92,7 +93,7 @@ export function ReviewItem({ r, shopInk, replyLabel = 'Reply from the shop' }: {
 const WORDS = ['', 'Not good', 'Could be better', 'OK', 'Good', 'Loved it'];
 
 /** "How was it?": the page a customer's review email opens (?review=<token>). */
-export function ReviewInvitePage({ token, design: d, shopName, onBack }: { token: string; design: StoreDesign; shopName: string; onBack: () => void }) {
+export function ReviewInvitePage({ token, design: d, shopName, onBack, sell = null }: { token: string; design: StoreDesign; shopName: string; onBack: () => void; sell?: Sell | null }) {
   const c = useColours(d);
   const [invite, setInvite] = useState<ReviewInvite | null>(
     LIVE ? null : { review: { status: 'asked', source: 'order', item_title: 'Indigo adire kimono', staff_name: null, suggested_name: 'Ngozi A.', posted: null }, shop: { name: shopName, handle: '', accent: null } },
@@ -142,6 +143,7 @@ export function ReviewInvitePage({ token, design: d, shopName, onBack }: { token
           <div className="sp-tick" style={{ background: c.accent, color: c.onAccent }} aria-hidden="true">✓</div>
           <p>{done ? 'Your review is posted. It really helps a small business.' : 'You’ve already left a review for this. Thank you!'}</p>
           <button type="button" className="bf-go" style={{ background: c.accent, color: c.onAccent }} onClick={onBack}>Visit the shop</button>
+          <SellLine sell={sell} from="review" color={c.cardInk} services={invite.review.source === 'booking'} />
         </div>
       </Shell>
     );
