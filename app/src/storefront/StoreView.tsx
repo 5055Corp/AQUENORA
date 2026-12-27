@@ -4,6 +4,8 @@ import { BUTTON_RADIUS, cardTextOf, loadFonts, RADIUS, STORE_FONTS, type StoreDe
 
 export interface StoreItem {
   key: string;
+  /** Its own page's address on the store: /p/<handle> (Google lists each product there). */
+  handle?: string;
   name: string;
   price: number;
   stock: number;

@@ -44,6 +44,8 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
       "shipping",
       "trial_ends_at",
       "pro_paid_until",
+      "custom_domain",
+      "domain_verified_at",
       ...PRODUCT_FIELDS,
     ],
     filters: { handle: req.params.handle },
@@ -54,8 +56,10 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
     throw new MedusaError(MedusaError.Types.NOT_FOUND, `No store at ${req.params.handle}.aquenora.com`)
   }
 
-  const { products, trial_ends_at, pro_paid_until, paystack_subaccount_code, verification_status, suspended_at, shipping, booking_settings, direct_pay, ...store } = seller as typeof seller & {
+  const { products, trial_ends_at, pro_paid_until, custom_domain, domain_verified_at, paystack_subaccount_code, verification_status, suspended_at, shipping, booking_settings, direct_pay, ...store } = seller as typeof seller & {
     direct_pay?: { enabled?: boolean; details?: string } | null
+    custom_domain?: string | null
+    domain_verified_at?: string | Date | null
     booking_settings?: { enabled?: boolean } | null
     suspended_at?: string | Date | null
     trial_ends_at?: string | null
@@ -82,6 +86,9 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
       // Only shown to buyers when the seller has turned pickup on.
       pickup: pickup?.enabled ? pickup : null,
       show_badge: plan.show_badge,
+      // The seller's own domain, when it's connected and their plan includes it (www.adirehouse.com).
+      // Store pages tell Google this is the shop's main address.
+      domain: custom_domain && domain_verified_at && plan.features.custom_domain ? `www.${custom_domain}` : null,
       // AQUENORA's service fee, added on top of the items at checkout (the shop gets its full price).
       service_fee_percent: plan.commission_percent,
       rating: { average: rating.average, count: rating.count },

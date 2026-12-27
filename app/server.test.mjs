@@ -40,7 +40,7 @@ test('which page each address shows', () => {
 test('serves the seller app and store pages by address', async () => {
   const app = await get('/', 'app.aquenora.com');
   assert.equal(app.status, 200);
-  assert.match(app.body, /<title>AQUENORA: Seller<\/title>/);
+  assert.match(app.body, /<title>AQUENORA: Sell online in Africa and worldwide<\/title>/);
   assert.equal(app.headers['cache-control'], 'no-cache');
   assert.equal(app.headers['x-frame-options'], 'DENY');
 
@@ -49,12 +49,18 @@ test('serves the seller app and store pages by address', async () => {
   const deep = await get('/some/page', 'www.adirehouse.com');
   assert.match(deep.body, /<title>AQUENORA store<\/title>/);
   // A shop address never serves the seller app, even when asked for index.html directly.
+  // A product's own address is two levels deep: its scripts and styles must still load.
+  const productPage = await get('/p/bone-wig', 'adirehouse.aquenora.com');
+  assert.match(productPage.body, /<title>AQUENORA store<\/title>/);
+  assert.doesNotMatch(productPage.body, /(src|href)="\.\//);
+  const script = productPage.body.match(/src="(\/assets\/[^"]+\.js)"/)[1];
+  assert.equal((await get(script, 'adirehouse.aquenora.com')).status, 200);
   const sneaky = await get('/index.html', 'adirehouse.aquenora.com');
   assert.match(sneaky.body, /<title>AQUENORA store<\/title>/);
   // Through the Cloudflare Worker: Railway's own address, but a seller's domain was visited.
   const viaWorker = await get('/', 'web-production-1234.up.railway.app', { 'x-aquenora-shop-domain': 'www.adirehouse.com' });
   assert.match(viaWorker.body, /<title>AQUENORA store<\/title>/);
-  assert.match((await get('/', 'web-production-1234.up.railway.app')).body, /<title>AQUENORA: Seller<\/title>/);
+  assert.match((await get('/', 'web-production-1234.up.railway.app')).body, /<title>AQUENORA: Sell online in Africa and worldwide<\/title>/);
   // The seller interview lives on the app's address, never on a shop.
   assert.match((await get('/interview', 'app.aquenora.com')).body, /<title>AQUENORA seller interview<\/title>/);
   assert.match((await get('/interview', 'adirehouse.aquenora.com')).body, /<title>AQUENORA store<\/title>/);
@@ -102,6 +108,85 @@ test('link previews: store and product tags, escaped', async () => {
   assert.match(product, /og:title" content="Bone wig · ₦45,000 – ₦60,000"/);
   assert.match(product, /og:image" content="https:\/\/cdn.test\/w.jpg"/);
   assert.match(product, /og:type" content="product"/);
+});
+
+test('Google: structured data for shops and products', async () => {
+  const { structuredData, previewTags } = await import('./server.mjs');
+  const data = {
+    store: { name: 'Adire House', handle: 'adirehouse', city: 'Lagos', country_code: 'NG', currency_code: 'ngn', sells_abroad: true, category: 'Fashion & clothing', design: { logo: '/static/logo.png', banner: { headline: 'Hand-dyed adire' } }, rating: { average: 5, count: 1 } },
+    products: [
+      { id: 'prod_1', handle: 'bone-wig', title: 'Bone wig </script><b>', price: 45000, currency_code: 'ngn', stock: 3, images: ['https://cdn.test/w.jpg'], description: 'Human hair', category: 'Beauty', options: { groups: [{ name: 'Length', choices: [{ label: '12', price: 45000 }, { label: '20', price: 60000 }] }] } },
+      { id: 'prod_2', handle: 'kaftan', title: 'Kaftan', price: 30000, currency_code: 'ngn', stock: 0, made_to_order_days: 7, images: [] },
+      { id: 'prod_3', handle: 'ebook', title: 'Ebook', price: 2000, currency_code: 'ngn', stock: 0, images: [] , digital: { files: [] } },
+    ],
+  };
+  const parse = (html) => [...html.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/g)].map((m) => JSON.parse(m[1]));
+  const reviews = [{ rating: 5, name: 'Ada', body: 'Lovely', product_ids: ['prod_1'], posted_at: '2026-12-01T10:00:00Z' }, { rating: 4, name: 'Tobi', product_ids: ['prod_2'] }];
+
+  const home = structuredData(data, null, 'https://adirehouse.aquenora.com', reviews);
+  assert.doesNotMatch(home, /<\/script><b>/); // a product name can't break out of the tag
+  const [shop, list] = parse(home);
+  assert.equal(shop['@type'], 'OnlineStore');
+  assert.equal(shop.logo, 'https://adirehouse.aquenora.com/static/logo.png');
+  assert.deepEqual(shop.address, { '@type': 'PostalAddress', addressLocality: 'Lagos', addressCountry: 'NG' });
+  assert.equal(list.itemListElement[0].url, 'https://adirehouse.aquenora.com/p/bone-wig');
+
+  const [wig] = parse(structuredData(data, 'bone-wig', 'https://www.adirehouse.com', reviews));
+  assert.equal(wig['@type'], 'Product');
+  assert.equal(wig.name, 'Bone wig </script><b>');
+  assert.equal(wig.offers['@type'], 'AggregateOffer');
+  assert.equal(wig.offers.lowPrice, '45000');
+  assert.equal(wig.offers.highPrice, '60000');
+  assert.equal(wig.offers.priceCurrency, 'NGN');
+  assert.equal(wig.offers.availability, 'https://schema.org/InStock');
+  assert.equal(wig.aggregateRating.ratingValue, '5');
+  assert.equal(wig.aggregateRating.reviewCount, 1);
+  assert.equal(wig.review[0].author.name, 'Ada');
+  assert.equal(wig.brand.name, 'Adire House');
+
+  const [kaftan] = parse(structuredData(data, 'kaftan', 'https://adirehouse.aquenora.com'));
+  assert.equal(kaftan.offers['@type'], 'Offer');
+  assert.equal(kaftan.offers.price, '30000');
+  assert.equal(kaftan.offers.availability, 'https://schema.org/MadeToOrder');
+  assert.equal(kaftan.aggregateRating, undefined);
+  assert.equal(parse(structuredData(data, 'ebook', 'https://x.test'))[0].offers.availability, 'https://schema.org/InStock');
+  assert.equal(parse(structuredData({ ...data, store: { ...data.store, bookings: true } }, null, 'https://x.test'))[0]['@type'], 'LocalBusiness');
+
+  assert.match(previewTags(data, 'kaftan', 'https://adirehouse.aquenora.com/p/kaftan?x=1', 'https://www.adirehouse.com/p/kaftan'), /<link rel="canonical" href="https:\/\/www.adirehouse.com\/p\/kaftan" \/>/);
+});
+
+test('Google: robots.txt and sitemaps', async () => {
+  const { shopSitemap, appSitemapIndex, robotsTxt } = await import('./server.mjs');
+  const data = { store: { name: 'A', bookings: true }, products: [{ id: 'prod_1', handle: 'bone-wig', title: 'W', images: ['https://cdn.test/w.jpg?a=1&b=2'], created_at: '2026-12-20T09:00:00Z' }] };
+  const map = shopSitemap(data, 'https://adirehouse.aquenora.com');
+  assert.match(map, /<loc>https:\/\/adirehouse.aquenora.com\/<\/loc><lastmod>2026-12-20<\/lastmod>/);
+  assert.match(map, /<loc>https:\/\/adirehouse.aquenora.com\/book<\/loc>/);
+  assert.match(map, /<loc>https:\/\/adirehouse.aquenora.com\/p\/bone-wig<\/loc>/);
+  assert.match(map, /<image:loc>https:\/\/cdn.test\/w.jpg\?a=1&amp;b=2<\/image:loc>/);
+
+  const index = appSitemapIndex('https://app.aquenora.com', [{ handle: 'adirehouse', updated_at: '2026-12-20T09:00:00Z' }, { handle: 'app' }, { handle: 'bad/../x' }], 'aquenora.com');
+  assert.match(index, /<loc>https:\/\/app.aquenora.com\/sitemap-pages.xml<\/loc>/);
+  assert.match(index, /<loc>https:\/\/adirehouse.aquenora.com\/sitemap.xml<\/loc><lastmod>2026-12-20<\/lastmod>/);
+  assert.doesNotMatch(index, /app.aquenora.com\/sitemap.xml|bad/);
+
+  assert.match(robotsTxt('https://adirehouse.aquenora.com', true), /Disallow: \/\*\?track=\n[\s\S]*Sitemap: https:\/\/adirehouse.aquenora.com\/sitemap.xml/);
+  assert.match(robotsTxt('https://app.aquenora.com', false), /Disallow: \/interview/);
+
+  // Served on each address (no backend in tests: the app's index lists only its own pages).
+  const shopRobots = await get('/robots.txt', 'adirehouse.aquenora.com');
+  assert.equal(shopRobots.status, 200);
+  assert.match(shopRobots.headers['content-type'], /text\/plain/);
+  assert.match(shopRobots.body, /Sitemap: https:\/\/adirehouse.aquenora.com\/sitemap.xml/);
+  const viaWorker = await get('/robots.txt', 'web-production-1234.up.railway.app', { 'x-aquenora-shop-domain': 'www.adirehouse.com', 'x-forwarded-proto': 'https' });
+  assert.match(viaWorker.body, /Sitemap: https:\/\/www.adirehouse.com\/sitemap.xml/);
+  assert.match((await get('/robots.txt', 'app.aquenora.com')).body, /Disallow: \/interview/);
+  const appIndex = await get('/sitemap.xml', 'app.aquenora.com');
+  assert.equal(appIndex.status, 200);
+  assert.match(appIndex.headers['content-type'], /application\/xml/);
+  assert.match(appIndex.body, /<sitemapindex/);
+  const pages = await get('/sitemap-pages.xml', 'app.aquenora.com');
+  assert.match(pages.body, /<loc>https:\/\/app.aquenora.com\/help<\/loc>/);
+  assert.equal((await get('/sitemap.xml', 'adirehouse.aquenora.com')).status, 404); // no store data without a backend
 });
 
 test('live updates: the manifest is fresh and readable by the iPhone app; bundles are cached', async () => {

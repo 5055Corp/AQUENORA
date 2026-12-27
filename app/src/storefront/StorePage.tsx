@@ -175,7 +175,7 @@ export async function liveStore(handle: string): Promise<StoreData> {
     ),
     // Digital downloads never run out.
     // In the iPhone app, digital downloads aren't shown (Apple's in-app purchase rules); the web shop sells them.
-    items: products.filter(p => !(IOS_APP && p.digital)).map(p => ({ key: p.id, name: p.title, price: p.price, stock: p.digital ? 9999 : p.stock, digital: p.digital && 'has_link' in p.digital ? p.digital : null, images: p.images ?? [], description: p.description ?? null, options: p.options ?? null, madeToOrderDays: p.made_to_order_days ?? null, notePrompt: p.note_prompt ?? null, collections: p.collections ?? [] })),
+    items: products.filter(p => !(IOS_APP && p.digital)).map(p => ({ key: p.id, handle: p.handle, name: p.title, price: p.price, stock: p.digital ? 9999 : p.stock, digital: p.digital && 'has_link' in p.digital ? p.digital : null, images: p.images ?? [], description: p.description ?? null, options: p.options ?? null, madeToOrderDays: p.made_to_order_days ?? null, notePrompt: p.note_prompt ?? null, collections: p.collections ?? [] })),
     sellsAbroad: store.sells_abroad,
     showBadge: store.show_badge !== false,
     pickup: offered(store.pickup),
@@ -603,7 +603,24 @@ export function Store({ data, embedded }: { data: StoreData; embedded?: Embedded
     });
   };
 
-  const [viewing, setViewing] = useState<StoreItem | null>(null);
+  // A product's own address (/p/<handle>, from Google or a shared link) opens that product.
+  const [viewing, setViewingState] = useState<StoreItem | null>(() => {
+    const slug = embedded ? null : window.location.pathname.match(/^\/p\/([a-z0-9-]+)\/?$/i)?.[1];
+    return slug ? data.items.find(i => i.handle === slug || i.key === slug) ?? null : null;
+  });
+  // While a product is open, the address is its own page, so it can be copied and shared.
+  const setViewing = (item: StoreItem | null) => {
+    setViewingState(item);
+    if (embedded) return;
+    const url = new URL(window.location.href);
+    // store.html?shop=... (before the domain is live) has no product addresses.
+    if (/\.html$/.test(url.pathname)) return;
+    const onProduct = /^\/p\//.test(url.pathname);
+    if (item) url.pathname = `/p/${item.handle ?? item.key}`;
+    else if (onProduct) url.pathname = '/';
+    else return;
+    window.history.replaceState(null, '', url.toString());
+  };
 
   const add = (item: StoreItem, choices: string[] = [], buyerNote = '') => {
     const key = lineKey({ product: item.key, choices, note: buyerNote.trim() });
