@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { CONTINENTS, WORLD, WORLD_BY_CODE } from '../countries';
-import { CARRIERS, CONTINENT_LIST, newOptionId, SUGGESTED_NAME, type Carrier, type ShipFrom, type Shipping, type ShippingOption } from '../shipping';
+import { CARRIERS, CONTINENT_LIST, newOptionId, ratesText, SUGGESTED_NAME, type Carrier, type RateBand, type ShipFrom, type Shipping, type ShippingOption } from '../shipping';
 import { useStore } from '../store';
 import { ParcelPicker } from './ParcelPicker';
 
@@ -28,21 +28,27 @@ export function ShippingSettings() {
     setDraft(d => ({ ...d, options: d.options.map(o => (o.id === id ? { ...o, ...patch } : o)) }));
     setError('');
   };
-  const addOption = (carrier: Carrier) => {
+  const addOption = (carrier: Carrier, agent = false) => {
     const international = carrier !== 'local';
     setDraft(d => ({
       ...d,
       options: [...d.options, {
-        id: newOptionId(), carrier, name: SUGGESTED_NAME[carrier], price: 0,
+        id: newOptionId(), carrier, name: agent ? 'DHL Express (through my agent)' : SUGGESTED_NAME[carrier], price: 0,
         days: international ? '3-5 working days' : '1-3 days',
         zone: international ? 'international' : 'domestic',
         continents: international ? ['EU', 'NA'] : [],
+        // Your agent's rate card: a price for each weight.
+        ...(agent ? { rates: [{ up_to_kg: 0.5, price: 0 }, { up_to_kg: 1, price: 0 }, { up_to_kg: 2, price: 0 }], extra_per_kg: null } : {}),
       }],
     }));
   };
   const removeOption = (id: string) => setDraft(d => ({ ...d, options: d.options.filter(o => o.id !== id) }));
 
   const save = async () => {
+    const byWeight = draft.options.filter(o => o.rates?.length);
+    if (byWeight.length && !draft.parcel) { setError('Set your usual parcel first, so prices by weight work for every product.'); return; }
+    if (byWeight.some(o => o.rates!.some(b => !(b.up_to_kg > 0) || !(b.price > 0)))) { setError("Enter a weight and your agent's price on every line."); return; }
+    if (byWeight.some(o => o.rates!.some((b, i, all) => i > 0 && b.up_to_kg <= all[i - 1].up_to_kg))) { setError('List the weights from lightest to heaviest, each one only once.'); return; }
     const fromFilled = from.address.trim() || from.city.trim() || from.phone.trim();
     if (fromFilled && !from.country) { setError('Choose the country you ship from.'); return; }
     const msg = await saveShipping({ ...draft, from: fromFilled && from.country ? from : draft.from });
@@ -143,14 +149,21 @@ export function ShippingSettings() {
                   <label className="ob-label">Name buyers see
                     <input className="field pickup-input" value={o.name} maxLength={60} onChange={e => setOption(o.id, { name: e.target.value })} />
                   </label>
-                  <label className="ob-label">Your flat rate ({country.sym.trim()})
-                    <input className="field pickup-input" inputMode="decimal" value={o.price ? String(o.price) : ''} placeholder="0 = free"
-                      onChange={e => setOption(o.id, { price: Math.max(0, Number(e.target.value.replace(/[^0-9.]/g, '')) || 0) })} />
-                  </label>
+                  {!o.rates?.length && (
+                    <label className="ob-label">Your flat rate ({country.sym.trim()})
+                      <input className="field pickup-input" inputMode="decimal" value={o.price ? String(o.price) : ''} placeholder="0 = free"
+                        onChange={e => setOption(o.id, { price: Math.max(0, Number(e.target.value.replace(/[^0-9.]/g, '')) || 0) })} />
+                    </label>
+                  )}
                   <label className="ob-label">Delivery time
                     <input className="field pickup-input" value={o.days} maxLength={40} placeholder="3-5 working days" onChange={e => setOption(o.id, { days: e.target.value })} />
                   </label>
                 </div>
+                <div className="ship-zone" role="radiogroup" aria-label={`How ${o.name || 'this option'} is priced`}>
+                  <label><input type="radio" checked={!o.rates?.length} onChange={() => setOption(o.id, { rates: undefined, extra_per_kg: undefined })} /> One price</label>
+                  <label><input type="radio" checked={!!o.rates?.length} onChange={() => setOption(o.id, { rates: o.rates?.length ? o.rates : [{ up_to_kg: 1, price: o.price }], extra_per_kg: null })} /> By weight (my agent's rates)</label>
+                </div>
+                {!!o.rates?.length && <WeightRates option={o} sym={country.sym.trim()} onChange={patch => setOption(o.id, patch)} />}
                 <div className="ship-zone" role="radiogroup" aria-label={`Where ${o.name || 'this option'} delivers`}>
                   <label><input type="radio" checked={o.zone === 'domestic'} onChange={() => setOption(o.id, { zone: 'domestic', continents: [] })} /> Within {homeName}</label>
                   <label><input type="radio" checked={o.zone === 'international'} onChange={() => setOption(o.id, { zone: 'international', continents: o.continents.length ? o.continents : ['EU', 'NA'] })} /> Abroad</label>
@@ -167,13 +180,16 @@ export function ShippingSettings() {
                   </div>
                 )}
                 <div className="ship-opt-foot">
-                  <span>Buyers pay {o.price ? fmt(o.price) : 'nothing'} for delivery</span>
+                  <span>{o.rates?.length ? `Buyers pay by the weight of their order: ${ratesText(o, fmt)}` : `Buyers pay ${o.price ? fmt(o.price) : 'nothing'} for delivery`}</span>
                   <button type="button" className="ship-remove" onClick={() => removeOption(o.id)}>Remove</button>
                 </div>
               </div>
             ))}
             <div className="ship-add" role="group" aria-label="Add a delivery option">
               <span>Add:</span>
+              <button type="button" className="ship-chip ship-add-btn" disabled={draft.options.length >= 20} onClick={() => addOption('dhl', true)}>
+                + My shipping agent's rates
+              </button>
               {(['dhl', 'fedex', 'ups', 'aramex', 'local', 'other'] as Carrier[]).map(c => (
                 <button key={c} type="button" className="ship-chip ship-add-btn" disabled={draft.options.length >= 20} onClick={() => addOption(c)}>
                   + {c === 'local' ? 'Local courier' : CARRIERS[c]}
@@ -191,5 +207,37 @@ export function ShippingSettings() {
         </div>
       )}
     </section>
+  );
+}
+
+/** An agent's rate card: the price for orders up to each weight, then an optional price per extra kg. */
+function WeightRates({ option, sym, onChange }: { option: ShippingOption; sym: string; onChange: (p: Partial<ShippingOption>) => void }) {
+  const rates = option.rates ?? [];
+  const num = (v: string) => Math.max(0, Number(v.replace(/[^0-9.]/g, '')) || 0);
+  const setBand = (i: number, patch: Partial<RateBand>) => onChange({ rates: rates.map((b, j) => (j === i ? { ...b, ...patch } : b)) });
+  const last = rates[rates.length - 1];
+  return (
+    <div className="ship-rates" role="group" aria-label="Prices by weight">
+      <p className="pickup-sub">Copy your agent's prices. We add up the weight of each order (from your products' parcels) and charge the matching price.</p>
+      {rates.map((b, i) => (
+        <div key={i} className="ship-rate">
+          <label className="ob-label">Up to (kg)
+            <input className="field pickup-input" inputMode="decimal" value={b.up_to_kg || ''} onChange={e => setBand(i, { up_to_kg: num(e.target.value) })} />
+          </label>
+          <label className="ob-label">Price ({sym})
+            <input className="field pickup-input" inputMode="decimal" value={b.price || ''} onChange={e => setBand(i, { price: num(e.target.value) })} />
+          </label>
+          <button type="button" className="ship-remove" disabled={rates.length <= 1} aria-label={`Remove up to ${b.up_to_kg} kg`} onClick={() => onChange({ rates: rates.filter((_, j) => j !== i) })}>Remove</button>
+        </div>
+      ))}
+      <button type="button" className="link-btn" disabled={rates.length >= 20}
+        onClick={() => onChange({ rates: [...rates, { up_to_kg: last ? Math.round((last.up_to_kg + (last.up_to_kg < 1 ? 0.5 : 1)) * 10) / 10 : 1, price: 0 }] })}>
+        + Add a weight
+      </button>
+      <label className="ob-label ship-rate-extra">Heavier than {last?.up_to_kg || '…'} kg: extra per kg ({sym}) <span className="pe-opt">(empty = I don't take heavier orders)</span>
+        <input className="field pickup-input" inputMode="decimal" value={option.extra_per_kg != null ? String(option.extra_per_kg) : ''}
+          onChange={e => onChange({ extra_per_kg: e.target.value.trim() === '' ? null : num(e.target.value) })} />
+      </label>
+    </div>
   );
 }

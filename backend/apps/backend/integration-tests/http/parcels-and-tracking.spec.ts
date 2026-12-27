@@ -78,5 +78,51 @@ medusaIntegrationTestRunner({
       expect(gig.tracking).toMatchObject({ carrier_name: "GIG Logistics", number: "GIG123", url: "https://giglogistics.test/t/GIG123" })
       expect((await api.post(`/sellers/me/orders/${o.id}/tracking`, { tracking: null }, { headers })).data.order.tracking).toBeNull()
     })
+
+    it("delivery priced by the seller's agent's rates uses the weight of the bag", async () => {
+      const headers = await seller("agent@example.com", "Kente Corner")
+      const heavy = (await api.post("/sellers/me/products", { title: "Kente cloth", price: 400, stock: 10 }, { headers })).data.product
+      await api.post(`/sellers/me/products/${heavy.id}`, { parcel: { weight_kg: 1.5, length_cm: 40, width_cm: 30, height_cm: 10 } }, { headers })
+      const light = (await api.post("/sellers/me/products", { title: "Kente stole", price: 100, stock: 10 }, { headers })).data.product
+      const agent = {
+        id: "agent", carrier: "dhl", name: "DHL (my agent)", price: 0, days: "2-4 days", zone: "domestic", continents: [],
+        rates: [{ up_to_kg: 1, price: 50 }, { up_to_kg: 2, price: 80 }], extra_per_kg: 30,
+      }
+      // Prices by weight need the shop's usual parcel, and weights in order.
+      expect((await err(api.post("/sellers/me", { shipping: { from: null, options: [agent] } }, { headers }))).status).toBe(400)
+      const backwards = { ...agent, rates: [{ up_to_kg: 2, price: 80 }, { up_to_kg: 1, price: 50 }] }
+      expect((await err(api.post("/sellers/me", { shipping: { from: null, options: [backwards], parcel: SMALL } }, { headers }))).status).toBe(400)
+      const saved = (await api.post("/sellers/me", { shipping: { from: null, options: [agent], parcel: SMALL } }, { headers })).data.seller.shipping
+      expect(saved.options[0]).toMatchObject({ rates: agent.rates, extra_per_kg: 30 })
+
+      const key = await getContainer().resolve(Modules.API_KEY).createApiKeys({ title: "t", type: "publishable", created_by: "t" })
+      const store = { headers: { "x-publishable-api-key": key.token } }
+      expect((await api.get("/store/sellers/kentecorner", store)).data.store.shipping.parcel_kg).toBe(0.5)
+      const checkout = (items: { product_id: string; quantity: number }[]) =>
+        api.post(
+          "/store/sellers/kentecorner/checkout",
+          {
+            email: "buyer@example.com", name: "Ama Owusu", phone: "+233 24 123 4567", fulfillment: "delivery",
+            address: "12 Oxford Street", city: "Osu, Accra", country: "GH", marketing_opt_in: false,
+            return_url: "https://kentecorner.aquenora.test/", shipping_option_id: "agent", items,
+          },
+          store
+        )
+
+      // 1.5 kg + 0.5 kg (the shop's usual parcel) = 2 kg: the "up to 2 kg" price.
+      expect((await checkout([{ product_id: heavy.id, quantity: 1 }, { product_id: light.id, quantity: 1 }])).data.amount).toBe(400 + 100 + 80)
+      // 0.5 kg: the lightest price.
+      expect((await checkout([{ product_id: light.id, quantity: 1 }])).data.amount).toBe(100 + 50)
+      // 3 kg: 80, plus 30 for the extra kg.
+      expect((await checkout([{ product_id: heavy.id, quantity: 2 }])).data.amount).toBe(800 + 80 + 30)
+      const [o] = (await api.get("/sellers/me/orders", { headers })).data.orders
+      expect(o.shipping).toMatchObject({ name: "DHL (my agent)", price: 110, weight_kg: 3 })
+
+      // Without a price per extra kg, heavier bags can't use it.
+      await api.post("/sellers/me", { shipping: { from: null, options: [{ ...agent, extra_per_kg: null }], parcel: SMALL } }, { headers })
+      const tooHeavy = await err(checkout([{ product_id: heavy.id, quantity: 2 }]))
+      expect(tooHeavy.status).toBe(400)
+      expect(tooHeavy.data.message).toContain("too heavy")
+    })
   },
 })

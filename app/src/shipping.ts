@@ -25,7 +25,14 @@ export interface ShippingOption {
   days: string;
   zone: 'domestic' | 'international';
   continents: Continent[];
+  /** Priced by weight (the seller's own courier or agent's rates): price for bags up to each weight. */
+  rates?: RateBand[];
+  /** Heavier than the last weight: this much more per extra kg. null = not offered for heavier bags. */
+  extra_per_kg?: number | null;
 }
+
+/** One line of an agent's rate card. */
+export interface RateBand { up_to_kg: number; price: number }
 
 export interface ShipFrom {
   name: string;
@@ -193,6 +200,7 @@ export function normalizeShipping(raw: unknown): Shipping {
       days: str(o.days, 40),
       zone: o.zone === 'domestic' ? 'domestic' : 'international',
       continents,
+      ...normalizeRates(o.rates, o.extra_per_kg),
     }];
   });
   const excluded = (Array.isArray(r.excluded) ? r.excluded : []).filter((c): c is string => typeof c === 'string' && WORLD_BY_CODE.has(c));
@@ -223,4 +231,47 @@ export function cutoffText(cutoff: string, now: string): { sameDay: boolean; tex
     return { sameDay: true, text: `Order by ${at} for same-day (${h ? `${h}h ` : ''}${m}m left)` };
   }
   return { sameDay: false, text: `Same-day orders close at ${at}. Orders now are prepared tomorrow.` };
+}
+
+function normalizeRates(raw: unknown, extra: unknown): Pick<ShippingOption, 'rates' | 'extra_per_kg'> {
+  const rates = (Array.isArray(raw) ? raw : [])
+    .map(b => ({ up_to_kg: Number(b?.up_to_kg), price: Number(b?.price) }))
+    .filter(b => b.up_to_kg > 0 && b.up_to_kg <= 300 && b.price >= 0)
+    .sort((a, b) => a.up_to_kg - b.up_to_kg)
+    .filter((b, i, all) => i === 0 || b.up_to_kg > all[i - 1].up_to_kg);
+  if (!rates.length) return {};
+  const e = Number(extra);
+  return { rates, extra_per_kg: extra != null && Number.isFinite(e) && e >= 0 ? e : null };
+}
+
+/** What an option costs for a bag weighing `kg` (same rule as the backend). null = too heavy for it. */
+export function optionPrice(o: ShippingOption, kg: number): number | null {
+  if (!o.rates?.length) return o.price;
+  const band = o.rates.find(b => kg <= b.up_to_kg + 1e-9);
+  if (band) return band.price;
+  if (o.extra_per_kg == null) return null;
+  const last = o.rates[o.rates.length - 1];
+  return last.price + Math.ceil(kg - last.up_to_kg - 1e-9) * o.extra_per_kg;
+}
+
+/** Total weight of a bag: each item's own parcel weight, or the shop's usual one. Downloads weigh nothing. */
+export function bagWeight(items: { qty: number; weightKg: number | null; digital?: boolean }[], usual: number | null): number {
+  const kg = items.reduce((a, i) => a + (i.digital ? 0 : i.qty * (i.weightKg ?? usual ?? 0)), 0);
+  return Math.round(kg * 1000) / 1000;
+}
+
+/** Delivery options for a buyer in `country`, priced for a bag weighing `kg`. */
+export function pricedOptionsFor(shipping: Shipping, home: string | null, country: string, kg: number): ShippingOption[] {
+  return optionsFor(shipping, home, country).flatMap(o => {
+    const price = optionPrice(o, kg);
+    return price == null ? [] : [{ ...o, price }];
+  });
+}
+
+/** "Up to 1 kg ₦25,000 · up to 2 kg ₦38,000 · then ₦12,000 per kg" */
+export function ratesText(o: ShippingOption, fmt: (n: number) => string): string {
+  if (!o.rates?.length) return fmt(o.price);
+  const parts = o.rates.map(b => `up to ${b.up_to_kg} kg ${fmt(b.price)}`);
+  if (o.extra_per_kg != null) parts.push(`then ${fmt(o.extra_per_kg)} per extra kg`);
+  return parts.join(' · ');
 }

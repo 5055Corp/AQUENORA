@@ -135,11 +135,18 @@ export function toSellerOrder(raw: unknown) {
 }
 
 function shippingOf(meta: Record<string, unknown> | null) {
-  const s = meta?.shipping as { carrier?: unknown; name?: unknown; price?: unknown; days?: unknown } | undefined
+  const s = meta?.shipping as { carrier?: unknown; name?: unknown; price?: unknown; days?: unknown; weight_kg?: unknown } | undefined
   if (!s || typeof s !== "object" || typeof s.name !== "string") {
     return null
   }
-  return { carrier: String(s.carrier ?? "other"), name: s.name, price: Number(s.price) || 0, days: typeof s.days === "string" ? s.days : "" }
+  return {
+    carrier: String(s.carrier ?? "other"),
+    name: s.name,
+    price: Number(s.price) || 0,
+    days: typeof s.days === "string" ? s.days : "",
+    // The bag's weight at checkout (products' parcels), for booking the courier.
+    weight_kg: Number(s.weight_kg) > 0 ? Number(s.weight_kg) : null,
+  }
 }
 
 type RawProduct = {

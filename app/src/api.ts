@@ -251,7 +251,7 @@ export interface Payout {
 export interface Bank { name: string; code: string }
 
 /** The delivery option a buyer chose (price in the seller's currency). */
-export interface OrderShipping { carrier: string; name: string; price: number; days: string }
+export interface OrderShipping { carrier: string; name: string; price: number; days: string; /** The bag's weight at checkout. */ weight_kg?: number | null }
 export interface OrderAddress { address: string; city: string; region: string; postal_code: string; country: string }
 
 /** A digital product's downloads (the seller's view): private files and/or a link. */
@@ -521,7 +521,7 @@ export function sellerIdFromToken(token: string): string {
 const PUBLISHABLE_KEY: string = import.meta.env.VITE_MEDUSA_PUBLISHABLE_KEY ?? '';
 
 export interface PublicStore {
-  store: Pick<ApiSeller, 'id' | 'name' | 'handle' | 'category' | 'country_code' | 'city' | 'size_guide' | 'returns_policy' | 'currency_code' | 'sells_abroad' | 'theme' | 'accent' | 'font' | 'announcement' | 'design' | 'collections'> & { show_badge?: boolean; pickup?: unknown; accepts_payments?: boolean; pay_direct?: boolean; service_fee_percent?: number; verified?: boolean; top_seller?: boolean; bookings?: boolean; rating?: { average: number; count: number }; shipping?: { ships_from: string | null; options: unknown[]; excluded?: string[]; cutoff?: string | null } };
+  store: Pick<ApiSeller, 'id' | 'name' | 'handle' | 'category' | 'country_code' | 'city' | 'size_guide' | 'returns_policy' | 'currency_code' | 'sells_abroad' | 'theme' | 'accent' | 'font' | 'announcement' | 'design' | 'collections'> & { show_badge?: boolean; pickup?: unknown; accepts_payments?: boolean; pay_direct?: boolean; service_fee_percent?: number; verified?: boolean; top_seller?: boolean; bookings?: boolean; rating?: { average: number; count: number }; shipping?: { ships_from: string | null; options: unknown[]; excluded?: string[]; cutoff?: string | null; parcel_kg?: number | null } };
   products: ApiProduct[];
 }
 

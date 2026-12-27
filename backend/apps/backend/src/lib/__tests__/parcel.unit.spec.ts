@@ -1,5 +1,5 @@
 import { ParcelSchema, readParcel, readTracking, TrackingSchema, trackingLink } from "../parcel"
-import { ShippingSchema } from "../../modules/seller/shipping"
+import { bagWeight, optionPrice, ShippingSchema } from "../../modules/seller/shipping"
 import { optionMetadata } from "../product-options"
 
 describe("parcels", () => {
@@ -67,5 +67,31 @@ describe("waybills", () => {
     })
     expect(readTracking({ tracking: { carrier: "pigeon", number: "1" } })).toBeNull()
     expect(readTracking(null)).toBeNull()
+  })
+})
+
+describe("prices by weight", () => {
+  const base = { id: "a", carrier: "dhl" as const, name: "DHL (agent)", price: 0, days: "", zone: "domestic" as const, continents: [] }
+  const agent = { ...base, rates: [{ up_to_kg: 0.5, price: 20000 }, { up_to_kg: 1, price: 25000 }, { up_to_kg: 2, price: 38000 }], extra_per_kg: 12000 }
+
+  it("charges the price for the first weight the bag fits under", () => {
+    expect(optionPrice(agent, 0.3)).toBe(20000)
+    expect(optionPrice(agent, 0.5)).toBe(20000)
+    expect(optionPrice(agent, 0.51)).toBe(25000)
+    expect(optionPrice(agent, 2)).toBe(38000)
+  })
+
+  it("adds the price per extra kg (or part of one) above the last weight", () => {
+    expect(optionPrice(agent, 2.2)).toBe(50000)
+    expect(optionPrice(agent, 4)).toBe(62000)
+    expect(optionPrice({ ...agent, extra_per_kg: null }, 2.2)).toBeNull()
+  })
+
+  it("keeps flat prices as they are", () => {
+    expect(optionPrice({ ...base, price: 3500 }, 9)).toBe(3500)
+  })
+
+  it("weighs a bag with each product's weight or the shop's usual one", () => {
+    expect(bagWeight([{ quantity: 2, weight_kg: 1.2 }, { quantity: 1, weight_kg: null }, { quantity: 3, weight_kg: null, digital: true }], 0.5)).toBe(2.9)
   })
 })

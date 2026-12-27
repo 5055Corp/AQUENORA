@@ -624,6 +624,10 @@ button:disabled { cursor: default; }
 .sheet-small { font-size: 11px; color: #777; }
 .ship-form-btn { background: #fff; border: 2px solid var(--field); color: var(--ink); border-radius: 10px; font-weight: 700; cursor: pointer; }
 .order-ship { font-size: 13px; color: var(--muted-2); }
+.ship-rates { display: grid; gap: 8px; margin: 8px 0; }
+.ship-rate { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 8px; align-items: end; }
+.ship-rate-extra { margin-top: 4px; }
+.ship-rates { min-width: 0; } .ship-rate input, .ship-rate-extra input { width: 100%; min-width: 0; box-sizing: border-box; }
 .order-track { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 10px; font-size: 13px; color: var(--muted-2); }
 .order-track b { color: var(--ink); letter-spacing: 0.02em; }
 .order-track a { font-weight: 700; color: var(--ink); }

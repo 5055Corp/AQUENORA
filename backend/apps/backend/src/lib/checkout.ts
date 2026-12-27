@@ -34,7 +34,8 @@ import {
 } from "./paystack"
 import { resolvePlan } from "./plans"
 import { WORLD_BY_CODE } from "./countries"
-import { homeCountry, optionsFor, type Shipping } from "../modules/seller/shipping"
+import { bagWeight, homeCountry, optionsFor, pricedOptionsFor, type Shipping } from "../modules/seller/shipping"
+import { readParcel } from "./parcel"
 import { availableStock, digitalOf, madeToOrderDays, notePrompt, priceWithChoices } from "./product-options"
 import { renderOrderConfirmation, ordersFrom } from "./order-email"
 import { trackToken, trackUrl } from "./order-tracking"
@@ -72,7 +73,7 @@ type CheckoutData = {
   region?: string
   postal_code?: string
   country?: string
-  shipping?: { id: string; carrier: string; name: string; price: number; days: string }
+  shipping?: { id: string; carrier: string; name: string; price: number; days: string; weight_kg?: number }
   display_currency?: string
   marketing_opt_in: boolean
   /** A discount code used: money off the items (the amount already takes it off). */
@@ -239,7 +240,7 @@ export async function startCheckout(container: MedusaContainer, handle: string, 
   if (itemsPaid <= 0) {
     throw new MedusaError(MedusaError.Types.INVALID_DATA, "This code can't make your order free. Please contact the shop.")
   }
-  const shipping = fulfillment === "delivery" ? chooseShipping(seller, body) : undefined
+  const shipping = fulfillment === "delivery" ? chooseShipping(seller, body, items) : undefined
   // The buyer pays for the items (after any discount), delivery, and AQUENORA's service fee on top.
   // The fee is on the items only (never delivery), so the shop gets its full price.
   // Paying the seller directly: AQUENORA takes no fee (the money never passes through us).
@@ -434,7 +435,7 @@ export async function previewBagDiscount(container: MedusaContainer, handle: str
  * The delivery option for this buyer's country. A shop with no delivery options arranges
  * delivery with the buyer in its own country only.
  */
-function chooseShipping(seller: CheckoutSeller, body: CheckoutBody): CheckoutData["shipping"] {
+function chooseShipping(seller: CheckoutSeller, body: CheckoutBody, items: CheckoutData["items"]): CheckoutData["shipping"] {
   const country = body.country!
   const where = WORLD_BY_CODE.get(country)
   if (!where) {
@@ -445,18 +446,35 @@ function chooseShipping(seller: CheckoutSeller, body: CheckoutBody): CheckoutDat
     const homeName = home ? WORLD_BY_CODE.get(home)?.name : null
     throw new MedusaError(MedusaError.Types.NOT_ALLOWED, homeName ? `This shop only delivers within ${homeName}.` : "This shop doesn't deliver abroad.")
   }
-  const options = optionsFor(seller, country)
   if (!(seller.shipping?.options ?? []).length && country === home) {
     return undefined
   }
-  if (!options.length) {
+  if (!optionsFor(seller, country).length) {
     throw new MedusaError(MedusaError.Types.NOT_ALLOWED, `This shop doesn't deliver to ${where.name} yet.`)
+  }
+  // Prices by weight (the seller's own agent's rates) use the bag's weight, worked out here, never sent by the buyer.
+  const kg = weighBag(seller, items)
+  const options = pricedOptionsFor(seller, country, kg)
+  if (!options.length) {
+    throw new MedusaError(MedusaError.Types.NOT_ALLOWED, `This order is too heavy for the shop's delivery to ${where.name}. Contact the shop, or order fewer items.`)
   }
   const chosen = options.find((o) => o.id === body.shipping_option_id)
   if (!chosen) {
     throw new MedusaError(MedusaError.Types.INVALID_DATA, "Choose a delivery option.")
   }
-  return { id: chosen.id, carrier: chosen.carrier, name: chosen.name, price: chosen.price, days: chosen.days }
+  return { id: chosen.id, carrier: chosen.carrier, name: chosen.name, price: chosen.price, days: chosen.days, ...(kg > 0 ? { weight_kg: kg } : {}) }
+}
+
+/** The bag's weight: each product's own parcel weight, or the shop's usual parcel. */
+function weighBag(seller: CheckoutSeller, items: CheckoutData["items"]): number {
+  const meta = new Map((seller.products ?? []).filter(Boolean).map((p) => {
+    const raw = p as unknown as { id: string; metadata?: Record<string, unknown> | null }
+    return [raw.id, raw.metadata ?? null]
+  }))
+  return bagWeight(
+    items.map((i) => ({ quantity: i.quantity, digital: i.digital, weight_kg: readParcel(meta.get(i.product_id)?.parcel)?.weight_kg ?? null })),
+    seller.shipping?.parcel?.weight_kg ?? null
+  )
 }
 
 export type ConfirmResult =
