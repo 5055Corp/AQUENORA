@@ -85,3 +85,15 @@ Live updates only carry screens, text, styles and pictures. A new **native** fea
 permission or capability) still needs an App Store update: build it with `npm run ios:build`, upload
 it, and set the second argument of `scripts/live-bundle.mjs` in the `Dockerfile` (`min_native`, now
 `1.2`) to the new version, so older App Store versions don't download screens they can't run.
+
+## Make a post (needs version 1.4)
+
+"Make a post" (Products and Business → Services) shares a picture through the share sheet. In the
+iPhone app that needs the Filesystem plugin (`@capacitor/filesystem`) and the
+`NSPhotoLibraryAddUsageDescription` line in `Info.plist` (so "Save image" is allowed). Both are
+native, so they only reach phones in a new App Store build: `npm install`, `npm run ios:build`,
+raise **Version** to 1.4, Archive and upload as above.
+
+Older versions get the new screens by live update but hide the button (`canSharePictures()` in
+`src/native.ts`), so nobody sees a button that can't work. After 1.4, changes to the post looks and
+captions reach phones by live update.

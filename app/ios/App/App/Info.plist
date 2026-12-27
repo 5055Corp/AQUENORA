@@ -59,6 +59,8 @@
 	<string>AQUENORA uses your camera so you can take photos of your products, logo and store banner.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>AQUENORA uses your photo library so you can choose photos of your products, logo and store banner.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>AQUENORA saves the posts you make for your products and services to your photos.</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>UISupportedInterfaceOrientations~ipad</key>

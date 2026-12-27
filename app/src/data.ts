@@ -177,6 +177,8 @@ export const NAV: { key: Tab; label: string; short: string; phone?: boolean }[] 
 export interface Product {
   /** Set for products saved in the backend. */
   id?: string;
+  /** Its page on the store: <shop>.aquenora.com/p/<handle>. */
+  handle?: string;
   name: string;
   price: number;
   stock: number;
