@@ -52,7 +52,7 @@ import { fromPrice, photosFor, pickedFromLabels, priceFor, stockFor, variesInPri
 import { TAGLINE } from '../brand';
 import { Logo, Mark } from '../components/Logo';
 import { DAY_NAMES, DAYS, hoursText, is24h, isOpenNow, normalizePickup, shopNow, type Pickup } from '../pickup';
-import { cutoffText, homeCountry, normalizeShipping, optionsFor, type Shipping } from '../shipping';
+import { bagWeight, cutoffText, homeCountry, normalizeShipping, optionsFor, pricedOptionsFor, type Shipping } from '../shipping';
 import { WORLD, WORLD_BY_CODE } from '../countries';
 import { placeText } from '../cities';
 import { isSizeOption, normalizeSizeGuide, type SizeGuide } from '../sizeGuide';
@@ -84,6 +84,8 @@ export interface StoreData {
   /** Delivery options (DHL, local courier...) and the country the shop ships from. */
   shipping: Shipping;
   shipsFrom: string | null;
+  /** The shop's usual parcel weight, for products without their own (prices by weight). */
+  usualKg?: number | null;
   /** Service provider taking bookings: the store shows "Book an appointment". */
   bookings: boolean;
   /** Star rating from customer reviews (count 0 = none yet). */
@@ -128,7 +130,7 @@ function demoStore(): StoreData {
     name,
     country: s.country,
     design: normalizeDesign(s.design, designFromLegacy({ theme: s.theme, accent: s.accent, font: s.font, announce: s.announce, country: country.id === 'DI' ? 'Africa' : country.name })),
-    items: demoProducts(s, usdConverter(country.rate)).map((p, i) => ({ key: `demo-${i}`, name: p.name, price: p.price, stock: p.digital ? 9999 : p.stock, digital: p.digital ? { files: p.digital.files.map(f => ({ name: f.name, size: f.size, mime: f.mime })), has_link: !!p.digital.link } : null, images: p.images ?? [], description: p.description ?? null, options: p.options ?? null, madeToOrderDays: p.madeToOrderDays ?? null, notePrompt: p.notePrompt ?? null, collections: p.collections ?? [] })),
+    items: demoProducts(s, usdConverter(country.rate)).map((p, i) => ({ key: `demo-${i}`, name: p.name, price: p.price, stock: p.digital ? 9999 : p.stock, digital: p.digital ? { files: p.digital.files.map(f => ({ name: f.name, size: f.size, mime: f.mime })), has_link: !!p.digital.link } : null, images: p.images ?? [], description: p.description ?? null, options: p.options ?? null, madeToOrderDays: p.madeToOrderDays ?? null, notePrompt: p.notePrompt ?? null, collections: p.collections ?? [], weightKg: p.parcel?.weight_kg ?? null })),
     sellsAbroad: s.intl,
     showBadge: true,
     pickup: offered(s.pickup),
@@ -140,6 +142,7 @@ function demoStore(): StoreData {
     collections: s.collections ?? [],
     shipping: normalizeShipping(s.shipping),
     shipsFrom: homeCountry(s.country, normalizeShipping(s.shipping)),
+    usualKg: normalizeShipping(s.shipping).parcel?.weight_kg ?? null,
     bookings: !!s.bookings?.enabled,
     rating: { average: summarize(DEMO_REVIEWS).average, count: DEMO_REVIEWS.length },
     location: s.city ? placeText(s.city, country.id === 'DI' ? '' : country.name) : '',
@@ -178,7 +181,7 @@ export async function liveStore(handle: string): Promise<StoreData> {
     ),
     // Digital downloads never run out.
     // In the iPhone app, digital downloads aren't shown (Apple's in-app purchase rules); the web shop sells them.
-    items: products.filter(p => !(IOS_APP && p.digital)).map(p => ({ key: p.id, handle: p.handle, name: p.title, price: p.price, stock: p.digital ? 9999 : p.stock, digital: p.digital && 'has_link' in p.digital ? p.digital : null, images: p.images ?? [], description: p.description ?? null, options: p.options ?? null, madeToOrderDays: p.made_to_order_days ?? null, notePrompt: p.note_prompt ?? null, collections: p.collections ?? [] })),
+    items: products.filter(p => !(IOS_APP && p.digital)).map(p => ({ key: p.id, handle: p.handle, name: p.title, price: p.price, stock: p.digital ? 9999 : p.stock, digital: p.digital && 'has_link' in p.digital ? p.digital : null, images: p.images ?? [], description: p.description ?? null, options: p.options ?? null, madeToOrderDays: p.made_to_order_days ?? null, notePrompt: p.note_prompt ?? null, collections: p.collections ?? [], weightKg: p.parcel?.weight_kg ?? null })),
     sellsAbroad: store.sells_abroad,
     showBadge: store.show_badge !== false,
     pickup: offered(store.pickup),
@@ -195,6 +198,7 @@ export async function liveStore(handle: string): Promise<StoreData> {
     collections: store.collections ?? [],
     shipping: normalizeShipping({ from: null, options: store.shipping?.options ?? [], excluded: store.shipping?.excluded ?? [], cutoff: store.shipping?.cutoff ?? null }),
     shipsFrom: store.shipping?.ships_from ?? (store.country_code === 'DI' ? null : store.country_code),
+    usualKg: typeof store.shipping?.parcel_kg === 'number' ? store.shipping.parcel_kg : null,
   };
 }
 
@@ -676,7 +680,9 @@ export function Store({ data, embedded }: { data: StoreData; embedded?: Embedded
   const abroad = !!buyer.country && buyer.country !== data.shipsFrom;
   // Same-day cut-off (food shops): how long is left today, by the shop's clock.
   const cutoff = data.shipping.cutoff ? cutoffText(data.shipping.cutoff, shopNow(data.country).time) : null;
-  const shipOptions = delivering && buyer.country ? optionsFor(data.shipping, data.shipsFrom, buyer.country) : [];
+  // Prices by weight (the shop's own agent's rates) use the bag's weight; the server checks it the same way.
+  const bagKg = bagWeight(lines.map(l => ({ qty: l.qty, weightKg: l.item.weightKg ?? null, digital: !!l.digital })), data.usualKg ?? null);
+  const shipOptions = delivering && buyer.country ? pricedOptionsFor(data.shipping, data.shipsFrom, buyer.country, bagKg) : [];
   const arranged = delivering && !abroad && data.shipping.options.length === 0;
   const blocked = delivering && !!buyer.country && (abroad && !data.sellsAbroad ? 'abroad-off' : !arranged && shipOptions.length === 0 ? 'no-option' : '');
   const chosen = shipOptions.find(o => o.id === shipId) ?? (shipOptions.length === 1 ? shipOptions[0] : undefined);
@@ -1089,7 +1095,7 @@ export function Store({ data, embedded }: { data: StoreData; embedded?: Embedded
                         onChange={v => editBuyer({ postalCode: v })} />
                     </div>
                     {blocked === 'abroad-off' && <div className="sp-pay-error" role="alert">This shop only delivers within {WORLD_BY_CODE.get(data.shipsFrom ?? '')?.name ?? 'its own country'}.</div>}
-                    {blocked === 'no-option' && <div className="sp-pay-error" role="alert">This shop doesn't deliver to {countryLabel} yet. Message the shop to ask.</div>}
+                    {blocked === 'no-option' && <div className="sp-pay-error" role="alert">{optionsFor(data.shipping, data.shipsFrom, buyer.country).length ? `This order is too heavy for the shop's delivery to ${countryLabel}. Message the shop to ask.` : `This shop doesn't deliver to ${countryLabel} yet. Message the shop to ask.`}</div>}
                     {shipOptions.length > 0 && (
                       <fieldset className="sp-ful">
                         <legend>Delivery to {countryLabel}</legend>

@@ -20,6 +20,8 @@ export interface StoreItem {
   notePrompt?: string | null;
   /** Ids of the store's collections this product is in. */
   collections?: string[];
+  /** Packed weight, for delivery prices by weight (null = the shop's usual parcel). */
+  weightKg?: number | null;
   /** A digital download: file names and sizes (the files come after paying). */
   digital?: { files: { name: string; size: number; mime: string }[]; has_link: boolean } | null;
 }

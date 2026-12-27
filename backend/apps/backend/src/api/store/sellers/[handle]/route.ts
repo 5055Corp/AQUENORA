@@ -102,6 +102,8 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
         options: shipping?.options ?? [],
         excluded: shipping?.excluded ?? [],
         cutoff: shipping?.cutoff ?? null,
+        // The shop's usual parcel weight, for products without their own (prices by weight).
+        parcel_kg: shipping?.parcel?.weight_kg ?? null,
       },
       accepts_payments: paymentsBlocker({ country_code: store.country_code, paystack_subaccount_code, verification_status }) === null || !!payDirect,
       // Outside the payout countries: buyers pay the shop directly (details are shown after the order is placed).

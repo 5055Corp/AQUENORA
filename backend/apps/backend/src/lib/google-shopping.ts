@@ -16,7 +16,8 @@ import { acceptsOrders, type DirectPay } from "./checkout"
 import { WORLD_BY_CODE } from "./countries"
 import { digitalOf, fromPrice, madeToOrderDays, readOptions, totalStock } from "./product-options"
 import { productCategory, guessCategory } from "./categories"
-import { homeCountry, optionsFor, type Shipping } from "../modules/seller/shipping"
+import { homeCountry, pricedOptionsFor, type Shipping } from "../modules/seller/shipping"
+import { readParcel } from "./parcel"
 
 /** Countries outside Africa with many diaspora buyers: shops that sell abroad get shipping prices for these. */
 export const DIASPORA_COUNTRIES = ["GB", "US", "CA", "IE", "DE", "FR", "NL", "IT", "BE", "AE", "AU"] as const
@@ -121,8 +122,8 @@ const clean = (s: string | null | undefined, max: number) =>
 const money = (n: number, currency: string) => `${(Math.round(n * 100) / 100).toFixed(2)} ${currency.toUpperCase()}`
 
 /** The cheapest delivery option to `country`, as a Google shipping price, or null when the shop doesn't deliver there. */
-function shippingTo(seller: FeedSeller, country: string): GoogleShipping | null {
-  const options = optionsFor({ country_code: seller.country_code, shipping: seller.shipping }, country)
+function shippingTo(seller: FeedSeller, country: string, kg: number): GoogleShipping | null {
+  const options = pricedOptionsFor({ country_code: seller.country_code, shipping: seller.shipping }, country, kg)
   if (!options.length) return null
   const cheapest = options.reduce((a, b) => (b.price < a.price ? b : a))
   return { country, service: clean(cheapest.name, 100), price: money(cheapest.price, seller.currency_code) }
@@ -160,9 +161,11 @@ export function toGoogleItem(seller: FeedSeller, p: FeedProduct, storeDomain: st
   const type = subcategory ? `${category} > ${subcategory}` : category
   const google = GOOGLE_CATEGORY[type] ?? GOOGLE_CATEGORY[category]
   const home = homeCountry({ country_code: seller.country_code, shipping: seller.shipping })
+  // One of this product, for delivery prices by weight.
+  const kg = readParcel(p.metadata?.parcel)?.weight_kg ?? seller.shipping?.parcel?.weight_kg ?? 0
   const shipping = [
-    ...(home ? [shippingTo(seller, home)] : []),
-    ...(seller.sells_abroad ? DIASPORA_COUNTRIES.filter((c) => c !== home).map((c) => shippingTo(seller, c)) : []),
+    ...(home ? [shippingTo(seller, home, kg)] : []),
+    ...(seller.sells_abroad ? DIASPORA_COUNTRIES.filter((c) => c !== home).map((c) => shippingTo(seller, c, kg)) : []),
   ].filter((s): s is GoogleShipping => !!s)
   const title = clean(p.title, 150)
   return {
