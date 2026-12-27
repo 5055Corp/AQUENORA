@@ -5,8 +5,48 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
-    <meta name="description" content="AQUENORA: Illuminating possibilities. Connecting the world." />
-    <title>AQUENORA: Seller</title>
+    <meta name="description" content="Build your online store free and sell across Africa and the world. AQUENORA helps sellers and service providers in Nigeria, Ghana, Kenya, South Africa and the diaspora take orders, bookings and payments." />
+    <title>AQUENORA: Sell online in Africa and worldwide</title>
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="AQUENORA" />
+    <meta property="og:title" content="AQUENORA: Sell online in Africa and worldwide" />
+    <meta property="og:description" content="Your own online store for African sellers, makers and service providers. Take orders, bookings and payments at home and abroad." />
+    <meta property="og:image" content="https://app.aquenora.com/brand/aquenora-logo-horizontal-light.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "Organization",
+            "@id": "https://aquenora.com/#org",
+            "name": "AQUENORA",
+            "url": "https://aquenora.com/",
+            "logo": "https://app.aquenora.com/brand/aquenora-logo-horizontal-light.png",
+            "slogan": "Illuminating possibilities. Connecting the world.",
+            "description": "An online store builder and marketplace for African sellers, service providers and the diaspora.",
+            "areaServed": ["Nigeria", "Ghana", "Kenya", "South Africa", "Worldwide"]
+          },
+          {
+            "@type": "WebSite",
+            "@id": "https://app.aquenora.com/#website",
+            "name": "AQUENORA",
+            "url": "https://app.aquenora.com/",
+            "publisher": { "@id": "https://aquenora.com/#org" }
+          },
+          {
+            "@type": "SoftwareApplication",
+            "name": "AQUENORA",
+            "applicationCategory": "BusinessApplication",
+            "operatingSystem": "Web, iOS",
+            "url": "https://app.aquenora.com/",
+            "description": "Create an online store, sell products and take bookings in Naira, Cedi, Shilling, Rand and more, with buyers worldwide.",
+            "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD", "description": "Free to start" },
+            "publisher": { "@id": "https://aquenora.com/#org" }
+          }
+        ]
+      }
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -16,6 +56,14 @@
   </head>
   <body>
     <div id="root"></div>
+    <noscript>
+      <h1>AQUENORA: sell online in Africa and worldwide</h1>
+      <p>AQUENORA is an online store builder and marketplace for African sellers, makers and service providers.
+        Open your own store at yourshop.aquenora.com, add products or bookable services, and take payments from buyers in
+        Nigeria, Ghana, Kenya, South Africa and around the world. Buyers see prices in their own currency.</p>
+      <p><a href="/help">Help centre</a> · <a href="/support">Support</a> · <a href="/privacy">Privacy</a> · <a href="/seller-agreement">Seller agreement</a></p>
+      <p>Turn on JavaScript to use AQUENORA.</p>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

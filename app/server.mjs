@@ -7,7 +7,8 @@
 //
 // Env: PORT (default 8080), ROOT_DOMAIN (e.g. aquenora.com; leave unset until the domain is live).
 //      VITE_API_URL and VITE_MEDUSA_PUBLISHABLE_KEY (the same public values the app is built with)
-//      let store pages carry link previews (photo, name, price) for WhatsApp, Instagram and others.
+//      let store pages carry link previews (photo, name, price) for WhatsApp, Instagram and others,
+//      and Google details (structured data, robots.txt, sitemap.xml) so shops show up in search.
 
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
@@ -68,7 +69,7 @@ function priceRange(p) {
 }
 
 /** The <head> tags for a store or one of its products. Exported for tests. */
-export function previewTags(data, productSlug, pageUrl) {
+export function previewTags(data, productSlug, pageUrl, canonical) {
   const store = data.store;
   const verified = store.verified ? ' ✓ Verified seller on AQUENORA.' : ' On AQUENORA.';
   const product = productSlug ? data.products.find((p) => p.handle === productSlug || p.id === productSlug) : null;
@@ -88,15 +89,173 @@ export function previewTags(data, productSlug, pageUrl) {
   return [
     `<title>${esc(title)}</title>`,
     `<meta name="description" content="${esc(description)}" />`,
+    canonical ? `<link rel="canonical" href="${esc(canonical)}" />` : '',
     `<meta property="og:type" content="${product ? 'product' : 'website'}" />`,
     `<meta property="og:site_name" content="AQUENORA" />`,
     `<meta property="og:title" content="${esc(title)}" />`,
     `<meta property="og:description" content="${esc(description)}" />`,
-    pageUrl ? `<meta property="og:url" content="${esc(pageUrl)}" />` : '',
+    pageUrl || canonical ? `<meta property="og:url" content="${esc(canonical || pageUrl)}" />` : '',
     image ? `<meta property="og:image" content="${esc(image)}" />` : '',
     `<meta name="twitter:card" content="${image ? 'summary_large_image' : 'summary'}" />`,
   ].filter(Boolean).join('\n    ');
 }
+
+// ---- Google: structured data, robots.txt and sitemaps ----
+// Google reads these to list shops and products with their price, stock and star rating.
+// See https://developers.google.com/search/docs/appearance/structured-data/product
+
+const COUNTRY_NAMES = { NG: 'Nigeria', GH: 'Ghana', KE: 'Kenya', ZA: 'South Africa' };
+const absolute = (u, origin) => { try { return new URL(u, origin + '/').href; } catch { return null; } };
+/** JSON for inside a <script> tag: "</script>" in a product name can't end it early. */
+const ldJson = (obj) => JSON.stringify(obj).replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026');
+const clip = (s, n) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
+
+/** The shop as Google sees it: an online shop, or a local business when it takes bookings. */
+function storeLd(store, origin, products) {
+  const country = store.country_code && store.country_code !== 'DI' ? store.country_code : null;
+  const logo = store.design?.logo ? absolute(store.design.logo, origin) : null;
+  const image = store.design?.banner?.image || products.find((p) => p.images?.[0])?.images[0] || store.design?.logo;
+  const address = store.city || country
+    ? { '@type': 'PostalAddress', ...(store.city ? { addressLocality: store.city } : {}), ...(country ? { addressCountry: country } : {}) }
+    : null;
+  return {
+    '@context': 'https://schema.org',
+    '@type': store.bookings ? 'LocalBusiness' : 'OnlineStore',
+    '@id': `${origin}/#shop`,
+    name: store.name,
+    url: `${origin}/`,
+    ...(store.design?.banner?.headline ? { description: clip(store.design.banner.headline, 300) } : {}),
+    ...(logo ? { logo } : {}),
+    ...(image ? { image: absolute(image, origin) } : {}),
+    ...(address ? { address } : {}),
+    ...(store.category ? { knowsAbout: store.category } : {}),
+    ...(country ? { areaServed: store.sells_abroad ? 'Worldwide' : COUNTRY_NAMES[country] ?? country } : {}),
+  };
+}
+
+/** Whether a product can be bought now, in Google's words. */
+function availability(p) {
+  if (p.digital) return 'https://schema.org/InStock';
+  if (Number(p.stock) > 0) return 'https://schema.org/InStock';
+  if (p.made_to_order_days) return 'https://schema.org/MadeToOrder';
+  return 'https://schema.org/OutOfStock';
+}
+
+/** One product with its price, stock, and the shop's reviews of it. */
+function productLd(store, p, origin, reviews = []) {
+  const cur = String(p.currency_code ?? store.currency_code ?? '').toUpperCase();
+  const [lo, hi] = priceRange(p);
+  const url = `${origin}/p/${p.handle ?? p.id}`;
+  const images = (p.images?.length ? p.images : p.thumbnail ? [p.thumbnail] : []).map((i) => absolute(i, origin)).filter(Boolean);
+  const mine = reviews.filter((r) => r.product_ids?.includes(p.id) && r.rating >= 1 && r.rating <= 5);
+  const seller = { '@type': 'Organization', name: store.name, url: `${origin}/` };
+  const offers = lo === hi
+    ? { '@type': 'Offer', url, price: String(lo), priceCurrency: cur, availability: availability(p), itemCondition: 'https://schema.org/NewCondition', seller }
+    : { '@type': 'AggregateOffer', url, lowPrice: String(lo), highPrice: String(hi), offerCount: p.options.groups[0].choices.length, priceCurrency: cur, availability: availability(p), seller };
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'Product',
+    '@id': `${url}#product`,
+    name: p.title,
+    url,
+    sku: p.id,
+    ...(p.description ? { description: clip(p.description, 5000) } : {}),
+    ...(images.length ? { image: images } : {}),
+    ...(p.category ? { category: p.subcategory ? `${p.category} > ${p.subcategory}` : p.category } : {}),
+    brand: { '@type': 'Brand', name: store.name },
+    offers,
+    ...(mine.length
+      ? {
+          aggregateRating: { '@type': 'AggregateRating', ratingValue: String(Math.round((mine.reduce((a, r) => a + r.rating, 0) / mine.length) * 10) / 10), reviewCount: mine.length, bestRating: '5', worstRating: '1' },
+          review: mine.slice(0, 5).map((r) => ({
+            '@type': 'Review',
+            reviewRating: { '@type': 'Rating', ratingValue: String(r.rating), bestRating: '5', worstRating: '1' },
+            author: { '@type': 'Person', name: clip(r.name || 'A customer', 60) },
+            ...(r.posted_at ? { datePublished: String(r.posted_at).slice(0, 10) } : {}),
+            ...(r.body ? { reviewBody: clip(r.body, 1000) } : {}),
+          })),
+        }
+      : {}),
+  };
+}
+
+/** The <script type="application/ld+json"> tags for a store page or one of its products. Exported for tests. */
+export function structuredData(data, productSlug, origin, reviews = []) {
+  const store = data.store;
+  const products = data.products ?? [];
+  const product = productSlug ? products.find((p) => p.handle === productSlug || p.id === productSlug) : null;
+  const items = product
+    ? [productLd(store, product, origin, reviews), storeLd(store, origin, products)]
+    : [
+        storeLd(store, origin, products),
+        // The shop's products as a list, each linking to its own page (which carries the full details).
+        ...(products.length
+          ? [{ '@context': 'https://schema.org', '@type': 'ItemList', itemListElement: products.slice(0, 100).map((p, i) => ({ '@type': 'ListItem', position: i + 1, url: `${origin}/p/${p.handle ?? p.id}` })) }]
+          : []),
+      ];
+  return items.map((o) => `<script type="application/ld+json">${ldJson(o)}</script>`).join('\n    ');
+}
+
+const xmlEsc = (s) => esc(s).replace(/'/g, '&apos;');
+const day = (d) => { const t = d ? new Date(d) : null; return t && !Number.isNaN(t.getTime()) ? t.toISOString().slice(0, 10) : null; };
+
+/** A shop's sitemap: its home page, booking page and every product page (with photos). Exported for tests. */
+export function shopSitemap(data, origin) {
+  const products = data.products ?? [];
+  const newest = day(products[0]?.created_at);
+  const urls = [
+    `<url><loc>${xmlEsc(origin + '/')}</loc>${newest ? `<lastmod>${newest}</lastmod>` : ''}</url>`,
+    ...(data.store.bookings ? [`<url><loc>${xmlEsc(origin + '/book')}</loc></url>`] : []),
+    ...products.map((p) => {
+      const photos = (p.images ?? []).slice(0, 10).map((i) => absolute(i, origin)).filter(Boolean);
+      const mod = day(p.created_at);
+      return `<url><loc>${xmlEsc(`${origin}/p/${p.handle ?? p.id}`)}</loc>${mod ? `<lastmod>${mod}</lastmod>` : ''}${photos.map((i) => `<image:image><image:loc>${xmlEsc(i)}</image:loc></image:image>`).join('')}</url>`;
+    }),
+  ];
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n${urls.join('\n')}\n</urlset>\n`;
+}
+
+/** AQUENORA's own public pages (the seller app's address). */
+export const APP_PAGES = ['/', '/help', '/support', '/privacy', '/seller-agreement'];
+
+export function appPagesSitemap(origin) {
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${APP_PAGES.map((p) => `<url><loc>${xmlEsc(origin + p)}</loc></url>`).join('\n')}\n</urlset>\n`;
+}
+
+/** The sitemap index on the app's address: AQUENORA's pages, then every shop's own sitemap. Exported for tests. */
+export function appSitemapIndex(origin, shops, rootDomain = ROOT_DOMAIN) {
+  const entries = [`<sitemap><loc>${xmlEsc(origin + '/sitemap-pages.xml')}</loc></sitemap>`];
+  if (rootDomain) {
+    for (const s of shops ?? []) {
+      if (!/^[a-z0-9-]+$/.test(s.handle ?? '') || RESERVED.has(s.handle)) continue;
+      const mod = day(s.updated_at);
+      entries.push(`<sitemap><loc>${xmlEsc(`https://${s.handle}.${rootDomain}/sitemap.xml`)}</loc>${mod ? `<lastmod>${mod}</lastmod>` : ''}</sitemap>`);
+    }
+  }
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${entries.slice(0, 50000).join('\n')}\n</sitemapindex>\n`;
+}
+
+/** robots.txt. Shops: everything except private links (order tracking, bookings, reviews, bag). */
+export function robotsTxt(origin, shop) {
+  const lines = ['User-agent: *', 'Allow: /'];
+  if (shop) {
+    for (const q of ['track', 'booking', 'review', 'bag', 'reference', 'trxref']) lines.push(`Disallow: /*?${q}=`, `Disallow: /*&${q}=`);
+  } else {
+    lines.push('Disallow: /interview', 'Disallow: /reset-password', 'Disallow: /live/');
+  }
+  lines.push('', `Sitemap: ${origin}/sitemap.xml`, '');
+  return lines.join('\n');
+}
+
+/** The address this request was made on, as https://host (http only for local testing). */
+function originOf(req) {
+  const host = String(req.headers['x-aquenora-shop-domain'] || req.headers.host || '').split(',')[0].trim().toLowerCase();
+  const proto = req.headers['x-forwarded-proto'] === 'https' || (ROOT_DOMAIN && (host === ROOT_DOMAIN || host.endsWith('.' + ROOT_DOMAIN))) ? 'https' : 'http';
+  return `${proto}://${host}`;
+}
+
+/** The build uses relative paths (./assets/...), which break below the top level (/p/bone-wig). */
+export const rootedAssets = (html) => html.replace(/(\s(?:src|href))="\.\//g, '$1="/');
 
 /** The shop a store request is for: its subdomain, its own domain, or ?shop= on the plain address. */
 async function shopHandleFor(req, url) {
@@ -139,8 +298,15 @@ async function storePageWithPreview(req, url, file) {
   const slug = url.pathname.match(/^\/p\/([a-z0-9-]+)\/?$/i)?.[1] ?? null;
   const proto = req.headers['x-forwarded-proto'] === 'https' ? 'https' : 'http';
   const pageUrl = `${proto}://${(req.headers['x-aquenora-shop-domain'] || req.headers.host || '').split(',')[0]}${url.pathname}${url.search}`;
+  // The shop's main address: its own domain when connected (so Google lists one address, not two).
+  const origin = data.store.domain ? `https://${data.store.domain}` : originOf(req);
+  const product = slug ? data.products.find((p) => p.handle === slug || p.id === slug) : null;
+  const path = product ? `/p/${product.handle ?? product.id}` : data.store.bookings && /^\/book\/?$/.test(url.pathname) ? '/book' : '/';
+  // Star ratings on a product: the shop's posted reviews that name it.
+  const reviews = product && data.store.rating?.count > 0 ? (await backend(`/store/sellers/${encodeURIComponent(handle)}/reviews`))?.reviews ?? [] : [];
   const html = (await load(file)).body.toString('utf8');
-  return html.replace(/<title>[^<]*<\/title>/, previewTags(data, slug, pageUrl)).replace(/<meta name="description"[^>]*>\s*/, '');
+  const head = `${previewTags(data, product ? slug : null, pageUrl, origin + path)}\n    ${structuredData(data, product ? slug : null, origin, reviews)}`;
+  return html.replace(/<title>[^<]*<\/title>/, () => head).replace(/<meta name="description"[^>]*>\s*/, '');
 }
 
 const cache = new Map();
@@ -200,6 +366,38 @@ async function send(req, res, file, status = 200) {
   res.end(req.method === 'HEAD' ? undefined : out);
 }
 
+/** robots.txt and sitemaps; null when there's nothing to send (a 404 follows). */
+async function seoFile(req, url, shop) {
+  const origin = originOf(req);
+  const xml = 'application/xml; charset=utf-8';
+  if (url.pathname === '/robots.txt') return { body: robotsTxt(origin, shop), type: 'text/plain; charset=utf-8' };
+  if (shop) {
+    if (url.pathname !== '/sitemap.xml') return null;
+    const handle = await shopHandleFor(req, url);
+    const data = handle ? await backend(`/store/sellers/${encodeURIComponent(handle)}`) : null;
+    if (!data?.store) return null;
+    return { body: shopSitemap(data, origin), type: xml };
+  }
+  if (url.pathname === '/sitemap-pages.xml') return { body: appPagesSitemap(origin), type: xml };
+  const list = await backend('/store/sitemap');
+  return { body: appSitemapIndex(origin, list?.shops ?? []), type: xml };
+}
+
+function sendText(req, res, text, type) {
+  const body = Buffer.from(text);
+  const useGz = body.length > 1024 && /\bgzip\b/.test(req.headers['accept-encoding'] ?? '');
+  const out = useGz ? gzipSync(body) : body;
+  res.writeHead(200, {
+    ...securityHeaders(req),
+    'Content-Type': type,
+    'Cache-Control': 'public, max-age=3600',
+    Vary: 'Accept-Encoding',
+    ...(useGz ? { 'Content-Encoding': 'gzip' } : {}),
+    'Content-Length': out.length,
+  });
+  res.end(req.method === 'HEAD' ? undefined : out);
+}
+
 export const server = createServer(async (req, res) => {
   try {
     const url = new URL(req.url ?? '/', 'http://x');
@@ -215,6 +413,12 @@ export const server = createServer(async (req, res) => {
     // Sellers' own domains arrive through the Cloudflare Worker (cloudflare/store-worker.js),
     // which says which domain was visited. It only ever chooses the store page over the app.
     const shop = pageForHost(req.headers.host) === 'store' || !!req.headers['x-aquenora-shop-domain'];
+
+    // Google: robots.txt and sitemaps, for each shop's address and for AQUENORA's own pages.
+    if (/^\/(robots\.txt|sitemap\.xml|sitemap-pages\.xml)$/.test(url.pathname)) {
+      const seo = await seoFile(req, url, shop);
+      if (seo) return sendText(req, res, seo.body, seo.type);
+    }
     // app.aquenora.com/interview: the seller interview (market research).
     const interview = !shop && /^\/interview\/?$/.test(url.pathname);
     // app.aquenora.com/privacy, /support and /seller-agreement: public pages (linked from the App Store listing and Settings).
@@ -232,21 +436,20 @@ export const server = createServer(async (req, res) => {
       return res.end('Not found');
     }
     if (shop) {
-      const html = await storePageWithPreview(req, url, page).catch(() => null);
-      if (html) {
-        const body = Buffer.from(html);
-        const useGz = /\bgzip\b/.test(req.headers['accept-encoding'] ?? '');
-        const out = useGz ? gzipSync(body) : body;
-        res.writeHead(200, {
-          ...securityHeaders(req),
-          'Content-Type': 'text/html; charset=utf-8',
-          'Cache-Control': 'no-cache',
-          Vary: 'Accept-Encoding',
-          ...(useGz ? { 'Content-Encoding': 'gzip' } : {}),
-          'Content-Length': out.length,
-        });
-        return res.end(req.method === 'HEAD' ? undefined : out);
-      }
+      // Asset paths are made absolute: the page is also served at deeper addresses (/p/<product>).
+      const html = rootedAssets((await storePageWithPreview(req, url, page).catch(() => null)) ?? (await load(page)).body.toString('utf8'));
+      const body = Buffer.from(html);
+      const useGz = /\bgzip\b/.test(req.headers['accept-encoding'] ?? '');
+      const out = useGz ? gzipSync(body) : body;
+      res.writeHead(200, {
+        ...securityHeaders(req),
+        'Content-Type': 'text/html; charset=utf-8',
+        'Cache-Control': 'no-cache',
+        Vary: 'Accept-Encoding',
+        ...(useGz ? { 'Content-Encoding': 'gzip' } : {}),
+        'Content-Length': out.length,
+      });
+      return res.end(req.method === 'HEAD' ? undefined : out);
     }
     return send(req, res, page);
   } catch (err) {

@@ -55,6 +55,23 @@ medusaIntegrationTestRunner({
       expect((await api.get("/store/marketplace?category=Fashion%20%26%20clothing", opts)).data.stores[0].top_seller).toBe(false)
     })
 
+    it("Google sitemap: lists shops that can take orders; store data names the shop's own domain", async () => {
+      const opts = await store()
+      const ready = await seller("ready@example.com", "Ready Shop")
+      await ready.canPay()
+      await ready.product("Indigo kimono")
+      const unpaid = await seller("unpaid@example.com", "Unpaid Shop")
+      await unpaid.product("Kente scarf")
+      const { shops } = (await api.get("/store/sitemap", opts)).data
+      expect(shops.map((s: { handle: string }) => s.handle)).toEqual(["readyshop"])
+      expect(shops[0].updated_at).toEqual(expect.any(String))
+      // No connected domain: the store page uses its aquenora.com address.
+      const data = (await api.get("/store/sellers/readyshop", opts)).data
+      expect(data.store.domain).toBeNull()
+      expect(data.store).not.toHaveProperty("custom_domain")
+      expect(data.products[0].handle).toEqual(expect.any(String))
+    })
+
     it("products in other categories: a grocery store's bedsheets show under Home → Bedding", async () => {
       const opts = await store()
       const shop = await seller("anita@example.com", "Grocery Store", "Food & drinks")

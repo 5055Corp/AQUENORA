@@ -223,6 +223,8 @@ export interface DigitalPreview { files: { name: string; size: number; mime: str
 export interface ApiProduct {
   id: string;
   title: string;
+  /** Its address on the store page: <shop>.aquenora.com/p/<handle>. */
+  handle?: string;
   price: number;
   currency_code: string | null;
   stock: number;
