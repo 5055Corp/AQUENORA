@@ -124,6 +124,10 @@ export const ownerApi = {
     if (!res.ok) throw new OwnerError(res.status, 'Could not make the spreadsheet.');
     return res.blob();
   },
+  /** The Monday "How your shop did" email: how many went out, a preview for one shop, a test to yourself. */
+  weeklyReport: () => call<{ week: string; sent: number; paused: number; turned_off: number; last_sent_at: string | null }>('/admin/weekly-report'),
+  weeklyPreview: (shop = '') => call<{ shop: { id: string; name: string }; subject: string; html: string; tip: string }>(`/admin/weekly-report/preview?shop=${encodeURIComponent(shop)}`),
+  weeklyTest: (shop = '') => call<{ sent_to: string }>('/admin/weekly-report/test', { body: { shop } }),
   nudges: () => call<{ empty: number; products: number; services: number; verify: number; last_sent_at: string | null }>('/admin/nudges'),
   /** again: a second reminder the same day, in a different look ("Reminder: …"). */
   remindAll: (again = false) => call<{ sent: number; empty: number }>('/admin/nudges', { body: again ? { again: true } : {} }),

@@ -30,6 +30,7 @@ export const SELLER_FIELDS = [
   "shipping",
   "onboarding_completed",
   "marketplace_listed",
+  "weekly_report_off",
   "verification_status",
   "created_at",
 ]

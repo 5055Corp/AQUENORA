@@ -151,6 +151,7 @@ function OverviewTab({ onTodo, say }: { onTodo: () => void; say: (m: string) => 
           </section>
           <VisitsCard />
           <RemindCard say={say} />
+          <WeeklyReportCard say={say} />
           <NewsCard say={say} />
           <HelpCard say={say} />
           <OffersCard say={say} />
@@ -233,6 +234,57 @@ function RemindCard({ say }: { say: (m: string) => void }) {
           ) : (
             <button type="button" className="btn-dark btn-sm" onClick={() => setSure(true)}>{today ? '🔁 Send reminder again' : 'Remind all now'}</button>
           ))}
+        </>
+      )}
+    </section>
+  );
+}
+
+/** The Monday "How your shop did" email to every shop: last run, a preview for any shop and a test to yourself. */
+function WeeklyReportCard({ say }: { say: (m: string) => void }) {
+  const { data, error } = useLoad(() => ownerApi.weeklyReport(), { week: '', sent: 42, paused: 3, turned_off: 2, last_sent_at: null }, []);
+  const [shop, setShop] = useState('');
+  const [preview, setPreview] = useState<{ name: string; subject: string; html: string } | null>(null);
+  const [busy, setBusy] = useState<'' | 'preview' | 'test'>('');
+  const [problem, setProblem] = useState('');
+  const run = async (what: 'preview' | 'test') => {
+    if (!LIVE) { say('Previews work in the live app'); return; }
+    setBusy(what);
+    setProblem('');
+    try {
+      if (what === 'preview') {
+        const r = await ownerApi.weeklyPreview(shop);
+        setPreview({ name: r.shop.name, subject: r.subject, html: r.html });
+      } else {
+        const r = await ownerApi.weeklyTest(shop);
+        say(`Test sent to ${r.sent_to}`);
+      }
+    } catch (e) { setProblem(errText(e)); }
+    setBusy('');
+  };
+  const last = data?.last_sent_at ? new Date(data.last_sent_at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : null;
+  return (
+    <section className="ow-card">
+      <h3>Weekly shop reports</h3>
+      {error && <div className="form-error">{error}</div>}
+      {data && (
+        <div className="ow-row-stats ow-3">
+          <span><b>{data.sent}</b>sent last Monday</span>
+          <span><b>{data.paused}</b>paused (quiet shops)</span>
+          <span><b>{data.turned_off}</b>turned off</span>
+        </div>
+      )}
+      <p className="ow-muted">Every Monday at 8am Lagos time, each shop with products or services gets last week's visits, orders, best sellers and one tip, plus a phone notification. Shops with 4 quiet weeks in a row are paused until they get a visit or an order.{last ? ` Last sent: ${last}.` : ''}</p>
+      <input className="field ow-text" autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="Shop web address (empty: last week's most visited shop)" value={shop} onChange={e => { setShop(e.target.value); setProblem(''); }} />
+      {problem && <div className="form-error">{problem}</div>}
+      <div className="ow-actions">
+        <button type="button" className="btn-dark btn-sm" disabled={!!busy} onClick={() => run('preview')}>{busy === 'preview' ? 'Loading…' : 'Preview'}</button>
+        <button type="button" className="btn-sm" disabled={!!busy} onClick={() => run('test')}>{busy === 'test' ? 'Sending…' : 'Send me a test'}</button>
+      </div>
+      {preview && (
+        <>
+          <p className="ow-muted"><b>{preview.name}</b>: “{preview.subject}”</p>
+          <iframe title={`Weekly report for ${preview.name}`} srcDoc={preview.html} sandbox="" style={{ width: '100%', height: 640, border: '1px solid #e5e0d8', borderRadius: 12, background: '#f6f3ee' }} />
         </>
       )}
     </section>

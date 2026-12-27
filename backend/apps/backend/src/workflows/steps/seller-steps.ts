@@ -27,6 +27,7 @@ export type UpdateSellerData = Partial<Omit<CreateSellerData, "email">> & {
   announcement?: string | null
   onboarding_completed?: boolean
   marketplace_listed?: boolean
+  weekly_report_off?: boolean
   design?: Record<string, unknown> | null
   pickup?: Record<string, unknown> | null
   referral_rewarded_at?: Date | null

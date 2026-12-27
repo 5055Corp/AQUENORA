@@ -89,6 +89,11 @@ const Seller = model.define("seller", {
   referral_rewarded_at: model.dateTime().nullable(),
   // Free Pro months given to this seller as an inviter (one for every 3 invited shops that went live).
   referral_bonus_months: model.number().default(0),
+  // ---- weekly "How your shop did" email (lib/weekly-report.ts) ----
+  // The seller turned it off (Business → Settings, or the link in the email).
+  weekly_report_off: model.boolean().default(false),
+  // What the Monday job remembers: { last_week, last_tip, quiet_weeks, sent_at }.
+  weekly_report: model.json().nullable(),
   // ---- own domain (Pro) ----
   custom_domain: model.text().nullable(),
   domain_verified_at: model.dateTime().nullable(),
