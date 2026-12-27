@@ -8,6 +8,7 @@ import {
 } from "@medusajs/medusa/core-flows"
 import { SELLER_MODULE } from "../modules/seller"
 import { optionMetadata, type ProductOptions } from "../lib/product-options"
+import type { Parcel } from "../lib/parcel"
 
 function productHandle(title: string): string {
   const base = title.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "item"
@@ -34,6 +35,8 @@ export type CreateSellerProductInput = {
   collections?: string[]
   category?: string | null
   subcategory?: string | null
+  /** Weight and box size for couriers; null = the shop's usual parcel. */
+  parcel?: Parcel | null
 }
 
 /**

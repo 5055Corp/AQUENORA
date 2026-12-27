@@ -7,6 +7,7 @@ import { productOptionFields } from "../../lib/product-options"
 import { BookingEmailSchema, BookingSettingsSchema } from "../../lib/bookings"
 import { PickupSchema } from "../../modules/seller/pickup"
 import { ShippingSchema } from "../../modules/seller/shipping"
+import { TrackingSchema } from "../../lib/parcel"
 
 /** The shop's rate card: up to 3 images. */
 export const RateCardSchema = z
@@ -135,6 +136,7 @@ export const CreateSellerProductSchema = z.object({
   digital: productOptionFields.digital.optional(),
   category: productOptionFields.category.optional(),
   subcategory: productOptionFields.subcategory.optional(),
+  parcel: productOptionFields.parcel.optional(),
   collections: z.array(z.string().regex(/^[a-z0-9-]{1,40}$/)).max(20).optional(),
 })
 
@@ -156,6 +158,10 @@ export type UpdateSellerProductBody = z.infer<typeof UpdateSellerProductSchema>
 
 export const UpdateSellerOrderSchema = z.object({ status: z.enum(["shipped", "delivered", "ready", "collected"]) }).strict()
 export type UpdateSellerOrderBody = z.infer<typeof UpdateSellerOrderSchema>
+
+/** The courier and waybill number of a parcel on its way (null removes it). */
+export const SetOrderTrackingSchema = z.object({ tracking: TrackingSchema.nullable() }).strict()
+export type SetOrderTrackingBody = z.infer<typeof SetOrderTrackingSchema>
 
 export const FinanceQuerySchema = z.object({ period: z.enum(["7d", "30d", "all"]).default("30d") })
 export type FinanceQuery = z.infer<typeof FinanceQuerySchema>

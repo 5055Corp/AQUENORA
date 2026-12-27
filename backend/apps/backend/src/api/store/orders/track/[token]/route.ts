@@ -3,6 +3,7 @@ import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/util
 import { orderIdFromToken } from "../../../../../lib/order-tracking"
 import { disputeForOrder, disputeView } from "../../../../../lib/dispute-access"
 import { downloadUrl, orderDownloads } from "../../../../../lib/downloads"
+import { readTracking } from "../../../../../lib/parcel"
 
 type Raw = {
   id: string
@@ -68,6 +69,8 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
       discount: discount?.code && Number(discount.amount) > 0 ? { code: String(discount.code), amount: Number(discount.amount) } : null,
       shipping: shipping?.name ? { name: shipping.name, price: Number(shipping.price) || 0, days: shipping.days ?? "" } : null,
       made_to_order_days: days || null,
+      // The courier and waybill number, with a link to the courier's own tracking page.
+      tracking: pickup || digitalOnly ? null : readTracking(meta),
       // Area only, never the street address.
       place: pickup ? null : [o.shipping_address?.city, o.shipping_address?.province].filter(Boolean).join(", ") || null,
       pickup_address: pickup ? [o.seller?.pickup?.address, o.seller?.pickup?.area].filter(Boolean).join(", ") || null : null,

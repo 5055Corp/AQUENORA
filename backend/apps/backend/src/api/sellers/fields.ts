@@ -116,6 +116,8 @@ export function toSellerOrder(raw: unknown) {
     total: items.reduce((a, i) => a + i.quantity * i.unit_price, 0) - (discount?.amount ?? 0),
     discount,
     shipping: shippingOf(o.metadata),
+    /** The courier and waybill number, once the seller adds them. */
+    tracking: readTracking(o.metadata),
     phone: o.shipping_address?.phone ?? null,
     address: o.shipping_address?.address_1
       ? {
@@ -160,6 +162,7 @@ type RawProduct = {
  */
 import { digitalOf, digitalPreview, fromPrice, madeToOrderDays, notePrompt, readOptions } from "../../lib/product-options"
 import { productCategory } from "../../lib/categories"
+import { readParcel, readTracking } from "../../lib/parcel"
 
 /** A product as its seller sees it (owner: the downloads too) or as buyers see it (file names only). */
 export function toSellerProduct(raw: unknown, owner = false) {
@@ -196,6 +199,8 @@ export function toSellerProduct(raw: unknown, owner = false) {
     digital: owner ? digitalOf(p.metadata) : digitalPreview(digitalOf(p.metadata)),
     /** Lowest price with options ("From ₦45,000"); the same as price without. */
     from_price: fromPrice(readOptions(p.metadata), price ? Number(price.amount) : 0),
+    /** Weight and box size for couriers; null = the shop's usual parcel. */
+    parcel: readParcel(p.metadata?.parcel),
     created_at: p.created_at,
   }
 }

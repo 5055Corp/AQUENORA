@@ -1,5 +1,6 @@
 import { z } from "@medusajs/framework/zod"
 import { WORLD_BY_CODE, type Continent } from "../../lib/countries"
+import { ParcelSchema } from "../../lib/parcel"
 
 // Shipping: where the seller ships from, and the delivery options buyers choose at checkout
 // (e.g. "DHL Express, 3-5 working days, NGN 45,000 to Europe and North America").
@@ -48,6 +49,8 @@ export const ShippingSchema = z
     excluded: z.array(country).max(250).optional(),
     // Same-day cut-off (food and fresh goods): orders after this time (shop's clock) are prepared the next day.
     cutoff: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Times look like 14:00").nullable().optional(),
+    // The usual parcel (weight and box size) for products that don't have their own.
+    parcel: ParcelSchema.nullable().optional(),
     // How the printable shipping form looks (Business → Shipping forms).
     form: z
       .object({

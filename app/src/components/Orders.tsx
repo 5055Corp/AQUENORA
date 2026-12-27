@@ -7,6 +7,7 @@ import { PickupSettings } from './PickupSettings';
 import { WhereYouShip } from './WhereYouShip';
 import { ShippingSettings } from './ShippingSettings';
 import { OrderProblem } from './OrderProblem';
+import { OrderTracking } from './OrderTracking';
 import { Bookings } from './Bookings';
 
 export function Orders() {
@@ -112,6 +113,7 @@ export function Orders() {
                 </span>
                 )}
               </div>
+              <OrderTracking order={o} />
               {problem && <OrderProblem d={problem} total={o.amount ?? fromUsd(o.usd)} />}
             </article>
           );
