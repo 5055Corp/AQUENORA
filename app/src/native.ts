@@ -1,5 +1,6 @@
 // The AQUENORA iPhone app (Capacitor, see capacitor.config.ts) runs this same seller app.
 // Everything here is a no-op in a normal browser.
+import { reportError } from './errorAlerts';
 import { Capacitor } from '@capacitor/core';
 import { InAppReview } from '@capacitor-community/in-app-review';
 import { PushNotifications } from '@capacitor/push-notifications';
@@ -111,13 +112,16 @@ export async function checkLiveUpdate(): Promise<void> {
     await CapacitorUpdater.notifyAppReady();
     const res = await fetch(`${SITE}/live/manifest.json`, { cache: 'no-store' });
     if (!res.ok) return;
-    const m = await res.json() as { version?: string; url?: string; min_native?: string };
-    if (!m.version || !m.url || !/^\d+$/.test(m.version) || m.version <= __BUILD_ID__) return;
+    const m = await res.json() as { version?: string; url?: string; checksum?: string; min_native?: string };
+    if (!m.version || !m.url || !m.checksum || !/^\d+$/.test(m.version) || m.version <= __BUILD_ID__) return;
     const { version: native } = await CapacitorUpdater.getBuiltinVersion();
     if (m.min_native && versionNumber(native) < versionNumber(m.min_native)) return;
-    const bundle = await CapacitorUpdater.download({ url: new URL(m.url, SITE).toString(), version: m.version });
+    // The updater refuses a download without the bundle's SHA-256 checksum.
+    const bundle = await CapacitorUpdater.download({ url: new URL(m.url, SITE).toString(), version: m.version, checksum: m.checksum });
     await CapacitorUpdater.next({ id: bundle.id });
-  } catch {
-    // No connection or a failed download: try again next time.
+  } catch (e) {
+    // No connection or a failed download: try again next time (and tell us, so a broken update can't hide).
+    console.warn('Live update failed', e);
+    reportError(e, 'live-update');
   }
 }

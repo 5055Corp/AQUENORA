@@ -67,7 +67,14 @@ and their verification result. Tapping it opens the right tab.
 
 Without these variables the app still works; it just sends no notifications.
 
-## Live updates (from version 1.2)
+## Live updates (working from version 1.3)
+
+Version 1.2 checks for updates but never installs them: the updater refuses a download without the
+bundle's SHA-256 checksum, and 1.2 didn't send one. From 1.3 the manifest carries `checksum` and the
+app passes it, so 1.3 and later update themselves. Failed updates are reported to Sentry
+(`where: live-update`).
+
+
 
 Every website deploy also publishes the same screens for the iPhone app at
 `app.aquenora.com/live/manifest.json`. The app checks it when it opens, downloads anything newer
