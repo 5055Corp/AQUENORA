@@ -95,6 +95,8 @@ export interface OwnerNews { id: string; title: string; summary: string; audienc
 export const ownerApi = {
   overview: (period: Overview['period']) => call<Overview>(`/admin/overview?period=${period}`),
   verifications: () => call<{ sellers: OwnerSeller[] }>('/admin/verifications?status=pending'),
+  /** Changes the signed-in admin's login email (current password confirms it). */
+  changeEmail: (email: string, password: string) => call<{ email: string }>('/admin/owner-email', { body: { email, password } }),
   /** This iPhone gets owner alerts, e.g. "a business sent in verification". */
   savePushToken: (token: string) => call<{ saved: boolean }>('/admin/push-token', { body: { token } }),
   forgetPushToken: (token: string) => call<{ saved: boolean }>('/admin/push-token', { method: 'DELETE', body: { token } }),
