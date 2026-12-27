@@ -2,7 +2,7 @@
 import type { MedusaContainer } from "@medusajs/framework/types"
 import { Modules } from "@medusajs/framework/utils"
 import { supportEmail } from "./account-email"
-import { bookingReminderEmail, bookingSettingsOf, type BookingRow } from "./bookings"
+import { awaitingDirect, bookingReminderEmail, bookingSettingsOf, type BookingRow } from "./bookings"
 import { SELLER_MODULE } from "../modules/seller"
 import type SellerModuleService from "../modules/seller/service"
 import { markBookingsRemindedWorkflow } from "../workflows/bookings"
@@ -19,7 +19,8 @@ export async function sendBookingReminders(container: MedusaContainer, now = Dat
       { take: 500 }
     )) as unknown as BookingRow[]
     // Booked very recently: they don't need a reminder yet (the confirmation just went out).
-    const due = rows.filter((b) => new Date(b.starts_at).getTime() - new Date(b.created_at ?? 0).getTime() > (kind === "day" ? 26 * H : 3 * H))
+    // Still waiting for a direct payment: no reminder until it's paid (it may yet be cancelled).
+    const due = rows.filter((b) => !awaitingDirect(b) && new Date(b.starts_at).getTime() - new Date(b.created_at ?? 0).getTime() > (kind === "day" ? 26 * H : 3 * H))
     if (!due.length) continue
     const shops = new Map((await sellers.listSellers({ id: [...new Set(due.map((b) => b.seller_id))] })).map((s) => [s.id, s]))
     const mails = due.flatMap((b) => {

@@ -1,4 +1,4 @@
-import { BookingSettingsSchema, bookingIdFromToken, bookingToken, defaultBookingSettings, depositFor, feeOn, freeSlots, icsCalendar, icsEvent, localDate, payChoices, zonedToUtc } from "../bookings"
+import { BookingSettingsSchema, awaitingDirect, bookingIdFromToken, bookingReference, directPayBy, bookingToken, defaultBookingSettings, depositFor, feeOn, freeSlots, icsCalendar, icsEvent, localDate, payChoices, zonedToUtc } from "../bookings"
 
 describe("bookings", () => {
   it("turns opening hours in the provider's time zone into UTC", () => {
@@ -41,6 +41,18 @@ describe("bookings", () => {
     expect(payChoices({ ...svc, payment: "none" }, false)).toEqual(["later"])
     expect(payChoices(svc, false)).toEqual([])
     expect(feeOn(100000, 3)).toBe(3000)
+  })
+
+  it("paying the provider directly: 24 hours to pay (or until the appointment), a short reference", () => {
+    const now = Date.UTC(2026, 11, 27, 10, 0)
+    expect(directPayBy(new Date(now + 3 * 86400000), now).getTime()).toBe(now + 86400000)
+    expect(directPayBy(new Date(now + 5 * 3600000), now).getTime()).toBe(now + 5 * 3600000)
+    expect(bookingReference("bkg_01MATRKB8J7J49HA735GS4Y33A")).toBe("BK-S4Y33A")
+    const pay = { status: "awaiting" as const, amount: 100, pay_by: "", details: "" }
+    expect(awaitingDirect({ status: "confirmed", direct_pay: pay })).toBe(true)
+    expect(awaitingDirect({ status: "cancelled", direct_pay: pay })).toBe(false)
+    expect(awaitingDirect({ status: "confirmed", direct_pay: { ...pay, status: "received" } })).toBe(false)
+    expect(awaitingDirect({ status: "confirmed", direct_pay: null })).toBe(false)
   })
 
   it("signs booking links and writes calendar files", () => {

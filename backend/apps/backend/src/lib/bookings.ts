@@ -268,7 +268,10 @@ export function depositFor(s: Pick<ServiceRow, "price" | "payment" | "deposit_ty
 
 export type PayChoice = "deposit" | "full" | "later"
 
-/** Which ways a customer can pay for a service when booking. */
+/**
+ * Which ways a customer can pay for a service when booking. `online` is true when the provider can
+ * take Paystack payments, or the customer pays them directly (outside the payout countries).
+ */
 export function payChoices(s: ServiceRow, online: boolean): PayChoice[] {
   if (s.payment === "contact") return []
   if (!online) return s.payment === "none" ? ["later"] : []
@@ -330,7 +333,46 @@ export type BookingRow = {
   rescheduled: number
   /** A discount code used when booking ({ code, amount }); price is already after it. */
   discount?: { code: string; amount: number } | null
+  /** Paid to the provider directly (see the booking model). */
+  direct_pay?: DirectBookingPay | null
   created_at?: Date | string
+}
+
+// ---------------- paying the provider directly ----------------
+
+/** A deposit (or full price) the customer sends to the provider's bank or mobile money. */
+export type DirectBookingPay = {
+  status: "awaiting" | "received" | "not_paid" | "expired"
+  amount: number
+  /** ISO time: unpaid by then, the booking is cancelled and the time freed. */
+  pay_by: string
+  /** The provider's bank / mobile money details when the customer booked. */
+  details: string
+}
+
+/** How long an unpaid direct booking holds its time. */
+export const DIRECT_HOLD_MS = 24 * 3600 * 1000
+
+/** Pay by: 24 hours after booking, or the appointment time if that's sooner. */
+export const directPayBy = (startsAt: Date, now = Date.now()) => new Date(Math.min(now + DIRECT_HOLD_MS, startsAt.getTime()))
+
+/** Waiting for the customer's direct payment. */
+export const awaitingDirect = (b: Pick<BookingRow, "status" | "direct_pay">) => b.status === "confirmed" && b.direct_pay?.status === "awaiting"
+
+/** A short code the customer puts on the transfer, so the provider knows who paid. */
+export const bookingReference = (id: string) => `BK-${id.replace(/[^a-z0-9]/gi, "").slice(-6).toUpperCase()}`
+
+function directView(b: BookingRow) {
+  const d = b.direct_pay
+  if (!d) return null
+  return {
+    status: d.status,
+    amount: Number(d.amount),
+    pay_by: d.pay_by,
+    reference: bookingReference(b.id),
+    // Only while the customer still has to pay.
+    details: awaitingDirect(b) ? d.details : null,
+  }
 }
 
 export const owedOf = (b: BookingRow) => Math.max(0, round2(Number(b.price) - Number(b.paid)))
@@ -364,6 +406,7 @@ export function customerView(b: BookingRow, shop: { name: string; handle: string
     cancel_hours: s.cancel_hours,
     timezone: s.timezone,
     address: b.address ?? null,
+    direct_pay: directView(b),
     shop: { name: shop.name, handle: shop.handle, address: s.address },
   }
 }
@@ -395,6 +438,7 @@ export function sellerView(b: BookingRow) {
     refund_due: Number(b.refund_due),
     refunded_at: b.refunded_at ? new Date(b.refunded_at).toISOString() : null,
     cancelled_by: b.cancelled_by,
+    direct_pay: directView(b),
     created_at: b.created_at ? new Date(b.created_at).toISOString() : null,
   }
 }
@@ -484,7 +528,7 @@ function details(b: BookingRow, s: BookingSettings) {
       ["When", `${when.date}, ${when.time} – ${end.time}`],
       ...(b.address ? [["Where", b.address]] : s.address ? [["Where", s.address]] : []),
       ["Total", money(Number(b.price), b.currency_code)],
-      ["Paid online", Number(b.paid) > 0 ? money(Number(b.paid), b.currency_code) : "Nothing yet"],
+      [b.direct_pay ? "Paid" : "Paid online", Number(b.paid) > 0 ? money(Number(b.paid), b.currency_code) : "Nothing yet"],
       ["To pay at the appointment", owed > 0 ? money(owed, b.currency_code) : "Nothing. All paid ✓"],
     ] as [string, string][],
   }
@@ -497,7 +541,7 @@ function wrap(shop: EmailShop, title: string, intro: string, rows: [string, stri
 <h1 style="font-size:21px;margin:0 0 10px;">${esc(title)}</h1>
 <div style="font-size:15px;line-height:1.55;margin:0 0 16px;">${esc(intro).replace(/\n/g, "<br>")}</div>
 <table style="width:100%;border-collapse:collapse;font-size:14.5px;margin:0 0 16px;background:#f7f2ea;border-radius:12px;">${rows
-    .map(([k, v]) => `<tr><td style="padding:8px 12px;color:#6b645a;white-space:nowrap;vertical-align:top;">${esc(k)}</td><td style="padding:8px 12px;font-weight:700;">${esc(v)}</td></tr>`)
+    .map(([k, v]) => `<tr><td style="padding:8px 12px;color:#6b645a;white-space:nowrap;vertical-align:top;">${esc(k)}</td><td style="padding:8px 12px;font-weight:700;white-space:pre-line;">${esc(v)}</td></tr>`)
     .join("")}</table>
 ${buttons.map((b, i) => `<p style="text-align:center;margin:0 0 10px;"><a href="${esc(b.href)}" style="display:inline-block;background:${i === 0 ? "#5B21B6" : "#ffffff"};color:${i === 0 ? "#fff" : "#5B21B6"};border:2px solid #5B21B6;text-decoration:none;font-weight:700;padding:12px 24px;border-radius:999px;">${esc(b.label)}</a></p>`).join("")}
 <p style="font-size:12.5px;color:#6b645a;margin:14px 0 0;line-height:1.5;">${esc(foot)}</p>
@@ -579,4 +623,48 @@ export function sellerBookingEmail(to: string, b: BookingRow, shop: EmailShop, s
   const rows: [string, string][] = [...d.rows, ["Customer", `${b.customer_name} · ${b.phone} · ${b.email}`]]
   const foot = "Open the AQUENORA app → Bookings to see your day."
   return { to, subject: subjects[what], text: text(intro, rows, [], foot), html: wrap(shop, subjects[what], intro, rows, [], foot) }
+}
+
+/** To the customer, booking with a provider they pay directly: the time is held; how to pay. */
+export function directHeldEmail(b: BookingRow, shop: EmailShop, s: BookingSettings) {
+  const d = details(b, s)
+  const pay = b.direct_pay!
+  const amount = money(Number(pay.amount), b.currency_code)
+  const by = formatWhen(new Date(pay.pay_by), s.timezone)
+  const subject = `Send your ${amount} to hold your booking with ${shop.name}`
+  const intro = `Hi ${d.values.customer}, your time is held: ${b.service_name} on ${d.when.date} at ${d.when.time}.\n\nPlease send ${amount} to ${shop.name} directly by ${by.date}, ${by.time}, with the reference ${bookingReference(b.id)}. ${shop.name} confirms once they receive it.`
+  const rows: [string, string][] = [["Send", amount], ["To", pay.details], ["Reference", bookingReference(b.id)], ["Pay by", `${by.date}, ${by.time}`], ...d.rows]
+  const link = manageUrl(shop.handle, b.id)
+  const links = link ? [{ href: link, label: "See my booking" }] : []
+  const foot = `If it isn't paid by then, the booking is cancelled and the time is freed. Pay ${shop.name} only to the details above.`
+  return { to: b.email, subject, text: text(intro, rows, links, foot), html: wrap(shop, subject, intro, rows, links, foot) }
+}
+
+/** To the provider: a new booking waiting for the customer's direct payment. */
+export function sellerDirectBookingEmail(to: string, b: BookingRow, shop: EmailShop, s: BookingSettings) {
+  const d = details(b, s)
+  const pay = b.direct_pay!
+  const amount = money(Number(pay.amount), b.currency_code)
+  const by = formatWhen(new Date(pay.pay_by), s.timezone)
+  const subject = `New booking, waiting for ${amount}: ${b.service_name}, ${d.when.date} at ${d.when.time}`
+  const intro = `${b.customer_name} booked ${b.service_name} and will send you ${amount} with the reference ${bookingReference(b.id)}.\n\nWhen it arrives, open Bookings and tap Mark deposit paid. If it doesn't arrive by ${by.date}, ${by.time}, the booking is cancelled and the time freed.${b.note ? `\n\nTheir note: "${b.note}"` : ""}`
+  const rows: [string, string][] = [...d.rows, ["Customer", `${b.customer_name} · ${b.phone} · ${b.email}`]]
+  const foot = "AQUENORA takes no fee on money paid to you directly."
+  return { to, subject, text: text(intro, rows, [], foot), html: wrap(shop, subject, intro, rows, [], foot) }
+}
+
+/** To the customer and the provider: not paid in time, so the booking is cancelled. */
+export function directExpiredEmails(sellerEmail: string, b: BookingRow, shop: EmailShop, s: BookingSettings) {
+  const d = details(b, s)
+  const amount = money(Number(b.direct_pay?.amount ?? 0), b.currency_code)
+  const subject = `Booking cancelled: ${b.service_name} with ${shop.name}`
+  const intro = `Hi ${d.values.customer}, ${shop.name} didn't receive your ${amount} in time, so your ${b.service_name} on ${d.when.date} at ${d.when.time} is cancelled and the time is free again.\n\nIf you did pay, please contact ${shop.name}.`
+  const foot = "Questions? Reply to this email."
+  const sellerSubject = `Booking cancelled, not paid: ${b.customer_name}, ${d.when.date} at ${d.when.time}`
+  const sellerIntro = `${b.customer_name}'s ${amount} wasn't marked as received in time, so their ${b.service_name} is cancelled and the time is free again. If they did pay you, you can still tap Mark deposit paid while the time is free.`
+  const rows: [string, string][] = [...d.rows, ["Customer", `${b.customer_name} · ${b.phone} · ${b.email}`]]
+  return [
+    { to: b.email, subject, text: text(intro, d.rows, [], foot), html: wrap(shop, subject, intro, d.rows, [], foot) },
+    { to: sellerEmail, subject: sellerSubject, text: text(sellerIntro, rows, [], ""), html: wrap(shop, sellerSubject, sellerIntro, rows, [], "") },
+  ]
 }

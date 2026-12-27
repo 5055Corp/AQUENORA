@@ -411,3 +411,15 @@
 .pv-nav button { border: 0; background: rgba(255,255,255,.15); color: #fff; width: 44px; height: 44px; border-radius: 50%; font-size: 24px; cursor: pointer; }
 .pv-nav button:disabled { opacity: .3; }
 .pv-action { margin-top: 14px; border: 0; border-radius: 999px; padding: 12px 28px; font: inherit; font-weight: 700; cursor: pointer; }
+
+/* Paying the provider directly (outside the payout countries) */
+.bf-held { text-align: left; } .bf-held h2 { text-align: left; } .bf-held .bf-tick { margin: 8px 0 4px; background: #fff4e5; color: #7a4300; font-size: 30px; }
+.bf-direct { display: grid; gap: 12px; text-align: left; }
+.bf-direct-card { background: #fff; color: #1c1a17; border: 1px solid; border-radius: 16px; padding: 16px; display: grid; gap: 12px; }
+.bf-direct-row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 14px; }
+.bf-direct-row span, .bf-direct-to span { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: #6b645a; }
+.bf-direct-amt { font-size: 24px; }
+.bf-direct-ref { font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 15px; }
+.bf-direct-to { display: grid; gap: 4px; border-top: 1px dashed #cfc6b7; padding-top: 12px; }
+.bf-direct-to p { margin: 0; white-space: pre-line; font-size: 15px; line-height: 1.5; }
+.bf-direct-steps { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: 14px; line-height: 1.5; }

@@ -6,11 +6,11 @@ import type { MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys, MedusaError, Modules } from "@medusajs/framework/utils"
 import { supportEmail } from "./account-email"
 import {
-  blocksTime, bookingConfirmedEmail, bookingSettingsOf, bookingToken, bookingUpdateEmail, canChange, customerView, depositFor, feeOn,
-  formatWhen, freeSlots, localDate, owedOf, payChoices, sellerBookingEmail, serviceView, teamFor, withAddons,
+  awaitingDirect, blocksTime, bookingConfirmedEmail, bookingSettingsOf, bookingToken, bookingUpdateEmail, canChange, customerView, depositFor, directExpiredEmails,
+  directHeldEmail, directPayBy, feeOn, formatWhen, freeSlots, localDate, owedOf, payChoices, sellerBookingEmail, sellerDirectBookingEmail, serviceView, teamFor, withAddons,
   type BookingRow, type BookingSettings, type PayChoice, type ServiceRow, type Staff,
 } from "./bookings"
-import { paymentsBlocker } from "./checkout"
+import { directPayDetails, paymentsBlocker, type DirectPay } from "./checkout"
 import { money } from "./order-email"
 import { initializeTransaction, newBookingReference, PAYSTACK_CURRENCY, paystackEnabled, toSubunit, verifyTransaction } from "./paystack"
 import { applyDiscount, recordDiscountUse, type AppliedDiscount } from "./discounts"
@@ -34,6 +34,7 @@ export type BookingSeller = {
   suspended_at: Date | string | null
   booking_settings: unknown
   booking_email: { subject: string; message: string } | null
+  direct_pay?: DirectPay | null
 }
 
 const sellersOf = (c: MedusaContainer) => c.resolve<SellerModuleService>(SELLER_MODULE)
@@ -53,6 +54,12 @@ export async function bookingSeller(c: MedusaContainer, handle: string): Promise
 
 /** Can this provider take money online right now? */
 export const takesPayments = (s: BookingSeller) => paystackEnabled() && !paymentsBlocker(s as never)
+
+/**
+ * The provider's bank / mobile money details when customers pay deposits to them directly
+ * (outside the payout countries, verified, switched on in Get paid), or null.
+ */
+export const directDetails = (s: BookingSeller): string | null => (takesPayments(s) ? null : directPayDetails(s as never))
 
 async function busyFor(c: MedusaContainer, sellerId: string, around: Date, exceptId?: string) {
   const from = new Date(around.getTime() - 2 * 86400000)
@@ -104,7 +111,10 @@ export async function bookingPage(c: MedusaContainer, handle: string) {
   const { seller, settings } = await bookingSeller(c, handle)
   const services = (await sellersOf(c).listBookingServices({ seller_id: seller.id, active: true }, { order: { sort: "ASC", created_at: "ASC" }, take: 100 })) as unknown as ServiceRow[]
   const online = takesPayments(seller)
+  const direct = !online && !!directDetails(seller)
   return {
+    // Deposits and full payments go straight to the provider (no AQUENORA fee); details come after booking.
+    pay_direct: direct,
     shop: {
       name: seller.name, handle: seller.handle, address: settings.address, where: settings.where ?? "shop", timezone: settings.timezone, cancel_hours: settings.cancel_hours, days_ahead: settings.days_ahead, currency_code: seller.currency_code,
       // How to reach the shop for "Contact to book" services.
@@ -112,10 +122,10 @@ export async function bookingPage(c: MedusaContainer, handle: string) {
       // The shop's rate card (price list pictures), if it has one.
       rate_card: ((seller as unknown as { rate_card?: string[] | null }).rate_card ?? []),
     },
-    fee_percent: await feePercent(c),
+    fee_percent: direct ? 0 : await feePercent(c),
     // Who customers can choose (salons with a team). Empty for a one-person business.
     staff: (settings.staff ?? []).filter((m) => m.active).map((m) => ({ id: m.id, name: m.name, title: m.title ?? null, service_ids: m.service_ids })),
-    services: services.map((s) => ({ ...serviceView(s), pay_choices: payChoices(s, online) })).filter((s) => s.payment === "contact" || s.pay_choices.length),
+    services: services.map((s) => ({ ...serviceView(s), pay_choices: payChoices(s, online || direct) })).filter((s) => s.payment === "contact" || s.pay_choices.length),
   }
 }
 
@@ -134,15 +144,26 @@ async function send(c: MedusaContainer, mails: Mail[], template: string) {
   }
 }
 
-async function announceConfirmed(c: MedusaContainer, b: BookingRow, seller: BookingSeller, settings: BookingSettings) {
+async function recordBookingDiscount(c: MedusaContainer, b: BookingRow, seller: BookingSeller) {
   // A discount code counts as used once the booking is confirmed.
   const d = b.discount as AppliedDiscount | null | undefined
   if (d?.code) {
     await recordDiscountUse(c, { seller_id: seller.id, code: d.code, amount: d.amount, sales: Number(b.price), email: b.email, source: "booking", source_id: b.id }).catch(() => undefined)
   }
+}
+
+async function announceConfirmed(c: MedusaContainer, b: BookingRow, seller: BookingSeller, settings: BookingSettings) {
+  await recordBookingDiscount(c, b, seller)
   await send(c, [bookingConfirmedEmail(b, seller, settings, seller.booking_email), sellerBookingEmail(seller.email, b, seller, settings, "new")], "aquenora-booking")
   const when = formatWhen(new Date(b.starts_at), settings.timezone)
   await pushToSeller(c, seller.id, { title: `New booking: ${b.service_name}`, body: `${b.customer_name}, ${when.date} at ${when.time}`, tab: "bookings" })
+}
+
+/** Paying the provider directly: the time is held; the customer gets the details, the provider a heads-up. */
+async function announceHeld(c: MedusaContainer, b: BookingRow, seller: BookingSeller, settings: BookingSettings) {
+  await send(c, [directHeldEmail(b, seller, settings), sellerDirectBookingEmail(seller.email, b, seller, settings)], "aquenora-booking")
+  const when = formatWhen(new Date(b.starts_at), settings.timezone)
+  await pushToSeller(c, seller.id, { title: `New booking, waiting for deposit`, body: `${b.customer_name}: ${b.service_name}, ${when.date} at ${when.time}`, tab: "bookings" })
 }
 
 // ---------------- booking ----------------
@@ -184,7 +205,8 @@ export async function startBooking(c: MedusaContainer, handle: string, input: St
   if (base.payment === "contact") throw new MedusaError(MedusaError.Types.NOT_ALLOWED, CONTACT_ONLY)
   const svc = withAddons(base, input.addon_ids)
   const online = takesPayments(seller)
-  if (!payChoices(svc, online).includes(input.pay)) {
+  const direct = online ? null : directDetails(seller)
+  if (!payChoices(svc, online || !!direct).includes(input.pay)) {
     throw new MedusaError(MedusaError.Types.INVALID_DATA, online ? "Choose how you'd like to pay." : "This shop can't take bookings online right now. Please contact them.")
   }
   const start = new Date(input.starts_at)
@@ -209,6 +231,8 @@ export async function startBooking(c: MedusaContainer, handle: string, input: St
     if (discount && price <= 0) throw new MedusaError(MedusaError.Types.INVALID_DATA, "This code can't make your booking free. Please contact the shop.")
     const deposit = depositFor({ ...svc, price })
     const payNow = input.pay === "full" ? price : input.pay === "deposit" ? deposit : 0
+    // Paying the provider directly: confirmed and holding the time until paid (or 24 hours pass).
+    const directPay = direct && payNow > 0 ? { status: "awaiting" as const, amount: payNow, pay_by: directPayBy(start).toISOString(), details: direct } : null
     const booking = (await sellers.createBookings({
       seller_id: seller.id,
       service_id: svc.id,
@@ -219,7 +243,7 @@ export async function startBooking(c: MedusaContainer, handle: string, input: St
       duration_min: svc.duration_min,
       starts_at: start,
       ends_at: new Date(start.getTime() + svc.duration_min * 60000),
-      status: payNow > 0 ? "pending" : "confirmed",
+      status: payNow > 0 && !directPay ? "pending" : "confirmed",
       customer_name: input.name.trim(),
       email: input.email.trim().toLowerCase(),
       phone: input.phone.trim(),
@@ -229,12 +253,17 @@ export async function startBooking(c: MedusaContainer, handle: string, input: St
       price,
       deposit,
       discount,
+      direct_pay: directPay,
       paid: 0,
       tips: 0,
       refund_due: 0,
     } as never)) as unknown as BookingRow
 
     await rememberCustomer(c, seller.id, booking.email, booking.customer_name, !!input.marketing_opt_in)
+    if (directPay) {
+      await announceHeld(c, booking, seller, settings)
+      return { booking: customerView(booking, seller, settings), token: bookingToken(booking.id), payment_url: null as string | null }
+    }
     if (payNow === 0) {
       await announceConfirmed(c, booking, seller, settings)
       return { booking: customerView(booking, seller, settings), token: bookingToken(booking.id), payment_url: null as string | null }
@@ -407,7 +436,7 @@ export async function customerAction(c: MedusaContainer, id: string, input: Cust
 
 // ---------------- the provider ----------------
 
-export type SellerAction = { action: "complete" | "no_show" | "refunded" | "cancel"; reason?: string }
+export type SellerAction = { action: "complete" | "no_show" | "refunded" | "cancel" | "deposit_paid" | "deposit_not_paid"; reason?: string }
 
 export async function sellerAction(c: MedusaContainer, sellerId: string, id: string, input: SellerAction) {
   const sellers = sellersOf(c)
@@ -416,6 +445,8 @@ export async function sellerAction(c: MedusaContainer, sellerId: string, id: str
   const seller = (await sellers.retrieveSeller(sellerId)) as unknown as BookingSeller
   const settings = bookingSettingsOf(seller)
   const started = new Date(b.starts_at).getTime() <= Date.now()
+
+  if (input.action === "deposit_paid" || input.action === "deposit_not_paid") return directPaymentAction(c, seller, settings, b, input.action)
 
   if (input.action === "complete" || input.action === "no_show") {
     if (b.status !== "confirmed" && b.status !== "completed" && b.status !== "no_show") throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "This booking was cancelled.")
@@ -434,6 +465,57 @@ export async function sellerAction(c: MedusaContainer, sellerId: string, id: str
   const note = [input.reason?.trim() ? `${seller.name}: "${input.reason.trim()}"` : "", refund > 0 ? `${seller.name} will refund your ${money(refund, b.currency_code)}.` : ""].filter(Boolean).join(" ")
   await send(c, [bookingUpdateEmail(after, seller, settings, "cancelled", note)], "aquenora-booking")
   return after
+}
+
+/**
+ * The provider says whether the customer's direct payment arrived. Paid: the booking is confirmed
+ * (and still can be after the hold ran out, while the time is free). Not paid: cancelled, time freed.
+ */
+async function directPaymentAction(c: MedusaContainer, seller: BookingSeller, settings: BookingSettings, b: BookingRow, action: "deposit_paid" | "deposit_not_paid") {
+  const sellers = sellersOf(c)
+  const pay = b.direct_pay
+  const expired = b.status === "cancelled" && pay?.status === "expired"
+  if (!pay || !(awaitingDirect(b) || (expired && action === "deposit_paid"))) {
+    throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "This booking isn't waiting for a payment.")
+  }
+  if (action === "deposit_not_paid") {
+    const after = (await sellers.updateBookings({ id: b.id, status: "cancelled", cancelled_by: "seller", refund_due: 0, direct_pay: { ...pay, status: "not_paid" } } as never)) as unknown as BookingRow
+    const note = `${seller.name} didn't receive your payment, so the booking is cancelled. If you did pay, please contact them.`
+    await send(c, [bookingUpdateEmail(after, seller, settings, "cancelled", note)], "aquenora-booking")
+    return after
+  }
+  return c.resolve(Modules.LOCKING).execute(`booking:${seller.id}`, async () => {
+    if (expired) {
+      // The hold ran out: only if nobody has taken the time since.
+      const end = new Date(b.ends_at)
+      const clash = busyOf((await busyFor(c, seller.id, new Date(b.starts_at), b.id)) as BookingRow[], b.staff_id ? ({ id: b.staff_id } as Staff) : null)
+        .find((x) => blocksTime(x, Date.now()) && new Date(b.starts_at) < new Date(x.ends_at) && end > new Date(x.starts_at))
+      if (clash) throw new MedusaError(MedusaError.Types.NOT_ALLOWED, `That time has since been booked by ${clash.customer_name}. Please contact the customer to arrange another time.`)
+    }
+    const after = (await sellers.updateBookings({
+      id: b.id, status: "confirmed", cancelled_by: null, paid: round2(Number(b.paid) + Number(pay.amount)), direct_pay: { ...pay, status: "received" },
+    } as never)) as unknown as BookingRow
+    await recordBookingDiscount(c, after, seller)
+    // Now it's confirmed: the shop's own confirmation email, with the calendar link.
+    await send(c, [bookingConfirmedEmail(after, seller, settings, seller.booking_email)], "aquenora-booking")
+    return after
+  }, { timeout: 30 })
+}
+
+/** Every few minutes: direct payments not marked as received by their pay-by time cancel the booking. */
+export async function expireDirectBookings(c: MedusaContainer, now = Date.now()) {
+  const sellers = sellersOf(c)
+  // Holds last at most 24 hours; a week back covers the job being down for a while.
+  const rows = (await sellers.listBookings({ status: "confirmed", created_at: { $gte: new Date(now - 7 * 86400000) } } as never, { take: 2000 })) as unknown as BookingRow[]
+  const due = rows.filter((b) => awaitingDirect(b) && new Date(b.direct_pay!.pay_by).getTime() <= now)
+  for (const b of due) {
+    const after = (await sellers.updateBookings({ id: b.id, status: "cancelled", refund_due: 0, direct_pay: { ...b.direct_pay!, status: "expired" } } as never)) as unknown as BookingRow
+    const seller = (await sellers.retrieveSeller(b.seller_id)) as unknown as BookingSeller
+    const settings = bookingSettingsOf(seller)
+    await send(c, directExpiredEmails(seller.email, after, seller, settings), "aquenora-booking")
+    await pushToSeller(c, seller.id, { title: "Booking cancelled, not paid", body: `${b.customer_name}, ${b.service_name}. The time is free again.`, tab: "bookings" })
+  }
+  return due.length
 }
 
 /** For the provider's app: bookings in a time range plus simple numbers. */
