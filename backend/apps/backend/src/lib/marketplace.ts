@@ -2,7 +2,7 @@ import { guessCategory, productCategory } from "./categories"
 import { topSellerIds } from "./top-seller"
 import type { MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
-import { paymentsBlocker } from "./checkout"
+import { acceptsOrders } from "./checkout"
 import { SELLER_MODULE } from "../modules/seller"
 import type SellerModuleService from "../modules/seller/service"
 
@@ -132,7 +132,7 @@ export async function listedStores(container: MedusaContainer): Promise<Listed[]
   const out: Listed[] = []
   for (const raw of data as unknown as RawSeller[]) {
     if (raw.marketplace_listed === false) continue
-    if (paymentsBlocker(raw)) continue
+    if (!acceptsOrders(raw as never)) continue
     const products = (raw.products ?? [])
       .flatMap((p) => (p ? [toMarketProduct(p, raw.currency_code)] : []))
       .filter((p) => !!p)

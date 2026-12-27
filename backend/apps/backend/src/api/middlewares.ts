@@ -358,6 +358,16 @@ export default defineMiddlewares({
     },
     {
       methods: ["POST"],
+      matcher: "/sellers/me/orders/:id/paid",
+      middlewares: [sellerAuth],
+    },
+    {
+      methods: ["POST"],
+      matcher: "/sellers/me/orders/:id/not-paid",
+      middlewares: [sellerAuth],
+    },
+    {
+      methods: ["POST"],
       matcher: "/sellers/me/campaigns",
       middlewares: [sellerAuth, validateAndTransformBody(SendCampaignSchema)],
     },

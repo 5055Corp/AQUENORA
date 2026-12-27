@@ -34,6 +34,7 @@ const toOrder = (o: ApiOrder): Order => ({
   email: o.email,
   displayCurrency: o.display_currency ?? null,
   items: o.items,
+  directPay: o.direct_pay ?? null,
 });
 
 /** A photo kept as a data: address, back into a file for uploading. */
@@ -61,6 +62,7 @@ function fromSeller(se: ApiSeller): Partial<State> {
     pickup: se.pickup ?? null,
     sizeGuide: se.size_guide ?? null,
     rateCard: se.rate_card ?? [],
+    directPay: se.direct_pay ?? null,
     shipping: se.shipping ?? null,
     payout: se.payout ?? null,
     paystack: !!se.paystack_subaccount_code,
@@ -228,6 +230,32 @@ function useStoreValue(settings: Settings) {
       return '';
     } catch (e) {
       return e instanceof Error ? e.message : 'Could not save the size guide.';
+    }
+  };
+
+  /** Saves how buyers pay the seller directly (outside the payout countries). Returns an error message, or ''. */
+  const saveDirectPay = async (value: { enabled: boolean; details: string }): Promise<string> => {
+    if (!LIVE) { set({ directPay: value }); return ''; }
+    try {
+      const { seller } = await api.updateMe(s.token, { direct_pay: value });
+      set({ directPay: seller.direct_pay ?? null });
+      return '';
+    } catch (e) {
+      return e instanceof Error ? e.message : 'Could not save your payment details.';
+    }
+  };
+
+  /** A "pay me directly" order: the money arrived, or it never came (the order is cancelled). */
+  const directPayment = async (id: string, outcome: 'paid' | 'not-paid') => {
+    if (!LIVE) {
+      set(st => ({ orders: st.orders.map(o => (o.id === id ? (outcome === 'paid' ? { ...o, directPay: 'received' } : { ...o, status: 'canceled' }) : o)) }));
+      return;
+    }
+    try {
+      const { order } = await api.directPayment(s.token, id, outcome);
+      set(st => ({ orders: st.orders.map(o => (o.id === id ? toOrder(order) : o)) }));
+    } catch (e) {
+      fail(e);
     }
   };
 
@@ -952,7 +980,7 @@ function useStoreValue(settings: Settings) {
     pickup, savePickup, savePayout,
     s, set, settings, toast, flash, isMobile, framed, country, fmt, fromUsd, slug, shopNameShown, storeUrl,
     products, toggleHelp, advanceOrder, copyLink, shareWhatsApp, startOver,
-    design, setDesign, planInfo, refreshPlan, startTrial, requestUpgrade, setAutoRenew, connectDomain, checkDomain, removeDomain, live: LIVE, submitAuth, confirmDevice, resendDeviceCode, finishOnboarding, addProduct, importProducts, setProductCost, publishDesign, logOut, deleteAccount, setListed, saveCity, saveSizeGuide, saveRateCard, retryLoad, joinTeam, skipTeamInvite, submitVerification, disputeAction, setCollections, saveBookings, saveBookingEmail,
+    design, setDesign, planInfo, refreshPlan, startTrial, requestUpgrade, setAutoRenew, connectDomain, checkDomain, removeDomain, live: LIVE, submitAuth, confirmDevice, resendDeviceCode, finishOnboarding, addProduct, importProducts, setProductCost, publishDesign, logOut, deleteAccount, setListed, saveCity, saveSizeGuide, saveRateCard, saveDirectPay, directPayment, retryLoad, joinTeam, skipTeamInvite, submitVerification, disputeAction, setCollections, saveBookings, saveBookingEmail,
     showHints: settings.showHelpHints,
     h1Size: isMobile ? '30px' : '40px',
   };

@@ -123,10 +123,18 @@ export function TrackOrder({ token, design: d, shopName, verified, fmt, onBack }
           }
           const { steps, at, headline } = stepsOf(o, shopName);
           const wa = state.data.store.whatsapp;
+          const unpaid = o.pay_direct?.status === 'awaiting';
           return (
             <>
               <div className="tr-no">ORDER #{o.display_id}</div>
-              <h1 className="tr-h">{headline}</h1>
+              <h1 className="tr-h">{unpaid ? `Waiting for your payment to ${shopName}` : headline}</h1>
+              {unpaid && (
+                <section className="tr-items" style={{ background: c.card }}>
+                  <p>Send <b>{o.total.toLocaleString()} {o.currency_code.toUpperCase()}</b> to {shopName}, with <b>Order {o.display_id}</b> as the reference:</p>
+                  {o.pay_direct?.details && <div className="sp-payto">{o.pay_direct.details}</div>}
+                  <p>{shopName} will confirm here once the money arrives, then get your order ready.</p>
+                </section>
+              )}
               <ol className="tr-steps" style={{ background: c.card }}>
                 {steps.map((s, i) => (
                   <li key={s.label} className={i < at || (i === at && at === steps.length - 1) ? 'done' : i === at ? 'now' : 'todo'} aria-current={i === at ? 'step' : undefined}>

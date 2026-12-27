@@ -96,6 +96,8 @@ export interface ApiSeller {
   size_guide?: unknown;
   /** Rate card: up to 3 pictures of the price list, on the store and booking page. */
   rate_card?: string[] | null;
+  /** Outside the payout countries: buyers pay the seller directly (bank or mobile money details). */
+  direct_pay?: { enabled: boolean; details: string } | null;
   /** Ship-from address and delivery options (see shipping.ts), or null if never set. */
   shipping: unknown;
   /** The bank account sales are paid into (set once Paystack is connected). */
@@ -267,6 +269,8 @@ export interface ApiOrder {
   /** Items after any discount code. */
   total: number;
   discount?: { code: string; amount: number } | null;
+  /** Paid directly to the seller: "awaiting" until they mark it paid. */
+  direct_pay?: 'awaiting' | 'received' | null;
 }
 
 export type Period = '7d' | '30d' | 'all';
@@ -462,7 +466,7 @@ export function sellerIdFromToken(token: string): string {
 const PUBLISHABLE_KEY: string = import.meta.env.VITE_MEDUSA_PUBLISHABLE_KEY ?? '';
 
 export interface PublicStore {
-  store: Pick<ApiSeller, 'id' | 'name' | 'handle' | 'category' | 'country_code' | 'city' | 'size_guide' | 'currency_code' | 'sells_abroad' | 'theme' | 'accent' | 'font' | 'announcement' | 'design' | 'collections'> & { show_badge?: boolean; pickup?: unknown; accepts_payments?: boolean; service_fee_percent?: number; verified?: boolean; top_seller?: boolean; bookings?: boolean; rating?: { average: number; count: number }; shipping?: { ships_from: string | null; options: unknown[]; excluded?: string[]; cutoff?: string | null } };
+  store: Pick<ApiSeller, 'id' | 'name' | 'handle' | 'category' | 'country_code' | 'city' | 'size_guide' | 'currency_code' | 'sells_abroad' | 'theme' | 'accent' | 'font' | 'announcement' | 'design' | 'collections'> & { show_badge?: boolean; pickup?: unknown; accepts_payments?: boolean; pay_direct?: boolean; service_fee_percent?: number; verified?: boolean; top_seller?: boolean; bookings?: boolean; rating?: { average: number; count: number }; shipping?: { ships_from: string | null; options: unknown[]; excluded?: string[]; cutoff?: string | null } };
   products: ApiProduct[];
 }
 
@@ -498,6 +502,8 @@ export interface TrackedOrder {
     made_to_order_days: number | null;
     place: string | null;
     pickup_address: string | null;
+    /** Paid directly to the shop: its details stay here until the shop confirms the money arrived. */
+    pay_direct?: { status: 'awaiting' | 'received'; details: string | null } | null;
   };
   store: { name: string; handle: string; whatsapp: string | null };
   dispute: Dispute | null;
@@ -728,7 +734,10 @@ export const submitInterview = (body: {
 
 /** Starts paying: returns Paystack's payment page to send the buyer to. */
 export const startCheckout = (handle: string, body: CheckoutRequest) =>
-  storePost<{ reference: string; authorization_url: string }>(`/store/sellers/${encodeURIComponent(handle)}/checkout`, body);
+  storePost<{ reference: string; authorization_url: string; direct?: undefined } | DirectOrder>(`/store/sellers/${encodeURIComponent(handle)}/checkout`, body);
+
+/** Checkout at a shop buyers pay directly: the order is placed, and these are the shop's payment details. */
+export interface DirectOrder { reference: string; direct: true; pay_to: string; order: { id: string; display_id: number }; track_token: string; amount: number; currency_code: string }
 
 /** After Paystack sends the buyer back: did the payment go through? */
 export const verifyPayment = (reference: string) => storePost<PaymentResult>('/store/payments/verify', { reference });
@@ -812,6 +821,9 @@ export const api = {
   orders: (token: string) => request<{ orders: ApiOrder[] }>('/sellers/me/orders', { token }),
   updateOrder: (token: string, id: string, status: 'shipped' | 'delivered' | 'ready' | 'collected') =>
     request<{ order: ApiOrder }>(`/sellers/me/orders/${encodeURIComponent(id)}`, { body: { status }, token }),
+  /** A "pay the shop directly" order: the money arrived (paid) or never came (not-paid: cancelled, back in stock). */
+  directPayment: (token: string, id: string, outcome: 'paid' | 'not-paid') =>
+    request<{ order: ApiOrder }>(`/sellers/me/orders/${encodeURIComponent(id)}/${outcome}`, { body: {}, token }),
 
   finance: (token: string, period: Period) => request<Finance>(`/sellers/me/finance?period=${period}`, { token }),
 

@@ -42,26 +42,8 @@ export function PayoutSettings({ id }: { id?: string }) {
     return () => { stale = true; };
   }, [live, open, banks, s.token]);
 
-  // Sellers outside Nigeria: payouts aren't connected yet.
-  if (!PAYOUT_COUNTRIES.includes(country.id)) {
-    return (
-      <section id={id} className="card payout-card" aria-labelledby="payout-title">
-        <div className="pickup-head">
-          <div>
-            <h2 id="payout-title" className="card-title">Get paid <span className="soon-pill">Coming soon</span></h2>
-            <p className="pickup-sub">
-              Payouts for sellers in {country.id === 'DI' ? 'the diaspora' : country.name} are coming soon: your sales will go straight to your own bank{country.id === 'GH' ? ' or mobile money' : ''}, just like in Nigeria.
-            </p>
-          </div>
-        </div>
-        <ul className="soon-list">
-          <li>Keep building: add products and photos, and design your store now.</li>
-          <li>Your store is ready for launch day. Buyers can see it, but online checkout switches on when payouts open.</li>
-          <li>We'll email you as soon as you can connect your bank.</li>
-        </ul>
-      </section>
-    );
-  }
+  // Sellers outside Nigeria: Paystack payouts aren't connected yet, so buyers pay them directly.
+  if (!PAYOUT_COUNTRIES.includes(country.id)) return <DirectPaySettings id={id} />;
 
   const save = async () => {
     const bank = banks?.find(b => b.code === code);
@@ -132,6 +114,78 @@ export function PayoutSettings({ id }: { id?: string }) {
         <div><dt>Paystack fee (about)</dt><dd>{fmt(paystackFee)}</dd></div>
         <div className="split-you"><dt>Paid to you</dt><dd>{fmt(yours)}</dd></div>
       </dl>
+    </section>
+  );
+}
+
+/**
+ * Outside the payout countries: the seller's bank or mobile money details. Buyers place the order,
+ * see these details, and pay the seller directly; the seller marks the order paid when the money arrives.
+ */
+function DirectPaySettings({ id }: { id?: string }) {
+  const { s, saveDirectPay, country } = useStore();
+  const saved = s.directPay;
+  const [editing, setEditing] = useState(!saved?.details);
+  const [details, setDetails] = useState(saved?.details ?? '');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const where = country.id === 'DI' ? 'the diaspora' : country.name;
+  const save = async (enabled: boolean, text = details) => {
+    setBusy(true);
+    const msg = await saveDirectPay({ enabled, details: text.trim() });
+    setBusy(false);
+    setError(msg);
+    if (!msg) setEditing(false);
+  };
+  const on = !!saved?.enabled && !!saved.details;
+  return (
+    <section id={id} className="card payout-card" aria-labelledby="payout-title">
+      <div className="pickup-head">
+        <div>
+          <h2 id="payout-title" className="card-title">Get paid</h2>
+          <p className="pickup-sub">
+            Online card payments for sellers in {where} are coming soon. Until then, buyers place their order and pay you directly by bank transfer{country.id === 'GH' || country.id === 'CI' || country.id === 'SN' ? ' or mobile money' : ''}. AQUENORA takes no fee on these orders.
+          </p>
+        </div>
+        {!editing && saved?.details && (
+          <button type="button" className="btn-sm pickup-edit" onClick={() => { setDetails(saved.details); setEditing(true); }}>Edit</button>
+        )}
+      </div>
+      {editing ? (
+        <div className="dp-form">
+          <label className="ob-label" htmlFor="dp-details">Where buyers send the money</label>
+          <textarea
+            id="dp-details"
+            className="field dp-text"
+            value={details}
+            maxLength={600}
+            placeholder={'Bank: GCB Bank\nAccount name: Ama Mensah\nAccount number: 1234567890\n\nor MTN Mobile Money: 024 123 4567 (Ama Mensah)'}
+            onChange={e => setDetails(e.target.value)}
+          />
+          <p className="pickup-sub">Buyers see this only after they place an order. Never share PINs, passwords or card numbers.</p>
+          {error && <p className="field-error" role="alert">{error}</p>}
+          <div className="dp-actions">
+            {saved?.details && <button type="button" className="btn-sm ship-form-btn" onClick={() => { setEditing(false); setError(''); }}>Cancel</button>}
+            <button type="button" className="btn-dark btn-sm" disabled={busy || details.trim().length < 8} onClick={() => save(true)}>
+              {busy ? 'Saving…' : 'Save and turn on'}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <>
+          <div className="sp-payto dp-saved">{saved?.details}</div>
+          <label className="dp-toggle">
+            <input type="checkbox" checked={on} disabled={busy} onChange={e => save(e.target.checked, saved?.details ?? '')} />
+            <span>{on ? 'Buyers can order and pay you directly' : 'Turned off: buyers can\'t check out yet'}</span>
+          </label>
+          {error && <p className="field-error" role="alert">{error}</p>}
+          <ul className="soon-list">
+            <li>New orders show <b>Waiting for payment</b>. Tap <b>Mark as paid</b> once the money arrives, then pack the order.</li>
+            <li>Money never came? Tap <b>Not paid</b>: the order is cancelled and the items go back into stock.</li>
+            {s.verification !== 'verified' && <li>Checkout opens once AQUENORA has verified your business (Business → Verification).</li>}
+          </ul>
+        </>
+      )}
     </section>
   );
 }

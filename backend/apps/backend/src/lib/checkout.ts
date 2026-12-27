@@ -52,6 +52,7 @@ type CheckoutSeller = {
   paystack_subaccount_code?: string | null
   verification_status?: string | null
   suspended_at?: string | Date | null
+  direct_pay?: DirectPay | null
   pickup?: { enabled?: boolean; address?: string; area?: string } | null
   sells_abroad?: boolean
   shipping?: Shipping | null
@@ -98,6 +99,25 @@ type CheckoutData = {
 
 const round2 = (n: number) => Math.round(n * 100) / 100
 
+/** A seller outside the payout countries: buyers pay them directly (their bank or mobile money). */
+export type DirectPay = { enabled?: boolean; details?: string }
+
+/**
+ * The seller's payment details when buyers pay them directly, or null. Only for verified shops in
+ * countries AQUENORA can't pay out to yet; once Paystack works there, checkout goes through Paystack.
+ */
+export function directPayDetails(seller: { country_code: string; verification_status?: string | null; suspended_at?: string | Date | null; direct_pay?: DirectPay | null }): string | null {
+  if (seller.suspended_at || seller.verification_status !== "verified") return null
+  if (PAYSTACK_CURRENCY[seller.country_code] && payoutCountries().has(seller.country_code)) return null
+  const d = seller.direct_pay
+  const details = d?.enabled ? d.details?.trim() : ""
+  return details && details.length >= 8 ? details : null
+}
+
+/** Can buyers check out at this shop (online with Paystack, or paying the seller directly)? */
+export const acceptsOrders = (seller: Parameters<typeof paymentsBlocker>[0] & { direct_pay?: DirectPay | null }) =>
+  paymentsBlocker(seller) === null || directPayDetails(seller) !== null
+
 /** Why a store can't take payments right now, or null if it can. */
 export function paymentsBlocker(seller: Pick<CheckoutSeller, "country_code" | "paystack_subaccount_code" | "verification_status"> & { suspended_at?: string | Date | null }): string | null {
   // Paused by AQUENORA (moderation): no payments at all.
@@ -135,6 +155,7 @@ async function sellerByHandle(container: MedusaContainer, handle: string): Promi
       "paystack_subaccount_code",
       "verification_status",
       "suspended_at",
+      "direct_pay",
       "pickup",
       "sells_abroad",
       "shipping",
@@ -180,13 +201,14 @@ function allowedReturnUrl(url: string, seller: CheckoutSeller): boolean {
 export async function startCheckout(container: MedusaContainer, handle: string, body: CheckoutBody) {
   const seller = await sellerByHandle(container, handle)
   const blocker = paymentsBlocker(seller)
-  if (blocker) {
+  const direct = blocker ? directPayDetails(seller) : null
+  if (blocker && !direct) {
     throw new MedusaError(MedusaError.Types.NOT_ALLOWED, blocker)
   }
   if (body.fulfillment === "pickup" && !seller.pickup?.enabled) {
     throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "This store doesn't offer pickup.")
   }
-  if (!allowedReturnUrl(body.return_url, seller)) {
+  if (!direct && !allowedReturnUrl(body.return_url, seller)) {
     throw new MedusaError(MedusaError.Types.INVALID_DATA, "Invalid return address.")
   }
 
@@ -195,6 +217,10 @@ export async function startCheckout(container: MedusaContainer, handle: string, 
   const allDigital = items.every((i) => i.digital)
   if (body.fulfillment === "digital" && !allDigital) {
     throw new MedusaError(MedusaError.Types.INVALID_DATA, "Some things in your bag need delivery. Choose delivery or pickup.")
+  }
+  // Downloads are delivered the moment they're paid, so they need an online payment.
+  if (direct && items.some((i) => i.digital)) {
+    throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "Downloads can't be bought from this shop yet. Remove them from your bag to order the rest.")
   }
   const fulfillment: CheckoutData["fulfillment"] = allDigital ? "digital" : body.fulfillment
   if (fulfillment === "delivery" && (!body.address || !body.city || !body.country)) {
@@ -216,11 +242,11 @@ export async function startCheckout(container: MedusaContainer, handle: string, 
   const shipping = fulfillment === "delivery" ? chooseShipping(seller, body) : undefined
   // The buyer pays for the items (after any discount), delivery, and AQUENORA's service fee on top.
   // The fee is on the items only (never delivery), so the shop gets its full price.
+  // Paying the seller directly: AQUENORA takes no fee (the money never passes through us).
   const plan = await resolvePlan(container, seller)
-  const rate = plan.commission_percent / 100
+  const rate = direct ? 0 : plan.commission_percent / 100
   const platformFee = round2(itemsPaid * rate)
   const amount = round2(itemsPaid + (shipping?.price ?? 0) + platformFee)
-  const currency = PAYSTACK_CURRENCY[seller.country_code]!
   const reference = newReference()
 
   const data: CheckoutData = {
@@ -240,6 +266,10 @@ export async function startCheckout(container: MedusaContainer, handle: string, 
     service_fee: platformFee,
     items,
   }
+  if (direct) {
+    return placeDirectOrder(container, { seller, data, reference, amount, details: direct })
+  }
+  const currency = PAYSTACK_CURRENCY[seller.country_code]!
   const sellers = container.resolve<SellerModuleService>(SELLER_MODULE)
   await sellers.createCheckouts({
     reference,
@@ -272,6 +302,68 @@ export async function startCheckout(container: MedusaContainer, handle: string, 
     },
   })
   return { reference, authorization_url: page.authorization_url, amount, currency_code: seller.currency_code }
+}
+
+/**
+ * Pay the seller directly: the order is placed now (stock held) and marked "waiting for payment";
+ * the buyer sees the seller's bank or mobile money details, and the seller marks it paid once the
+ * money arrives (or cancels it). No Paystack, no AQUENORA fee.
+ */
+async function placeDirectOrder(
+  container: MedusaContainer,
+  input: { seller: CheckoutSeller; data: CheckoutData; reference: string; amount: number; details: string }
+) {
+  const { seller, data, reference, amount, details } = input
+  const { result: order } = await createSellerOrderWorkflow(container).run({
+    input: {
+      seller_id: seller.id,
+      email: data.email,
+      customer_name: data.name,
+      phone: data.phone,
+      address: data.address,
+      city: data.city,
+      region: data.region,
+      postal_code: data.postal_code,
+      country: data.country,
+      shipping: data.shipping,
+      display_currency: data.display_currency,
+      marketing_opt_in: data.marketing_opt_in,
+      fulfillment: data.fulfillment,
+      discount: data.discount,
+      items: data.items.map((i) => ({
+        product_id: i.product_id,
+        quantity: i.quantity,
+        unit_price: i.unit_price,
+        title: i.title,
+        options: i.options,
+        first_choice: i.first_choice,
+        note: i.note,
+      })),
+      reduce_stock: true,
+      direct_pay: { reference },
+    },
+  })
+  if (data.discount) {
+    const sales = round2(data.items.reduce((a, i) => a + i.quantity * i.unit_price, 0) - data.discount.amount)
+    await recordDiscountUse(container, { seller_id: seller.id, code: data.discount.code, amount: data.discount.amount, sales, email: data.email, source: "order", source_id: order.id }).catch(() => undefined)
+  }
+  const query = container.resolve(ContainerRegistrationKeys.QUERY)
+  const { data: rows } = await query.graph({ entity: "seller", fields: ["design"], filters: { id: seller.id } })
+  await emailBuyer(container, { seller: { name: seller.name, handle: seller.handle, design: (rows[0] as { design?: unknown } | undefined)?.design }, data, order, currency: seller.currency_code, payDirect: { details, amount } })
+  await pushToSeller(container, seller.id, {
+    title: `New order #${order.display_id}: waiting for payment`,
+    body: `${data.name.split(/\s+/)[0]} will pay you ${money(amount, seller.currency_code)} directly for ${data.items.map((i) => `${i.quantity} × ${i.title}`).join(", ")}. Mark it paid once the money arrives.`.slice(0, 180),
+    tab: "orders",
+  })
+  return {
+    reference,
+    direct: true as const,
+    pay_to: details,
+    order: { id: order.id, display_id: order.display_id },
+    track_token: trackToken(order.id),
+    amount,
+    currency_code: seller.currency_code,
+  }
 }
 
 /** The bag priced from the seller's own products, with stock checked. */
@@ -510,7 +602,7 @@ async function orderRef(container: MedusaContainer, id: string) {
 /** "Order confirmed" email with the tracking link. A failed email never undoes the order. */
 async function emailBuyer(
   container: MedusaContainer,
-  input: { seller: { name: string; handle: string; design?: unknown }; data: CheckoutData; order: { id: string; display_id: number }; currency: string }
+  input: { seller: { name: string; handle: string; design?: unknown }; data: CheckoutData; order: { id: string; display_id: number }; currency: string; payDirect?: { details: string; amount: number } }
 ) {
   try {
     const days = Math.max(0, ...input.data.items.map((i) => i.made_to_order_days ?? 0))
@@ -529,6 +621,7 @@ async function emailBuyer(
       downloads: input.data.items.some((i) => i.digital),
       digitalOnly: input.data.fulfillment === "digital",
       whatsapp: (input.seller.design as { social?: { whatsapp?: string } } | null | undefined)?.social?.whatsapp || null,
+      payDirect: input.payDirect ?? null,
     })
     await container.resolve(Modules.NOTIFICATION).createNotifications({
       to: input.data.email,

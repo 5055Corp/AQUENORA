@@ -62,6 +62,15 @@ export const UpdateSellerSchema = z
     city: city.nullable(),
     size_guide: SizeGuideSchema.nullable(),
     rate_card: RateCardSchema.nullable(),
+    /** Outside the payout countries: buyers pay the seller directly. */
+    direct_pay: z
+      .object({
+        enabled: z.boolean(),
+        details: z.string().trim().max(600, "Keep your payment details under 600 characters."),
+      })
+      .strict()
+      .refine((d) => !d.enabled || d.details.length >= 8, "Add your bank or mobile money details first.")
+      .nullable(),
     sells_abroad: z.boolean(),
     theme: z.enum(["harmattan", "lagos", "savanna"]),
     accent: z.enum(["terracotta", "leaf", "indigo", "hibiscus"]),
