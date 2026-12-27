@@ -3,6 +3,7 @@ import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/util
 import { looksLikeImage } from "../../../../lib/image-bytes"
 import {
   addPhotoUse,
+  failureReason,
   monthOf,
   type PhotoAiUsage,
   photoAiConfig,
@@ -38,7 +39,8 @@ export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse) 
 /**
  * POST /sellers/me/product-suggestions { mime_type, data (base64) }
  * Suggests a name, description, category and type from one product photo. Saves nothing: the seller
- * checks the suggestion and adds the product as usual. `suggestion` is null when the photo isn't a product.
+ * checks the suggestion and adds the product as usual. `suggestion` is null when the photo isn't a product,
+ * or when the AI gave no answer: then `failed` says why ("key", "credit", "busy" or "unreadable").
  */
 export async function POST(req: AuthenticatedMedusaRequest<ProductSuggestionBody>, res: MedusaResponse) {
   const { mime_type, data } = req.validatedBody
@@ -73,8 +75,11 @@ export async function POST(req: AuthenticatedMedusaRequest<ProductSuggestionBody
     // A billed answer still counts toward AQUENORA's spend, but not against the seller's allowance.
     const billed = e instanceof PhotoSuggestError ? e.billed : undefined
     if (billed) await recordPhotoSuggestionWorkflow(req.scope).run({ input: { seller_id: seller.id, cost_usd: billed.cost_usd, count: false } })
-    logger.warn(`photo-suggest failed seller=${seller.id} ${(e as Error).name}: ${(e as Error).message}`)
-    throw new MedusaError(MedusaError.Types.UNEXPECTED_STATE, "We couldn't read this photo. Fill in the details yourself.")
+    const reason = failureReason(e)
+    logger.warn(`photo-suggest failed seller=${seller.id} reason=${reason} ${(e as Error).name}: ${(e as Error).message}`)
+    // Not an error response: the app shows a message for the reason, and the seller fills in the form.
+    res.json({ suggestion: null, failed: reason, allowance })
+    return
   }
   await recordPhotoSuggestionWorkflow(req.scope).run({ input: { seller_id: seller.id, cost_usd: result.cost_usd, count: true } })
   logger.info(`photo-suggest seller=${seller.id} model=${result.model} in=${result.input_tokens} out=${result.output_tokens} usd=${result.cost_usd.toFixed(5)}`)

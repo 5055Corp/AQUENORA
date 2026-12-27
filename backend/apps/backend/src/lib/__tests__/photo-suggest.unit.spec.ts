@@ -1,4 +1,5 @@
-import { addPhotoUse, cleanSuggestion, costUsd, photoAiConfig, photoAllowance, PhotoSuggestError, suggestFromPhoto, SUGGESTION_SCHEMA } from "../photo-suggest"
+import Anthropic from "@anthropic-ai/sdk"
+import { addPhotoUse, failureReason, cleanSuggestion, costUsd, photoAiConfig, photoAllowance, PhotoSuggestError, suggestFromPhoto, SUGGESTION_SCHEMA } from "../photo-suggest"
 
 const now = new Date("2026-12-27T10:00:00Z")
 const cfg = photoAiConfig({ ANTHROPIC_API_KEY: "k" } as NodeJS.ProcessEnv)
@@ -74,5 +75,15 @@ describe("photo suggestions", () => {
     const { api } = fake({ model: "claude-opus-5-6", stop_reason: "refusal", usage: { input_tokens: 1000, output_tokens: 0 }, content: [] })
     await expect(suggestFromPhoto({ ...input, api })).rejects.toBeInstanceOf(PhotoSuggestError)
     await suggestFromPhoto({ ...input, api }).catch((e) => expect(e.billed.cost_usd).toBeCloseTo(0.004))
+  })
+
+  it("names why a suggestion failed", () => {
+    const h = new Headers()
+    expect(failureReason(new Anthropic.AuthenticationError(401, { message: "invalid x-api-key" }, "invalid x-api-key", h))).toBe("key")
+    expect(failureReason(new Anthropic.BadRequestError(400, { type: "error", error: { type: "invalid_request_error", message: "Your credit balance is too low to access the Anthropic API." } }, undefined, h))).toBe("credit")
+    expect(failureReason(new Anthropic.RateLimitError(429, {}, "rate limited", h))).toBe("busy")
+    expect(failureReason(new Anthropic.APIConnectionError({ message: "down" }))).toBe("busy")
+    expect(failureReason(new PhotoSuggestError("refusal"))).toBe("unreadable")
+    expect(failureReason(new Error("other"))).toBe("unreadable")
   })
 })

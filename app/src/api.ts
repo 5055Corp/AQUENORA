@@ -917,9 +917,9 @@ export const api = {
   calendarLink: (token: string, renew = false) => request<{ url: string; webcal: string }>('/sellers/me/booking-calendar', { token, body: { renew } }),
   // ---- email blasts ----
   photoAllowance: (token: string) => request<{ allowance: PhotoAllowance }>('/sellers/me/product-suggestions', { token }),
-  /** Suggestion is null when the photo doesn't show a product. */
+  /** Suggestion is null when the photo doesn't show a product, or when the AI gave no answer (`failed` says why). */
   suggestProduct: (token: string, body: { mime_type: string; data: string }) =>
-    request<{ suggestion: ProductSuggestion | null; allowance: PhotoAllowance }>('/sellers/me/product-suggestions', { body, token }),
+    request<{ suggestion: ProductSuggestion | null; failed?: 'key' | 'credit' | 'busy' | 'unreadable'; allowance: PhotoAllowance }>('/sellers/me/product-suggestions', { body, token }),
   emailAllowance: (token: string) => request<{ allowance: EmailAllowance }>('/sellers/me/email-allowance', { token }),
   buyEmails: (token: string, count: number, return_url: string) =>
     request<{ payment_url: string; amount: number; currency_code: string }>('/sellers/me/email-credits', { token, body: { count, return_url } }),

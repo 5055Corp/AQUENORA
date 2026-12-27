@@ -1,6 +1,6 @@
 import { Migration } from "@medusajs/framework/mikro-orm/migrations";
 
-export class Migration20261227050000 extends Migration {
+export class Migration20261227051000 extends Migration {
 
   override async up(): Promise<void> {
     // Monthly AI spend (product suggestions from a photo), for the owner's spend ceiling.
