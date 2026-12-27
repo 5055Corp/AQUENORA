@@ -5,7 +5,7 @@
 // AQUENORA pays for each photo (Anthropic bills the ANTHROPIC_API_KEY account per use). Settings, all optional
 // except the key:
 //   ANTHROPIC_API_KEY             turns the feature on
-//   PHOTO_AI_MODEL                default claude-opus-5-6 (claude-sonnet-5-6 and claude-haiku-5-5 cost less)
+//   PHOTO_AI_MODEL                default claude-haiku-5-5 (cheapest); claude-sonnet-5-6 or claude-opus-5-6 if it needs to be more accurate
 //   PHOTO_AI_FREE_PER_MONTH       photos a month on the Free plan (default 20)
 //   PHOTO_AI_PRO_PER_MONTH        photos a month on Pro and the free trial (default 300)
 //   PHOTO_AI_DAILY_CAP            photos a day per seller, any plan (default 50)
@@ -33,7 +33,7 @@ const num = (v: string | undefined, d: number) => {
 export function photoAiConfig(env: NodeJS.ProcessEnv = process.env): PhotoAiConfig {
   return {
     enabled: !!env.ANTHROPIC_API_KEY?.trim(),
-    model: env.PHOTO_AI_MODEL?.trim() || "claude-opus-5-6",
+    model: env.PHOTO_AI_MODEL?.trim() || "claude-haiku-5-5",
     free_per_month: Math.floor(num(env.PHOTO_AI_FREE_PER_MONTH, 20)),
     pro_per_month: Math.floor(num(env.PHOTO_AI_PRO_PER_MONTH, 300)),
     daily_cap: Math.floor(num(env.PHOTO_AI_DAILY_CAP, 50)),

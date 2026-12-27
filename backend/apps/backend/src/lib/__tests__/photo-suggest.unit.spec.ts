@@ -5,9 +5,9 @@ const cfg = photoAiConfig({ ANTHROPIC_API_KEY: "k" } as NodeJS.ProcessEnv)
 
 describe("photo suggestions", () => {
   it("reads settings with defaults", () => {
-    expect(cfg).toEqual({ enabled: true, model: "claude-opus-5-6", free_per_month: 20, pro_per_month: 300, daily_cap: 50, monthly_budget_usd: 50 })
-    const c = photoAiConfig({ PHOTO_AI_MODEL: "claude-haiku-5-5", PHOTO_AI_FREE_PER_MONTH: "5", PHOTO_AI_MONTHLY_BUDGET_USD: "0", PHOTO_AI_DAILY_CAP: "bad" } as NodeJS.ProcessEnv)
-    expect(c).toMatchObject({ enabled: false, model: "claude-haiku-5-5", free_per_month: 5, monthly_budget_usd: 0, daily_cap: 50 })
+    expect(cfg).toEqual({ enabled: true, model: "claude-haiku-5-5", free_per_month: 20, pro_per_month: 300, daily_cap: 50, monthly_budget_usd: 50 })
+    const c = photoAiConfig({ PHOTO_AI_MODEL: "claude-opus-5-6", PHOTO_AI_FREE_PER_MONTH: "5", PHOTO_AI_MONTHLY_BUDGET_USD: "0", PHOTO_AI_DAILY_CAP: "bad" } as NodeJS.ProcessEnv)
+    expect(c).toMatchObject({ enabled: false, model: "claude-opus-5-6", free_per_month: 5, monthly_budget_usd: 0, daily_cap: 50 })
   })
 
   it("counts the month and the day, and resets them", () => {

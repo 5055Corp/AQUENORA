@@ -200,7 +200,7 @@ Sellers can tap **Start from a photo** on the Products page: Claude, Anthropic's
 1. Make an account at [platform.claude.com](https://platform.claude.com), add prepaid credit under **Billing** (start small, e.g. $20) and create an API key.
 2. On the backend service in Railway, set `ANTHROPIC_API_KEY` to it. Never paste it in chat or commit it to GitHub. Until it is set, the button is hidden.
 3. Optional settings (defaults in brackets):
-   - `PHOTO_AI_MODEL` (`claude-opus-5-6`, about $0.02 a photo). `claude-sonnet-5-6` is about half that, `claude-haiku-5-5` about $0.0005.
+   - `PHOTO_AI_MODEL` (`claude-haiku-5-5`, about $0.0005 a photo). If its suggestions aren't good enough, try `claude-sonnet-5-6` (about $0.01) or `claude-opus-5-6` (about $0.02).
    - `PHOTO_AI_FREE_PER_MONTH` (20) and `PHOTO_AI_PRO_PER_MONTH` (300): photos per seller each month. The free trial counts as Pro.
    - `PHOTO_AI_DAILY_CAP` (50): photos per seller per day.
    - `PHOTO_AI_MONTHLY_BUDGET_USD` (50): once the month's total AI spend reaches this, suggestions pause for everyone until the 1st. `0` means no ceiling.
