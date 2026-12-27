@@ -8,6 +8,7 @@ import {
   type Money, type OwnerNews, type Overview, type Visits, type OwnerDispute, type OwnerReport, type OwnerReviewReport, type OwnerSeller, type SellerFilter,
 } from './ownerApi';
 import { DEMO_DISPUTES, DEMO_OVERVIEW, DEMO_REPORTS, DEMO_REVIEW_REPORTS, DEMO_SELLERS } from './demo';
+import { InvitesTab } from './Invites';
 import './owner.css';
 
 const money = (m: Money) => {
@@ -17,9 +18,9 @@ const money = (m: Money) => {
 };
 const errText = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong.');
 
-type OwnerTab = 'overview' | 'todo' | 'sellers';
+type OwnerTab = 'overview' | 'todo' | 'sellers' | 'invites';
 
-/** Full-screen owner area with three tabs and a link to the full admin website. */
+/** Full-screen owner area with four tabs and a link to the full admin website. */
 export function OwnerArea({ onSignedOut, onShopperView }: { onSignedOut: () => void; onShopperView?: () => void }) {
   const [tab, setTab] = useState<OwnerTab>('overview');
   const [flash, setFlash] = useState('');
@@ -40,7 +41,7 @@ export function OwnerArea({ onSignedOut, onShopperView }: { onSignedOut: () => v
         <a className="ow-full" href={FULL_ADMIN_URL} target="_blank" rel="noopener">Full admin ↗</a>
       </header>
       <nav className="ow-tabs" role="tablist">
-        {([['overview', 'Overview'], ['todo', 'To do'], ['sellers', 'Sellers']] as const).map(([k, l]) => (
+        {([['overview', 'Overview'], ['todo', 'To do'], ['sellers', 'Sellers'], ['invites', 'Invites']] as const).map(([k, l]) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>
             {l}{k === 'todo' && waiting.count > 0 && <span className="ow-badge" aria-label={`${waiting.count} to verify`}>{waiting.count}</span>}
           </button>
@@ -57,6 +58,7 @@ export function OwnerArea({ onSignedOut, onShopperView }: { onSignedOut: () => v
         {tab === 'overview' && <OverviewTab onTodo={() => setTab('todo')} say={say} />}
         {tab === 'todo' && <TodoTab say={say} />}
         {tab === 'sellers' && <SellersTab say={say} />}
+        {tab === 'invites' && <InvitesTab say={say} />}
         <AdminEmail say={say} />
         <button type="button" className="ow-signout" onClick={signOut}>Sign out</button>
       </main>

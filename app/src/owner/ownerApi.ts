@@ -92,6 +92,15 @@ export interface OwnerReport { report_id: string; count: number; reasons: Record
 
 export interface OwnerNews { id: string; title: string; summary: string; audience: string; subject: string; eligible: number; sent: number; waiting: number }
 
+/** A "Claim your shop" invite as the owner sees it (the link itself is only shown when made or renewed). */
+export interface ShopInvite {
+  id: string;
+  status: 'open' | 'opened' | 'claimed' | 'declined' | 'cancelled' | 'expired';
+  name: string | null; handle: string | null; category: string | null; country_code: string | null; city: string | null;
+  created_at: string; expires_at: string; opened_at: string | null; ended_at: string | null; seller_id: string | null;
+}
+export interface NewInvite { invite: ShopInvite; link: string; message: string }
+
 export const ownerApi = {
   overview: (period: Overview['period']) => call<Overview>(`/admin/overview?period=${period}`),
   verifications: () => call<{ sellers: OwnerSeller[] }>('/admin/verifications?status=pending'),
@@ -108,6 +117,9 @@ export const ownerApi = {
   reviewReports: () => call<{ reports: OwnerReviewReport[] }>('/admin/review-reports'),
   moderateReview: (id: string, action: 'hide' | 'keep') => call(`/admin/review-reports/${id}`, { body: { action } }),
   reviewReport: (id: string, action: 'hide' | 'dismiss', reason?: string) => call(`/admin/reports/${id}`, { body: { action, ...(reason ? { reason } : {}) } }),
+  shopInvites: () => call<{ invites: ShopInvite[]; open: number; max_open: number }>('/admin/shop-invites'),
+  createShopInvite: (body: { name: string; category: string; country_code: string; city?: string; confirm_declined?: boolean }) => call<NewInvite>('/admin/shop-invites', { body }),
+  shopInviteAction: (id: string, action: 'cancel' | 'renew') => call<{ invite: ShopInvite; link?: string; message?: string }>(`/admin/shop-invites/${encodeURIComponent(id)}`, { body: { action } }),
   sellers: (q: string, filter: SellerFilter = 'all') => call<{ total?: number; sellers: OwnerSeller[] }>(`/admin/sellers?q=${encodeURIComponent(q)}&filter=${filter}`),
   /** "We're here to help" email + notification to a group of sellers. */
   /** Feature announcements ("News for sellers"). */

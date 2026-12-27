@@ -1,0 +1,43 @@
+/* "Claim your shop": the AQUENORA brand look (Night, Violet, Lavender, Silver lilac; Michroma headlines). */
+.cl {
+  --cl-night: #0A0612;
+  --cl-violet: #5B21B6;
+  --cl-lav: #A78BFA;
+  --cl-lilac: #CFC8DA;
+  --cl-dusk: #6B6378;
+  --cl-hair: #E4DFEA;
+  min-height: 100dvh;
+  background: var(--cl-night);
+  color: #fff;
+  font-family: 'Bricolage Grotesque', sans-serif;
+  display: flex;
+  flex-direction: column;
+}
+.cl-top { display: flex; align-items: center; justify-content: space-between; padding: 18px 24px 8px; }
+.cl .cl-logo { color: #fff; font-size: 18px; }
+.cl-eye { font-size: 11px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--cl-lav); display: flex; align-items: center; gap: 8px; }
+.cl-dim { color: var(--cl-lilac); font-size: 10px; }
+.cl-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--cl-lav); }
+.cl-body { flex: 1; display: flex; flex-direction: column; gap: 16px; padding: 36px 24px 28px; max-width: 480px; width: 100%; margin: 0 auto; box-sizing: border-box; }
+.cl-h1 { font-family: 'Michroma', sans-serif; font-weight: 400; font-size: 24px; line-height: 1.3; margin: 0; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.cl-p { font-size: 15px; line-height: 1.55; color: var(--cl-lilac); margin: 0; }
+.cl-card { margin: 10px 0 0; background: #fff; color: var(--cl-night); border-radius: 18px; overflow: hidden; }
+.cl-card > div { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--cl-hair); }
+.cl-card > div:last-child { border-bottom: 0; }
+.cl-card dt { font-size: 11px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--cl-dusk); white-space: nowrap; }
+.cl-card dd { margin: 0; font-weight: 600; font-size: 14.5px; text-align: right; overflow-wrap: anywhere; min-width: 0; }
+.cl-muted { color: var(--cl-dusk); }
+.cl-chips { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; }
+.cl-chips li { font-size: 12px; font-weight: 600; color: var(--cl-lilac); border: 1px solid rgba(167, 139, 250, 0.35); border-radius: 999px; padding: 6px 10px; }
+.cl-chips li::before { content: '✓ '; color: var(--cl-lav); }
+.cl-grow { flex: 1; min-height: 16px; }
+.cl-btn { appearance: none; border: 0; cursor: pointer; width: 100%; border-radius: 999px; padding: 16px; font: 600 15.5px 'Bricolage Grotesque', sans-serif; background: var(--cl-violet); color: #fff; }
+.cl-btn:disabled { opacity: 0.6; }
+.cl-btn-line { background: transparent; border: 1.5px solid rgba(207, 200, 218, 0.5); }
+.cl-btn-danger { background: #fff; color: #b42318; }
+.cl-row { display: flex; gap: 10px; }
+.cl-foot { text-align: center; font-size: 13.5px; color: var(--cl-lilac); margin: 0; }
+.cl-link { appearance: none; background: none; border: 0; padding: 0; color: #fff; font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.cl-confirm { background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(207, 200, 218, 0.25); border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.cl-confirm p { margin: 0; font-size: 14.5px; line-height: 1.5; color: #fff; }
+.cl-error { color: #fda29b; font-size: 14px; margin: 0; }

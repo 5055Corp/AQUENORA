@@ -24,7 +24,7 @@ export function Auth() {
     <AccountLogin
       startSeller
       initialMode={s.authMode === 'signup' || s.staffInvite ? 'signup' : 'login'}
-      notice={s.authError || invite}
+      notice={s.authError || invite || (s.claimInvite && s.claimStarted ? `Sign up to claim ${s.shopName}. Use your own email and a new password.` : '')}
       onBack={() => goToSide('shop')}
       onShopper={() => goToSide('shop')}
       // The login is saved; reopening the seller side loads the store (or starts setup for a new one).

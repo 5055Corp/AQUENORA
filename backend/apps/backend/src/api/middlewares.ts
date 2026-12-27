@@ -63,6 +63,8 @@ import {
   UpdateSellerSchema,
   OwnerLoginSchema,
   OwnerEmailSchema,
+  CreateShopInviteSchema,
+  ShopInviteActionSchema,
 } from "./sellers/validators"
 
 // Medusa only applies CORS to /store, /admin and /auth, so the seller app's
@@ -315,6 +317,17 @@ export default defineMiddlewares({
       methods: ["POST"],
       matcher: "/admin/reports/:id",
       middlewares: [validateAndTransformBody(ReviewReportSchema)],
+    },
+    // ---- "Claim your shop" invites (owner) ----
+    {
+      methods: ["POST"],
+      matcher: "/admin/shop-invites",
+      middlewares: [validateAndTransformBody(CreateShopInviteSchema)],
+    },
+    {
+      methods: ["POST"],
+      matcher: "/admin/shop-invites/:id",
+      middlewares: [validateAndTransformBody(ShopInviteActionSchema)],
     },
     {
       methods: ["POST"],

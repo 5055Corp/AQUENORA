@@ -50,6 +50,8 @@ export const CreateSellerSchema = z.object({
   sells_abroad: z.boolean().optional(),
   /** The web address of the seller who invited them (from an invite link). Ignored if unknown. */
   referral: z.string().trim().max(40).optional(),
+  /** The secret from a "Claim your shop" link (?claim=): the shop takes the invite's held web address. */
+  invite: z.string().trim().max(100).optional(),
 })
 export type CreateSellerBody = z.infer<typeof CreateSellerSchema>
 
@@ -648,3 +650,21 @@ export const OwnerLoginSchema = z.object({ email: z.string().trim().min(3).max(2
 
 /** The owner area's "Admin login email" change. */
 export const OwnerEmailSchema = z.object({ email: z.string().trim().email("Enter a valid email address.").max(200), password: z.string().min(1, "Enter your current password.").max(200) }).strict()
+
+/** "Claim your shop": the owner starts a private draft shop for a business (no photos or contact details). */
+export const CreateShopInviteSchema = z
+  .object({
+    name: shopName,
+    category: z.enum(["Fashion & clothing", "Beauty & hair", "Art & crafts", "Food & drinks", "Home & decor", "Digital products", "Services & bookings"]),
+    country_code: z.enum(SELLER_COUNTRIES),
+    city: city.optional(),
+    /** Optional: a different web address than the one from the name. */
+    handle: handle.optional(),
+    /** Create it even though this business declined an earlier invite. */
+    confirm_declined: z.boolean().optional(),
+  })
+  .strict()
+export type CreateShopInviteBody = z.infer<typeof CreateShopInviteSchema>
+
+export const ShopInviteActionSchema = z.object({ action: z.enum(["cancel", "renew"]) }).strict()
+export type ShopInviteActionBody = z.infer<typeof ShopInviteActionSchema>

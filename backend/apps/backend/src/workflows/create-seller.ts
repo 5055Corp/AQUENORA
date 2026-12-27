@@ -6,6 +6,8 @@ import { createSellerStep, ensureSellerHandleAvailableStep, type CreateSellerDat
 export type CreateSellerWorkflowInput = {
   auth_identity_id: string
   seller: Omit<CreateSellerData, "handle" | "currency_code"> & { handle?: string }
+  /** Claiming a "Claim your shop" invite: its held web address may be used. */
+  invite_id?: string
 }
 
 /** Turns a shop name into a web address: "Adire House" -> "adirehouse". Same rule as the seller app. */
@@ -30,7 +32,7 @@ export const createSellerWorkflow = createWorkflow(
       }
     })
 
-    ensureSellerHandleAvailableStep({ handle: data.handle })
+    ensureSellerHandleAvailableStep({ handle: data.handle, invite_id: input.invite_id })
     const seller = createSellerStep(data)
 
     setAuthAppMetadataStep({
