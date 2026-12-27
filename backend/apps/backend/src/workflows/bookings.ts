@@ -3,7 +3,7 @@ import { randomBytes } from "node:crypto"
 import { MedusaError } from "@medusajs/framework/utils"
 import { createStep, createWorkflow, StepResponse, WorkflowResponse } from "@medusajs/framework/workflows-sdk"
 import {
-  addManualBooking, confirmBookingPayment, customerAction, sellerAction, startBooking,
+  addManualBooking, confirmBookingPayment, customerAction, expireDirectBookings, sellerAction, startBooking,
   type CustomerAction, type ManualBookingInput, type SellerAction, type StartBookingInput,
 } from "../lib/booking-flow"
 import { bookingSettingsOf, sellerView, serviceView, type BookingRow, type ServiceRow } from "../lib/bookings"
@@ -132,6 +132,14 @@ const markBookingRemindedStep = createStep("mark-booking-reminded", async (input
 })
 export const markBookingsRemindedWorkflow = createWorkflow("mark-bookings-reminded", function (input: { ids: string[]; kind: "day" | "hour" }) {
   return new WorkflowResponse(markBookingRemindedStep(input))
+})
+
+/** Direct payments not received by their pay-by time: the booking is cancelled and the time freed. */
+const expireDirectBookingsStep = createStep("expire-direct-bookings", async (_input: Record<string, never>, { container }) => {
+  return new StepResponse(await expireDirectBookings(container))
+})
+export const expireDirectBookingsWorkflow = createWorkflow("expire-direct-bookings", function (input: Record<string, never>) {
+  return new WorkflowResponse(expireDirectBookingsStep(input))
 })
 
 export type { BookingRow }

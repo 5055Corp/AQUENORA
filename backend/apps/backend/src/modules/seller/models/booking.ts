@@ -41,6 +41,12 @@ const Booking = model.define("booking", {
   manual: model.boolean().default(false),
   /** A discount code used when booking: { code, amount } (price is already after it). */
   discount: model.json().nullable(),
+  /**
+   * Paid to the provider directly (providers outside the payout countries):
+   * { status: "awaiting" | "received" | "not_paid" | "expired", amount, pay_by, details }.
+   * The time is held until pay_by; the provider marks it paid or not paid.
+   */
+  direct_pay: model.json().nullable(),
 })
 
 export default Booking

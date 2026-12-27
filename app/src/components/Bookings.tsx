@@ -1,6 +1,6 @@
 // Orders tab → Bookings (service providers only): the week, the day's appointments, and adding one by hand.
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { api, type SellerBooking, type Service, type TimeBlock } from '../api';
+import { api, type SellerBooking, type SellerBookingAction, type Service, type TimeBlock } from '../api';
 import { useStore } from '../store';
 import { BlockTimeSheet, blocksOnDay } from './BusinessTeam';
 import { BookingCalendar } from './BookingCalendar';
@@ -62,20 +62,23 @@ export function Bookings() {
   ].sort((a, b) => a.at.localeCompare(b.at));
   const staffName = (id?: string | null) => team.find(m => m.id === id)?.name;
   const refunds = (list ?? []).filter(b => b.refund_due > 0 && !b.refunded_at);
+  // Customers paying the provider directly (outside the payout countries): waiting for the money.
+  const awaiting = (list ?? []).filter(isAwaiting).sort((a, b) => a.starts_at.localeCompare(b.starts_at));
 
-  const act = async (b: SellerBooking, action: 'complete' | 'no_show' | 'refunded' | 'cancel') => {
+  const act = async (b: SellerBooking, action: SellerBookingAction) => {
     let reason: string | undefined;
     if (action === 'cancel') {
       const r = window.prompt(`Cancel ${b.customer_name}'s booking? Tell them why (optional):`);
       if (r === null) return;
       reason = r.trim() || undefined;
     }
+    if (action === 'deposit_not_paid' && !window.confirm(`Cancel ${b.customer_name}'s booking as not paid? The time will be free again.`)) return;
     try {
-      const next = live ? (await api.bookingAction(s.token, b.id, { action, reason })).booking
-        : { ...b, status: action === 'complete' ? 'completed' : action === 'no_show' ? 'no_show' : action === 'cancel' ? 'cancelled' : b.status, refunded_at: action === 'refunded' ? new Date().toISOString() : b.refunded_at, refund_due: action === 'cancel' ? b.paid : b.refund_due } as SellerBooking;
+      const next = live ? (await api.bookingAction(s.token, b.id, { action, reason })).booking : demoAct(b, action);
       setList(l => (l ?? []).map(x => (x.id === b.id ? next : x)));
       setOpen(null);
-      flash(action === 'complete' ? 'Marked as done' : action === 'no_show' ? "Marked as didn't come. You keep the deposit." : action === 'refunded' ? 'Marked as refunded' : 'Booking cancelled. The customer has been told.');
+      flash(action === 'complete' ? 'Marked as done' : action === 'no_show' ? "Marked as didn't come. You keep the deposit." : action === 'refunded' ? 'Marked as refunded'
+        : action === 'deposit_paid' ? 'Marked as paid. The customer has been emailed their confirmation.' : action === 'deposit_not_paid' ? 'Cancelled as not paid. The time is free again.' : 'Booking cancelled. The customer has been told.');
     } catch (e) {
       flash(e instanceof Error ? e.message : 'Could not change it.');
     }
@@ -86,8 +89,24 @@ export function Bookings() {
       <div className="bk-stats">
         <div><span>Today</span><b>{live7.filter(b => dayKey(new Date(b.starts_at)) === dayKey(new Date())).length}</b></div>
         <div><span>Next 7 days</span><b>{live7.filter(b => { const t = new Date(b.starts_at).getTime(); return t >= Date.now() - DAY && t < Date.now() + 7 * DAY; }).length}</b></div>
-        <div><span>Paid online</span><b>{fmt(live7.reduce((a, b) => a + b.paid, 0))}</b></div>
+        <div><span>{live7.some(b => b.direct_pay) ? 'Paid' : 'Paid online'}</span><b>{fmt(live7.reduce((a, b) => a + b.paid, 0))}</b></div>
       </div>
+
+      {awaiting.length > 0 && (
+        <div className="bk-alert bk-awaiting" role="status">
+          <b>{awaiting.length === 1 ? '1 booking waiting for payment' : `${awaiting.length} bookings waiting for payment`}</b>
+          {awaiting.map(b => (
+            <div key={b.id} className="bk-await-row">
+              <span><b>{b.customer_name}</b> · {fmt(b.direct_pay!.amount)} · ref {b.direct_pay!.reference}<small>{b.service_name}, {new Date(b.starts_at).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })} {time(b.starts_at)}</small></span>
+              <span className="bk-await-btns">
+                <button type="button" className="btn-sm pickup-edit" onClick={() => act(b, 'deposit_not_paid')}>Not paid</button>
+                <button type="button" className="btn-dark btn-sm" onClick={() => act(b, 'deposit_paid')}>Mark paid</button>
+              </span>
+            </div>
+          ))}
+          <small>Not marked paid by {awaiting.length === 1 ? 'its' : 'their'} pay-by time, a booking is cancelled and the time freed.</small>
+        </div>
+      )}
 
       {refunds.length > 0 && (
         <div className="bk-alert" role="status">
@@ -142,11 +161,11 @@ export function Bookings() {
         ) : row.booking && ((b) => (
           <button type="button" key={b.id} className={'bk-appt' + (b.status === 'cancelled' ? ' gone' : '')} onClick={() => setOpen(b)}>
             <span className="bk-time">{time(b.starts_at)}<small>{mins(b.duration_min)}</small></span>
-            <span className="bk-bar" style={{ background: b.status === 'cancelled' ? '#c9c0b2' : b.owed === 0 ? '#1e6b34' : b.paid > 0 ? '#5B21B6' : '#c45a37' }} />
+            <span className="bk-bar" style={{ background: b.status === 'cancelled' ? '#c9c0b2' : isAwaiting(b) ? '#d08a1e' : b.owed === 0 ? '#1e6b34' : b.paid > 0 ? '#5B21B6' : '#c45a37' }} />
             <span className="bk-who">
               <b>{b.customer_name}</b><span>{b.service_name}{b.staff_name && !who ? ` · ${b.staff_name}` : ''}</span>
-              <span className={'bk-pill ' + (b.status !== 'confirmed' ? 'grey' : b.owed === 0 ? 'ok' : b.paid > 0 ? 'mid' : 'due')}>
-                {b.status === 'cancelled' ? 'Cancelled' : b.status === 'completed' ? 'Done' : b.status === 'no_show' ? "Didn't come" : b.owed === 0 ? 'Paid in full' : b.paid > 0 ? `Deposit paid · ${fmt(b.owed)} at the shop` : `${fmt(b.owed)} at the shop`}
+              <span className={'bk-pill ' + (b.status !== 'confirmed' ? 'grey' : isAwaiting(b) ? 'due' : b.owed === 0 ? 'ok' : b.paid > 0 ? 'mid' : 'due')}>
+                {isAwaiting(b) ? `Waiting for ${fmt(b.direct_pay!.amount)}` : b.status === 'cancelled' ? (b.direct_pay?.status === 'expired' || b.direct_pay?.status === 'not_paid' ? 'Cancelled · not paid' : 'Cancelled') : b.status === 'completed' ? 'Done' : b.status === 'no_show' ? "Didn't come" : b.owed === 0 ? 'Paid in full' : b.paid > 0 ? `Deposit paid · ${fmt(b.owed)} at the shop` : `${fmt(b.owed)} at the shop`}
               </span>
             </span>
           </button>
@@ -165,7 +184,16 @@ export function Bookings() {
   );
 }
 
-function BookingSheet({ b, onClose, onAct }: { b: SellerBooking; onClose: () => void; onAct: (a: 'complete' | 'no_show' | 'cancel') => void }) {
+const isAwaiting = (b: SellerBooking) => b.status === 'confirmed' && b.direct_pay?.status === 'awaiting';
+
+/** Preview mode: what the server would do. */
+function demoAct(b: SellerBooking, action: SellerBookingAction): SellerBooking {
+  if (action === 'deposit_paid' && b.direct_pay) return { ...b, status: 'confirmed', paid: b.paid + b.direct_pay.amount, owed: Math.max(0, b.owed - b.direct_pay.amount), direct_pay: { ...b.direct_pay, status: 'received' } };
+  if (action === 'deposit_not_paid' && b.direct_pay) return { ...b, status: 'cancelled', cancelled_by: 'seller', direct_pay: { ...b.direct_pay, status: 'not_paid' } };
+  return { ...b, status: action === 'complete' ? 'completed' : action === 'no_show' ? 'no_show' : action === 'cancel' ? 'cancelled' : b.status, refunded_at: action === 'refunded' ? new Date().toISOString() : b.refunded_at, refund_due: action === 'cancel' ? b.paid : b.refund_due };
+}
+
+function BookingSheet({ b, onClose, onAct }: { b: SellerBooking; onClose: () => void; onAct: (a: SellerBookingAction) => void }) {
   const { fmt } = useStore();
   const started = new Date(b.starts_at).getTime() <= Date.now();
   return (
@@ -175,7 +203,7 @@ function BookingSheet({ b, onClose, onAct }: { b: SellerBooking; onClose: () => 
         <p className="bk-sub">{b.service_name}{b.staff_name ? ` with ${b.staff_name}` : ''} · {new Date(b.starts_at).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}, {time(b.starts_at)} – {time(b.ends_at)}</p>
         <div className="bk-money">
           <div><span>Price</span><b>{fmt(b.price)}</b></div>
-          <div><span>Paid online</span><b>{fmt(b.paid)}</b></div>
+          <div><span>{b.direct_pay ? 'Paid to you' : 'Paid online'}</span><b>{fmt(b.paid)}</b></div>
           <div><span>To pay at the shop</span><b>{fmt(b.owed)}</b></div>
           {b.tips > 0 && <div><span>Tips</span><b>{fmt(b.tips)}</b></div>}
         </div>
@@ -186,6 +214,22 @@ function BookingSheet({ b, onClose, onAct }: { b: SellerBooking; onClose: () => 
           {b.phone && <a className="btn-sm pickup-edit" href={`tel:${b.phone.replace(/[^\d+]/g, '')}`}>Call</a>}
           {b.email && <a className="btn-sm pickup-edit" href={`mailto:${b.email}`}>Email</a>}
         </div>
+        {isAwaiting(b) && (
+          <div className="bk-alert bk-awaiting">
+            <span>Expect <b>{fmt(b.direct_pay!.amount)}</b> with reference <b>{b.direct_pay!.reference}</b> by {new Date(b.direct_pay!.pay_by).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}.</span>
+            <div className="bk-await-btns">
+              <button type="button" className="btn-sm pickup-edit" onClick={() => onAct('deposit_not_paid')}>Not paid</button>
+              <button type="button" className="btn-dark btn-sm" onClick={() => onAct('deposit_paid')}>Mark {b.direct_pay!.amount < b.price ? 'deposit' : 'payment'} paid</button>
+            </div>
+            <small>Not paid cancels the booking and frees the time.</small>
+          </div>
+        )}
+        {b.status === 'cancelled' && b.direct_pay?.status === 'expired' && (
+          <div className="bk-alert">
+            <span>Cancelled because the payment wasn't marked as received in time. If {b.customer_name} did pay you, you can still confirm it while the time is free.</span>
+            <div className="bk-await-btns"><button type="button" className="btn-dark btn-sm" onClick={() => onAct('deposit_paid')}>Mark paid and rebook</button></div>
+          </div>
+        )}
         {b.status === 'confirmed' && (
           <div className="bk-actions">
             {started ? (

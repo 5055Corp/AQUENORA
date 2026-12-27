@@ -516,7 +516,7 @@ export const CustomerBookingActionSchema = z.discriminatedUnion("action", [
 export type CustomerBookingActionBody = z.infer<typeof CustomerBookingActionSchema>
 
 export const SellerBookingActionSchema = z
-  .object({ action: z.enum(["complete", "no_show", "refunded", "cancel"]), reason: z.string().trim().max(300).optional() })
+  .object({ action: z.enum(["complete", "no_show", "refunded", "cancel", "deposit_paid", "deposit_not_paid"]), reason: z.string().trim().max(300).optional() })
   .strict()
 export type SellerBookingActionBody = z.infer<typeof SellerBookingActionSchema>
 

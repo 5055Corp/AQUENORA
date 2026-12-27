@@ -124,7 +124,9 @@ export function BookingFlow({ handle, shopName, design, fmt, onBack, startServic
   const pickPerson = team.length > 1;
   const n = (k: number) => k + ((svc.addons ?? []).length ? 1 : 0) + (pickPerson ? 1 : 0);
   const personName = team.find(m => m.id === person)?.name;
-  const fee = round2(payNow * page.fee_percent / 100);
+  // Outside the payout countries: the customer sends the money to the provider directly (no fee).
+  const direct = !!page.pay_direct;
+  const fee = direct ? 0 : round2(payNow * page.fee_percent / 100);
   const tz = page.shop.timezone;
 
   const book = async () => {
@@ -271,8 +273,13 @@ export function BookingFlow({ handle, shopName, design, fmt, onBack, startServic
               <div className="bf-step">How would you like to pay?</div>
               {svc.pay_choices.map(p => (
                 <button type="button" key={p} className={'bf-opt' + (p === pay ? ' on' : '')} style={p === pay ? { borderColor: c.accent, background: tint(c.accent) } : undefined} onClick={() => setPay(p)}>
-                  <span><b>{p === 'deposit' ? `Pay the deposit now (${fmt(deposit)})` : p === 'full' ? 'Pay in full now' : 'Pay at the appointment'}</b>
-                    <small>{p === 'deposit' ? `${fmt(total - deposit)} at the appointment` : p === 'full' ? 'Nothing to pay on the day' : 'Nothing to pay now'}</small></span>
+                  {direct && p !== 'later' ? (
+                    <span><b>{p === 'deposit' ? `Pay the ${fmt(deposit)} deposit to ${shopName} directly` : `Pay the full ${fmt(total)} directly`}</b>
+                      <small>{p === 'deposit' ? `By bank transfer or mobile money. You'll see their details next. The rest (${fmt(total - deposit)}) is paid at the appointment.` : 'Nothing left to pay on the day.'}</small></span>
+                  ) : (
+                    <span><b>{p === 'deposit' ? `Pay the deposit now (${fmt(deposit)})` : p === 'full' ? 'Pay in full now' : 'Pay at the appointment'}</b>
+                      <small>{p === 'deposit' ? `${fmt(total - deposit)} at the appointment` : p === 'full' ? 'Nothing to pay on the day' : 'Nothing to pay now'}</small></span>
+                  )}
                 </button>
               ))}
             </>
@@ -293,7 +300,12 @@ export function BookingFlow({ handle, shopName, design, fmt, onBack, startServic
           <textarea className="bf-field" rows={2} placeholder="Anything they should know? (optional)" value={who.note} onChange={e => setWho({ ...who, note: e.target.value })} />
           <label className="bf-check"><input type="checkbox" checked={who.news} onChange={e => setWho({ ...who, news: e.target.checked })} /> Send me news and offers from {shopName}</label>
           <div className="bf-sum">
-            {payNow > 0 ? (
+            {payNow > 0 && direct ? (
+              <>
+                {pay === 'deposit' && <div className="mute"><span>At the appointment</span><span>{fmt(total - payNow)}</span></div>}
+                <div className="tot"><span>{pay === 'deposit' ? 'Deposit' : 'Price'} to send {shopName}</span><b>{fmt(payNow)}</b></div>
+              </>
+            ) : payNow > 0 ? (
               <>
                 <div><span>{pay === 'deposit' ? 'Deposit' : 'Price'}</span><span>{fmt(payNow)}</span></div>
                 <div className="mute"><span>Service fee ({page.fee_percent}%)</span><span>{fmt(fee)}</span></div>
@@ -303,9 +315,9 @@ export function BookingFlow({ handle, shopName, design, fmt, onBack, startServic
           </div>
           {error && <p className="bf-err" role="alert">{error}</p>}
           <button type="button" className="bf-go" disabled={busy} style={{ background: c.accent, color: c.onAccent }} onClick={book}>
-            {busy ? 'One moment…' : payNow > 0 ? `Book & pay ${fmt(payNow + fee)}` : 'Book now'}
+            {busy ? 'One moment…' : payNow > 0 && direct ? 'Book and see how to pay' : payNow > 0 ? `Book & pay ${fmt(payNow + fee)}` : 'Book now'}
           </button>
-          <p className="bf-fine">{payNow > 0 ? `Secure payment by Paystack. ${shopName} receives the full price. ` : ''}Free changes up to {page.shop.cancel_hours} hours before.</p>
+          <p className="bf-fine">{payNow > 0 && direct ? `You pay ${shopName} directly by bank transfer or mobile money. Your time is held for up to 24 hours while they wait for it. No AQUENORA fee. ` : payNow > 0 ? `Secure payment by Paystack. ${shopName} receives the full price. ` : ''}Free changes up to {page.shop.cancel_hours} hours before.</p>
         </>
       )}
     </Shell>
@@ -345,7 +357,46 @@ export function Shell({ c, title, onBack, backLabel, children }: { c: Colours; t
   );
 }
 
+/** Paying the provider directly: how much, where to, the reference, and by when. */
+function DirectPayCard({ b, fmt, c }: { b: CustomerBooking; fmt: (n: number) => string; c: Colours }) {
+  const d = b.direct_pay!;
+  const [copied, setCopied] = useState(false);
+  const by = `${longDate(d.pay_by, b.timezone)}, ${hm(d.pay_by, b.timezone)}`;
+  const copy = () => {
+    const text = `${fmt(d.amount)}\n${d.details ?? ''}\nReference: ${d.reference}`;
+    navigator.clipboard?.writeText(text).then(() => setCopied(true), () => {});
+  };
+  return (
+    <div className="bf-direct">
+      <div className="bf-direct-card" style={{ borderColor: c.cardInk + '22' }}>
+        <div className="bf-direct-row"><span>Send</span><b className="bf-direct-amt" style={{ fontFamily: c.heading }}>{fmt(d.amount)}</b></div>
+        <div className="bf-direct-to"><span>To</span><p>{d.details}</p></div>
+        <div className="bf-direct-row"><span>Reference</span><b className="bf-direct-ref">{d.reference}</b></div>
+        <div className="bf-direct-row"><span>Pay by</span><b>{by}</b></div>
+        <button type="button" className="bf-ghost" style={{ color: c.cardInk, borderColor: c.cardInk + '33' }} onClick={copy}>{copied ? 'Copied ✓' : 'Copy details'}</button>
+      </div>
+      <ol className="bf-direct-steps">
+        <li>Send {fmt(d.amount)} with the reference so they know it's you.</li>
+        <li>{b.shop.name} marks it as paid and you get an email.</li>
+        {b.owed - d.amount > 0 && <li>Pay the rest, {fmt(b.owed - d.amount)}, at the appointment.</li>}
+      </ol>
+      <p className="bf-fine">Not paid by then, the booking is cancelled and the time is freed. Pay {b.shop.name} only to the details above.</p>
+    </div>
+  );
+}
+
 function Confirmed({ b, fmt, c }: { b: CustomerBooking; fmt: (n: number) => string; c: Colours }) {
+  if (b.direct_pay?.status === 'awaiting') {
+    return (
+      <div className="bf-done bf-held">
+        <div className="bf-tick">⏱</div>
+        <h2 style={{ fontFamily: c.heading }}>Your time is held. Now send your {b.direct_pay.amount < b.price ? 'deposit' : 'payment'}.</h2>
+        <p>{b.service_name} · {longDate(b.starts_at, b.timezone)}, {hm(b.starts_at, b.timezone)}. {b.shop.name} confirms once they receive it.</p>
+        <DirectPayCard b={b} fmt={fmt} c={c} />
+        <p className="bf-fine">We've emailed you these details. They stay on your booking link until the payment is confirmed.</p>
+      </div>
+    );
+  }
   return (
     <div className="bf-done">
       <div className="bf-tick">✓</div>
@@ -410,10 +461,14 @@ export function ManageBooking({ token, reference, design, fmt, onBack }: { token
 
   if (!b) return <Shell c={c} title="Your booking" onBack={onBack}><p className="bf-empty">{error || 'Loading…'}</p></Shell>;
   const fee = round2(b.owed * info.fee_percent / 100);
+  // Waiting for the customer to pay the provider directly: nothing to pay online yet.
+  const waiting = b.status === 'confirmed' && b.direct_pay?.status === 'awaiting';
   return (
     <Shell c={c} title={b.shop.name} onBack={onBack}>
       {msg && <p className="bf-msg">{msg}</p>}
-      <span className={'bf-status ' + b.status}>{b.status === 'confirmed' ? '✓ Booked' : b.status === 'cancelled' ? 'Cancelled' : b.status === 'completed' ? 'Done' : b.status === 'pending' ? 'Waiting for payment' : 'Missed'}</span>
+      {b.direct_pay?.status === 'awaiting' && b.status === 'confirmed'
+        ? <span className="bf-status pending">Held · waiting for your payment</span>
+        : <span className={'bf-status ' + b.status}>{b.status === 'confirmed' ? '✓ Booked' : b.status === 'cancelled' ? (b.direct_pay?.status === 'expired' ? 'Cancelled · not paid in time' : 'Cancelled') : b.status === 'completed' ? 'Done' : b.status === 'pending' ? 'Waiting for payment' : 'Missed'}</span>}
       <h2 className="bf-h" style={{ fontFamily: c.heading }}>{b.service_name}</h2>
       {b.staff_name && <p className="bf-with">with {b.staff_name}</p>}
       <p className="bf-mute">{longDate(b.starts_at, b.timezone)} · {hm(b.starts_at, b.timezone)} – {hm(b.ends_at, b.timezone)}{(b.address || b.shop.address) ? ` · ${b.address || b.shop.address}` : ''}</p>
@@ -426,7 +481,17 @@ export function ManageBooking({ token, reference, design, fmt, onBack }: { token
       </div>
       {error && <p className="bf-err" role="alert">{error}</p>}
 
-      {b.status === 'confirmed' && b.owed > 0 && info.online && (
+      {b.status === 'confirmed' && b.direct_pay?.status === 'awaiting' && (
+        <>
+          <div className="bf-step">Send your {b.direct_pay.amount < b.price ? 'deposit' : 'payment'} to {b.shop.name}</div>
+          <DirectPayCard b={b} fmt={fmt} c={c} />
+        </>
+      )}
+      {b.status === 'cancelled' && (b.direct_pay?.status === 'expired' || b.direct_pay?.status === 'not_paid') && (
+        <p className="bf-fine">{b.shop.name} didn't receive your payment, so the time was freed. If you did pay, please contact them.</p>
+      )}
+
+      {b.status === 'confirmed' && b.owed > 0 && info.online && !waiting && (
         <>
           <button type="button" className="bf-go" disabled={busy} style={{ background: c.cardInk, color: c.card }} onClick={() => go({ action: 'pay_balance', return_url: back })}>
             Pay {fmt(b.owed)} now <span className="bf-light">(+ {fmt(fee)} fee)</span>
@@ -435,7 +500,7 @@ export function ManageBooking({ token, reference, design, fmt, onBack }: { token
         </>
       )}
 
-      {(b.status === 'confirmed' || b.status === 'completed') && info.online && (
+      {(b.status === 'confirmed' || b.status === 'completed') && info.online && !waiting && (
         <>
           <div className="bf-step">Leave a tip <span className="bf-badge" style={{ background: c.accent, color: c.onAccent }}>100% to {b.shop.name}</span></div>
           <div className="bf-tips">
