@@ -4,7 +4,7 @@ import { generateJwtTokenWithChecks } from "@medusajs/medusa/api/auth/utils/gene
 
 type Body = { email: string; password: string }
 
-// A few tries per minute per address, so this login can't be used to guess passwords.
+// A few tries per 10 minutes per email, so this login can't be used to guess passwords.
 const tries = new Map<string, number[]>()
 function tooMany(key: string, now = Date.now()) {
   const recent = (tries.get(key) ?? []).filter((t) => now - t < 10 * 60_000)
@@ -20,7 +20,8 @@ function tooMany(key: string, now = Date.now()) {
  */
 export async function POST(req: MedusaRequest<Body>, res: MedusaResponse) {
   const { email, password } = req.validatedBody
-  if (tooMany(`${req.ip}`)) {
+  // Per email (everyone can share one address behind the proxy), so guessing one password is slow.
+  if (tooMany(email.trim().toLowerCase())) {
     throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "Too many tries. Wait a few minutes and try again.")
   }
   const fail = () => new MedusaError(MedusaError.Types.UNAUTHORIZED, "That email and password don't match an AQUENORA admin.")
