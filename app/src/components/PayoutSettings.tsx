@@ -42,8 +42,8 @@ export function PayoutSettings({ id }: { id?: string }) {
     return () => { stale = true; };
   }, [live, open, banks, s.token]);
 
-  // Sellers outside Nigeria: Paystack payouts aren't connected yet, so buyers pay them directly.
-  if (!PAYOUT_COUNTRIES.includes(country.id)) return <DirectPaySettings id={id} />;
+  // Sellers outside Nigeria: Flutterwave (bank or mobile money) where it's on; else buyers pay them directly.
+  if (!PAYOUT_COUNTRIES.includes(country.id)) return <OutsideNigeria id={id} />;
 
   const save = async () => {
     const bank = banks?.find(b => b.code === code);
@@ -122,7 +122,7 @@ export function PayoutSettings({ id }: { id?: string }) {
  * Outside the payout countries: the seller's bank or mobile money details. Buyers place the order,
  * see these details, and pay the seller directly; the seller marks the order paid when the money arrives.
  */
-function DirectPaySettings({ id }: { id?: string }) {
+function DirectPaySettings({ id, backup }: { id?: string; backup?: boolean }) {
   const { s, saveDirectPay, country } = useStore();
   const saved = s.directPay;
   const [editing, setEditing] = useState(!saved?.details);
@@ -142,9 +142,9 @@ function DirectPaySettings({ id }: { id?: string }) {
     <section id={id} className="card payout-card" aria-labelledby="payout-title">
       <div className="pickup-head">
         <div>
-          <h2 id="payout-title" className="card-title">Get paid</h2>
+          <h2 id={backup ? undefined : 'payout-title'} className="card-title">{backup ? 'Until you connect: buyers pay you directly' : 'Get paid'}</h2>
           <p className="pickup-sub">
-            Online card payments for sellers in {where} are coming soon. Until then, buyers place their order and pay you directly by bank transfer{country.id === 'GH' || country.id === 'CI' || country.id === 'SN' ? ' or mobile money' : ''}. AQUENORA takes no fee on these orders.
+            {backup ? 'Optional. ' : `Online card payments for sellers in ${where} are coming soon. `}Until then, buyers place their order and pay you directly by bank transfer{country.id === 'GH' || country.id === 'CI' || country.id === 'SN' ? ' or mobile money' : ''}. AQUENORA takes no fee on these orders.
           </p>
         </div>
         {!editing && saved?.details && (
@@ -185,6 +185,100 @@ function DirectPaySettings({ id }: { id?: string }) {
             {s.verification !== 'verified' && <li>Checkout opens once AQUENORA has verified your business (Business → Verification).</li>}
           </ul>
         </>
+      )}
+    </section>
+  );
+}
+
+/** Demo: a few Ghanaian banks and mobile money wallets, so the Flutterwave form can be tried. */
+const DEMO_FLW_BANKS: Bank[] = [
+  { code: 'MTN', name: 'MTN Mobile Money', mobile_money: true },
+  { code: 'VODAFONE', name: 'Telecel Cash (Vodafone)', mobile_money: true },
+  { code: 'TIGO', name: 'AirtelTigo Money', mobile_money: true },
+  { code: 'GH130100', name: 'Ecobank Ghana' },
+  { code: 'GH040100', name: 'GCB Bank' },
+  { code: 'GH230100', name: 'Stanbic Bank Ghana' },
+];
+
+/**
+ * Outside Nigeria: if Flutterwave is switched on for the seller's country, they connect their bank or
+ * mobile money and buyers pay by card or mobile money; otherwise (and until then) buyers pay them directly.
+ */
+function OutsideNigeria({ id }: { id?: string }) {
+  const { s, live } = useStore();
+  const [banks, setBanks] = useState<Bank[] | null | 'off'>(live ? null : DEMO_FLW_BANKS);
+  useEffect(() => {
+    if (!live) return;
+    let stale = false;
+    api.banks(s.token)
+      .then(r => !stale && setBanks(r.provider === 'flutterwave' ? r.banks : 'off'))
+      .catch(() => !stale && setBanks('off'));
+    return () => { stale = true; };
+  }, [live, s.token]);
+  if (banks === 'off') return <DirectPaySettings id={id} />;
+  return (
+    <>
+      <FlutterwavePayout id={id} banks={banks} />
+      {!s.payout && <DirectPaySettings backup />}
+    </>
+  );
+}
+
+function FlutterwavePayout({ id, banks }: { id?: string; banks: Bank[] | null }) {
+  const { s, savePayout, country } = useStore();
+  const [editing, setEditing] = useState(false);
+  const [code, setCode] = useState('');
+  const [account, setAccount] = useState('');
+  const [phone, setPhone] = useState('');
+  const [error, setError] = useState('');
+  const open = editing || !s.payout;
+  const chosen = banks?.find(b => b.code === code);
+  const momo = !!chosen?.mobile_money;
+  const hasMomo = !!banks?.some(b => b.mobile_money);
+  const save = async () => {
+    if (!phone.trim()) return setError('Enter your phone number.');
+    const msg = await savePayout({ code, name: chosen?.name ?? '', mobile_money: momo }, momo ? account.replace(/[^\d]/g, '') : account, phone.trim());
+    setError(msg);
+    if (!msg) { setEditing(false); setAccount(''); }
+  };
+  return (
+    <section id={id} className="card payout-card" aria-labelledby="payout-title">
+      <div className="pickup-head">
+        <div>
+          <h2 id="payout-title" className="card-title">Get paid</h2>
+          {s.payout && !editing ? (
+            <p className="pickup-sub">Sales are paid into <b>{s.payout.bank_name} ••••{s.payout.account_last4}</b>{s.payout.account_name ? ` (${s.payout.account_name})` : ''}. Buyers pay by card{hasMomo ? ', mobile money' : ''} or bank transfer.</p>
+          ) : (
+            <p className="pickup-sub">Connect the {hasMomo ? 'bank account or mobile money wallet' : 'bank account'} your sales in {country.name} should go into. Buyers pay by card{hasMomo ? ', mobile money' : ''} or bank transfer, and Flutterwave pays you directly. AQUENORA never holds your money.</p>
+          )}
+        </div>
+        {s.payout && <button type="button" className="btn-sm pickup-edit" onClick={() => { setEditing(e => !e); setError(''); }}>{editing ? 'Cancel' : 'Change'}</button>}
+      </div>
+      {open && (
+        <div className="pickup-form">
+          <label className="ob-label">{hasMomo ? 'Bank or mobile money' : 'Bank'}
+            <select className="field pickup-input" value={code} disabled={!banks} onChange={e => { setCode(e.target.value); setError(''); }}>
+              <option value="">{banks ? (hasMomo ? 'Choose your bank or wallet' : 'Choose your bank') : 'Loading…'}</option>
+              {hasMomo && <optgroup label="Mobile money">{banks!.filter(b => b.mobile_money).map(b => <option key={b.code} value={b.code}>{b.name}</option>)}</optgroup>}
+              <optgroup label="Banks">{banks?.filter(b => !b.mobile_money).map(b => <option key={b.code} value={b.code}>{b.name}</option>)}</optgroup>
+            </select>
+          </label>
+          <label className="ob-label">{momo ? 'Mobile money number' : 'Account number'}
+            <input className="field pickup-input" inputMode="numeric" autoComplete="off" maxLength={20} value={account}
+              placeholder={momo ? 'e.g. 024 123 4567' : 'Your account number'}
+              onChange={e => { setAccount(momo ? e.target.value : e.target.value.replace(/\s+/g, '')); setError(''); }} />
+          </label>
+          <label className="ob-label">Your phone number
+            <input className="field pickup-input" type="tel" inputMode="tel" autoComplete="tel" value={phone} placeholder="+233 24 123 4567"
+              onChange={e => { setPhone(e.target.value); setError(''); }} />
+          </label>
+          {error && <div className="form-error" role="alert">{error}</div>}
+          <div className="pickup-actions">
+            <button type="button" className="btn-dark btn-sm" disabled={s.busy || !code || !account} onClick={save}>
+              {s.busy ? 'Connecting with Flutterwave…' : momo ? 'Connect mobile money' : 'Connect bank account'}
+            </button>
+          </div>
+        </div>
       )}
     </section>
   );

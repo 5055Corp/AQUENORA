@@ -121,7 +121,7 @@ export function Money() {
             <div className="card stat">
               <div>Fees</div>
               <div style={{ fontSize: isMobile ? 21 : 26 }}>{money(data.totals.payment_fees + data.totals.platform_fees)}</div>
-              <span className="kpi-sub">Paystack + AQUENORA</span>
+              <span className="kpi-sub">{country.id === 'NG' ? 'Paystack' : 'Flutterwave'} + AQUENORA</span>
             </div>
           </div>
 

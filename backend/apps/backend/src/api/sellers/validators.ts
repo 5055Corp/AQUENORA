@@ -236,6 +236,8 @@ export const SetPayoutSchema = z
       .string()
       .trim()
       .regex(/^[0-9A-Za-z]{6,20}$/, "Enter your account number (numbers only, no spaces)"),
+    /** Flutterwave (sellers outside Nigeria) asks for the business's phone number. */
+    phone: z.string().trim().regex(/^\+?[0-9 ()-]{7,20}$/, "Enter your phone number").optional(),
   })
   .strict()
 export type SetPayoutBody = z.infer<typeof SetPayoutSchema>

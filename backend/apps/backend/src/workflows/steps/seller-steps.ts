@@ -19,6 +19,7 @@ export type CreateSellerData = {
 
 export type UpdateSellerData = Partial<Omit<CreateSellerData, "email">> & {
   paystack_subaccount_code?: string | null
+  flutterwave?: Record<string, unknown> | null
   payout?: Record<string, unknown> | null
   pro_billing?: Record<string, unknown> | null
   shipping?: Record<string, unknown> | null

@@ -250,7 +250,7 @@ export interface Payout {
   account_name: string | null;
 }
 
-export interface Bank { name: string; code: string }
+export interface Bank { name: string; code: string; /** Flutterwave: a mobile money wallet, not a bank. */ mobile_money?: boolean }
 
 /** The delivery option a buyer chose (price in the seller's currency). */
 export interface OrderShipping { carrier: string; name: string; price: number; days: string; /** The bag's weight at checkout. */ weight_kg?: number | null }
@@ -529,7 +529,7 @@ export function sellerIdFromToken(token: string): string {
 const PUBLISHABLE_KEY: string = import.meta.env.VITE_MEDUSA_PUBLISHABLE_KEY ?? '';
 
 export interface PublicStore {
-  store: Pick<ApiSeller, 'id' | 'name' | 'handle' | 'category' | 'country_code' | 'city' | 'size_guide' | 'returns_policy' | 'currency_code' | 'sells_abroad' | 'theme' | 'accent' | 'font' | 'announcement' | 'design' | 'collections'> & { show_badge?: boolean; pickup?: unknown; accepts_payments?: boolean; pay_direct?: boolean; service_fee_percent?: number; verified?: boolean; top_seller?: boolean; bookings?: boolean; rating?: { average: number; count: number }; shipping?: { ships_from: string | null; options: unknown[]; excluded?: string[]; cutoff?: string | null; parcel_kg?: number | null; live?: boolean } };
+  store: Pick<ApiSeller, 'id' | 'name' | 'handle' | 'category' | 'country_code' | 'city' | 'size_guide' | 'returns_policy' | 'currency_code' | 'sells_abroad' | 'theme' | 'accent' | 'font' | 'announcement' | 'design' | 'collections'> & { show_badge?: boolean; pickup?: unknown; accepts_payments?: boolean; pay_direct?: boolean; payment_provider?: 'paystack' | 'flutterwave' | null; service_fee_percent?: number; verified?: boolean; top_seller?: boolean; bookings?: boolean; rating?: { average: number; count: number }; shipping?: { ships_from: string | null; options: unknown[]; excluded?: string[]; cutoff?: string | null; parcel_kg?: number | null; live?: boolean } };
   products: ApiProduct[];
 }
 
@@ -618,7 +618,7 @@ export const reportProduct = (productId: string, body: { reason: 'counterfeit' |
 // ---- bookings: the customer side (store page) ----
 export type PayChoice = 'deposit' | 'full' | 'later';
 export interface BookingPage {
-  shop: { name: string; handle: string; address: string; where?: 'shop' | 'customer' | 'both'; timezone: string; cancel_hours: number; days_ahead: number; currency_code: string; phone?: string | null; email?: string | null; rate_card?: string[] };
+  shop: { name: string; handle: string; address: string; payment_provider?: 'paystack' | 'flutterwave' | null; where?: 'shop' | 'customer' | 'both'; timezone: string; cancel_hours: number; days_ahead: number; currency_code: string; phone?: string | null; email?: string | null; rate_card?: string[] };
   fee_percent: number;
   /** Deposits and full payments go to the provider directly (bank / mobile money), shown after booking. */
   pay_direct?: boolean;
@@ -930,8 +930,8 @@ export const api = {
   uploadImage: (token: string, body: { kind: 'logo' | 'banner' | 'product'; mime_type: string; data: string }) =>
     request<{ url: string }>('/sellers/me/uploads', { body, token }),
 
-  banks: (token: string) => request<{ banks: Bank[] }>('/sellers/me/payouts/banks', { token }),
-  setPayout: (token: string, body: { bank_code: string; account_number: string }) =>
+  banks: (token: string) => request<{ banks: Bank[]; provider?: 'paystack' | 'flutterwave' }>('/sellers/me/payouts/banks', { token }),
+  setPayout: (token: string, body: { bank_code: string; account_number: string; phone?: string }) =>
     request<{ seller: ApiSeller }>('/sellers/me/payouts', { body, token }),
 
   // ---- bookings ----

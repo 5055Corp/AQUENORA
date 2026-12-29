@@ -1022,7 +1022,7 @@ function useStoreValue(settings: Settings) {
   };
 
   /** Connects the bank account sales are paid into. Returns an error to show by the form, or ''. */
-  const savePayout = async (bank: { code: string; name: string }, accountNumber: string): Promise<string> => {
+  const savePayout = async (bank: { code: string; name: string; mobile_money?: boolean }, accountNumber: string, phone?: string): Promise<string> => {
     const acct = accountNumber.replace(/\s+/g, '');
     if (!bank.code) return 'Choose your bank.';
     if (!/^[0-9A-Za-z]{6,20}$/.test(acct)) return 'Enter your account number (numbers only, no spaces).';
@@ -1033,8 +1033,8 @@ function useStoreValue(settings: Settings) {
     }
     set({ busy: true });
     try {
-      const { seller } = await api.setPayout(s.token, { bank_code: bank.code, account_number: acct });
-      set({ busy: false, paystack: !!seller.paystack_subaccount_code, payout: seller.payout });
+      const { seller } = await api.setPayout(s.token, { bank_code: bank.code, account_number: acct, ...(phone ? { phone } : {}) });
+      set({ busy: false, paystack: !!seller.paystack_subaccount_code || !!(seller as { flutterwave?: unknown }).flutterwave, payout: seller.payout });
       flash('Bank account connected. Sales are paid straight into it');
       return '';
     } catch (e) {

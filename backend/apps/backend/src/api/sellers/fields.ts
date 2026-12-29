@@ -13,6 +13,7 @@ export const SELLER_FIELDS = [
   "currency_code",
   "sells_abroad",
   "paystack_subaccount_code",
+  "flutterwave",
   "payout",
   "suspended_at",
   "suspend_reason",

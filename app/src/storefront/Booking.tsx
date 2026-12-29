@@ -318,7 +318,7 @@ export function BookingFlow({ handle, shopName, design, fmt, onBack, startServic
           <button type="button" className="bf-go" disabled={busy} style={{ background: c.accent, color: c.onAccent }} onClick={book}>
             {busy ? 'One moment…' : payNow > 0 && direct ? 'Book and see how to pay' : payNow > 0 ? `Book & pay ${fmt(payNow + fee)}` : 'Book now'}
           </button>
-          <p className="bf-fine">{payNow > 0 && direct ? `You pay ${shopName} directly by bank transfer or mobile money. Your time is held for up to 24 hours while they wait for it. No AQUENORA fee. ` : payNow > 0 ? `Secure payment by Paystack. ${shopName} receives the full price. ` : ''}Free changes up to {page.shop.cancel_hours} hours before.</p>
+          <p className="bf-fine">{payNow > 0 && direct ? `You pay ${shopName} directly by bank transfer or mobile money. Your time is held for up to 24 hours while they wait for it. No AQUENORA fee. ` : payNow > 0 ? `Secure payment by ${page.shop.payment_provider === 'flutterwave' ? 'Flutterwave' : 'Paystack'}. ${shopName} receives the full price. ` : ''}Free changes up to {page.shop.cancel_hours} hours before.</p>
         </>
       )}
     </Shell>
