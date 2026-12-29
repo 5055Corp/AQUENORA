@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Mark } from '../components/Logo';
 import { TAGLINE } from '../brand';
-import { requestPasswordReset, sellerAuth, shopperAuth, type Shopper } from './accountApi';
+import { OwnerLogin, requestPasswordReset, sellerAuth, shopperAuth, type Shopper } from './accountApi';
 import { openOwnerArea, tryOwnerSignIn } from '../owner/OwnerEntry';
 import '../shop/shop.css';
 
@@ -58,6 +58,7 @@ export function AccountLogin({ startSeller, onShopper, onSeller, onBack, initial
         onShopper(await shopperAuth(em, password, signup, name));
       }
     } catch (err) {
+      if (err instanceof OwnerLogin) { setBusy(false); return openOwnerArea(); }
       // AQUENORA's own admin login opens the owner area instead (nothing to see for anyone else).
       // The admin email is checked exactly as typed (and in lower case), the same way the web admin does.
       const owner = signup ? 'no' : await tryOwnerSignIn(email.trim(), password);

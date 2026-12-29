@@ -2,7 +2,8 @@ import { SUBCATEGORIES } from '../categories';
 import { IOS_APP } from '../native';
 // One AQUENORA account (email + password) for shopping and for selling, plus the shopping
 // side's server calls (search, home, orders). The seller dashboard's own calls are in api.ts.
-import { api, API_URL, ApiError, LIVE } from '../api';
+import { api, API_URL, ApiError, LIVE, sellerIdFromToken } from '../api';
+import { ownerSignIn } from '../owner/ownerApi';
 import * as persist from '../persist';
 
 const PUBLISHABLE_KEY: string = import.meta.env.VITE_MEDUSA_PUBLISHABLE_KEY ?? '';
@@ -75,6 +76,8 @@ export async function shopperAuth(email: string, password: string, signup: boole
   try {
     customer = (await call<{ customer: Customer }>('/store/customers/me', { token })).customer;
   } catch {
+    // The admin's login isn't a shopper: open the owner area instead of making one.
+    if (!signup) await ownerInstead(email, password);
     // First time shopping with this login: create the shopper profile, then get a token that carries it.
     const [first, ...rest] = (name || email.split('@')[0]).trim().split(/\s+/);
     customer = (await call<{ customer: Customer }>('/store/customers', { token, body: { email, first_name: first, last_name: rest.join(' ') || undefined } })).customer;
@@ -83,6 +86,23 @@ export async function shopperAuth(email: string, password: string, signup: boole
   const shopper = { token, email: customer.email, name: [customer.first_name, customer.last_name].filter(Boolean).join(' ') };
   saveShopper(shopper);
   return shopper;
+}
+
+/** Thrown when the email and password are AQUENORA's admin login: open the owner area instead. */
+export class OwnerLogin extends Error { constructor() { super('owner'); } }
+
+/**
+ * The admin login shares its email and password with the shopping and selling logins, which then
+ * accept it but find no shop or shopper. Before treating it as a new store or shopper, check whether
+ * it's the admin: if so, sign in to the owner area (throws OwnerLogin).
+ */
+async function ownerInstead(email: string, password: string): Promise<void> {
+  try {
+    await ownerSignIn(email, password);
+  } catch {
+    return;
+  }
+  throw new OwnerLogin();
 }
 
 /** Logs in to the seller dashboard (or starts a new store). The dashboard picks the login up when it opens. */
@@ -97,6 +117,8 @@ export async function sellerAuth(email: string, password: string, signup: boolea
     }
   } else {
     token = (await api.login(email, password)).token;
+    // A login with no shop behind it: the admin's, or someone who never finished opening a store.
+    if (!sellerIdFromToken(token)) await ownerInstead(email, password);
   }
   persist.saveLive({ token, paystack: false, shared: false, designed: false });
 }
