@@ -36,6 +36,7 @@ import {
   type PaystackTransaction,
 } from "./paystack"
 import { resolvePlan } from "./plans"
+import { flutterwaveCurrency, initializePayment as initializeFlutterwave, verifyByReference as verifyFlutterwave } from "./flutterwave"
 import { WORLD_BY_CODE } from "./countries"
 import { productCategory } from "./categories"
 import { addressCode, bagKey, categoryFor, fetchRates, LIVE_ORIGINS, readQuote, shipbubbleEnabled, signQuote } from "./shipbubble"
@@ -57,6 +58,7 @@ type CheckoutSeller = {
   currency_code: string
   custom_domain?: string | null
   paystack_subaccount_code?: string | null
+  flutterwave?: { subaccount_id?: string } | null
   verification_status?: string | null
   suspended_at?: string | Date | null
   direct_pay?: DirectPay | null
@@ -95,6 +97,8 @@ type CheckoutData = {
   discount?: AppliedDiscount
   /** AQUENORA's service fee the buyer paid on top (older checkouts: none, it came out of the seller's share). */
   service_fee?: number
+  /** Paid on Flutterwave (sellers outside Nigeria); missing = Paystack. */
+  provider?: "flutterwave"
   items: {
     product_id: string
     title: string
@@ -134,11 +138,23 @@ export function directPayDetails(seller: { country_code: string; verification_st
 export const acceptsOrders = (seller: Parameters<typeof paymentsBlocker>[0] & { direct_pay?: DirectPay | null }) =>
   paymentsBlocker(seller) === null || directPayDetails(seller) !== null
 
+/** Which payment page this shop's buyers use (null: none online). */
+export function paymentProvider(seller: Parameters<typeof paymentsBlocker>[0]): "paystack" | "flutterwave" | null {
+  if (paymentsBlocker(seller)) return null
+  return flutterwaveCurrency(seller.country_code) ? "flutterwave" : "paystack"
+}
+
 /** Why a store can't take payments right now, or null if it can. */
-export function paymentsBlocker(seller: Pick<CheckoutSeller, "country_code" | "paystack_subaccount_code" | "verification_status"> & { suspended_at?: string | Date | null }): string | null {
+export function paymentsBlocker(seller: Pick<CheckoutSeller, "country_code" | "paystack_subaccount_code" | "verification_status"> & { suspended_at?: string | Date | null; flutterwave?: { subaccount_id?: string } | null }): string | null {
   // Paused by AQUENORA (moderation): no payments at all.
   if (seller.suspended_at) {
     return "This shop is unavailable right now."
+  }
+  // Outside Nigeria: Flutterwave (when it's switched on for the seller's country).
+  if (flutterwaveCurrency(seller.country_code)) {
+    if (seller.verification_status !== "verified") return "This shop is finishing its verification. Check back soon."
+    if (!seller.flutterwave?.subaccount_id) return "This shop hasn't set up payments yet."
+    return null
   }
   if (!paystackEnabled()) {
     return "Paying online isn't switched on yet."
@@ -169,6 +185,7 @@ async function sellerByHandle(container: MedusaContainer, handle: string): Promi
       "currency_code",
       "custom_domain",
       "paystack_subaccount_code",
+      "flutterwave",
       "verification_status",
       "suspended_at",
       "direct_pay",
@@ -285,7 +302,9 @@ export async function startCheckout(container: MedusaContainer, handle: string, 
   if (direct) {
     return placeDirectOrder(container, { seller, data, reference, amount, details: direct })
   }
-  const currency = PAYSTACK_CURRENCY[seller.country_code]!
+  const flwCurrency = flutterwaveCurrency(seller.country_code)
+  if (flwCurrency) data.provider = "flutterwave"
+  const currency = flwCurrency ?? PAYSTACK_CURRENCY[seller.country_code]!
   const sellers = container.resolve<SellerModuleService>(SELLER_MODULE)
   await sellers.createCheckouts({
     reference,
@@ -299,6 +318,20 @@ export async function startCheckout(container: MedusaContainer, handle: string, 
 
   const callback = new URL(body.return_url)
   callback.searchParams.set("reference", reference)
+  if (flwCurrency) {
+    const link = await initializeFlutterwave({
+      tx_ref: reference,
+      amount,
+      currency: flwCurrency,
+      redirect_url: callback.toString(),
+      customer: { email: data.email, name: data.name, phonenumber: data.phone },
+      subaccount_id: seller.flutterwave!.subaccount_id!,
+      platform_fee: platformFee,
+      title: seller.name,
+      meta: { seller: seller.handle, fulfillment: data.fulfillment },
+    })
+    return { reference, authorization_url: link, amount, currency_code: seller.currency_code }
+  }
   const page = await initializeTransaction({
     email: data.email,
     amount: toSubunit(amount),
@@ -657,9 +690,9 @@ async function confirmLocked(container: MedusaContainer, reference: string): Pro
     return { status: "paid", order: await orderRef(container, checkout.order_id), checkout: summary, track_token: trackToken(checkout.order_id) }
   }
 
-  const tx: PaystackTransaction = await verifyTransaction(reference)
+  const tx = await verifyAny(data.provider, reference)
   if (tx.status !== "success") {
-    const pending = ["ongoing", "pending", "processing", "queued", "abandoned"].includes(tx.status)
+    const pending = tx.status === "pending"
     return {
       status: pending ? "pending" : "failed",
       message: pending ? "Your payment hasn't gone through yet." : "Your payment didn't go through. You haven't been charged.",
@@ -739,6 +772,26 @@ async function confirmLocked(container: MedusaContainer, reference: string): Pro
   // Invited sellers: their first sale gives them and their inviter a free Pro month (once).
   await settleReferrals(container).catch(() => undefined)
   return { status: "paid", order: { id: order.id, display_id: order.display_id }, checkout: summary, track_token: trackToken(order.id) }
+}
+
+/**
+ * One answer for both payment pages: status "success" | "pending" | "failed", the amount in subunits,
+ * the currency, the provider's fee (subunits) and the paying card's country.
+ */
+export async function verifyAny(provider: "flutterwave" | undefined, reference: string): Promise<{ status: "success" | "pending" | "failed"; amount: number; currency: string; fees: number | null; authorization?: { country_code?: string | null } }> {
+  if (provider === "flutterwave") {
+    const t = await verifyFlutterwave(reference).catch((e: Error) => {
+      // Not found yet = the buyer hasn't finished paying.
+      if (/no transaction|not found/i.test(e.message)) return null
+      throw e
+    })
+    if (!t) return { status: "pending", amount: 0, currency: "", fees: null }
+    const status = t.status === "successful" ? "success" : t.status === "failed" || t.status === "cancelled" ? "failed" : "pending"
+    return { status, amount: toSubunit(Number(t.amount)), currency: t.currency, fees: t.app_fee == null ? null : toSubunit(Number(t.app_fee)), authorization: { country_code: null } }
+  }
+  const t: PaystackTransaction = await verifyTransaction(reference)
+  const status = t.status === "success" ? "success" : ["ongoing", "pending", "processing", "queued", "abandoned"].includes(t.status) ? "pending" : "failed"
+  return { status, amount: t.amount, currency: t.currency, fees: t.fees, authorization: t.authorization }
 }
 
 /** Seller currency codes are lowercase Medusa codes ("ngn"); Paystack's are upper case. */

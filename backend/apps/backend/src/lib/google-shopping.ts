@@ -66,6 +66,7 @@ export type FeedSeller = {
   marketplace_listed?: boolean | null
   google_shopping?: boolean | null
   paystack_subaccount_code: string | null
+  flutterwave?: { subaccount_id?: string } | null
   verification_status?: string | null
   suspended_at?: string | Date | null
   direct_pay?: DirectPay | null
@@ -109,7 +110,7 @@ export type GoogleItem = {
 /** Seller fields the feed needs (query.graph). */
 export const FEED_SELLER_FIELDS = [
   "id", "name", "handle", "category", "country_code", "currency_code", "sells_abroad", "shipping",
-  "marketplace_listed", "google_shopping", "paystack_subaccount_code", "verification_status", "suspended_at", "direct_pay",
+  "marketplace_listed", "google_shopping", "paystack_subaccount_code", "flutterwave", "verification_status", "suspended_at", "direct_pay",
   "products.id", "products.title", "products.handle", "products.description", "products.status", "products.thumbnail",
   "products.images.url", "products.images.rank", "products.metadata",
   "products.variants.prices.amount", "products.variants.prices.currency_code",

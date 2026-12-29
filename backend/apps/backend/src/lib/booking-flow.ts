@@ -10,9 +10,10 @@ import {
   directHeldEmail, directPayBy, feeOn, formatWhen, freeSlots, localDate, owedOf, payChoices, sellerBookingEmail, sellerDirectBookingEmail, serviceView, teamFor, withAddons,
   type BookingRow, type BookingSettings, type PayChoice, type ServiceRow, type Staff,
 } from "./bookings"
-import { directPayDetails, paymentsBlocker, type DirectPay } from "./checkout"
+import { directPayDetails, paymentsBlocker, verifyAny, type DirectPay } from "./checkout"
+import { flutterwaveCurrency, initializePayment as initializeFlutterwave } from "./flutterwave"
 import { money } from "./order-email"
-import { initializeTransaction, newBookingReference, PAYSTACK_CURRENCY, paystackEnabled, toSubunit, verifyTransaction } from "./paystack"
+import { initializeTransaction, newBookingReference, PAYSTACK_CURRENCY, paystackEnabled, toSubunit } from "./paystack"
 import { applyDiscount, recordDiscountUse, type AppliedDiscount } from "./discounts"
 import { pushToSeller } from "./push"
 import { BILLING_MODULE } from "../modules/billing"
@@ -30,6 +31,7 @@ export type BookingSeller = {
   country_code: string
   currency_code: string
   paystack_subaccount_code: string | null
+  flutterwave?: { subaccount_id?: string } | null
   verification_status: string | null
   suspended_at: Date | string | null
   booking_settings: unknown
@@ -53,7 +55,7 @@ export async function bookingSeller(c: MedusaContainer, handle: string): Promise
 }
 
 /** Can this provider take money online right now? */
-export const takesPayments = (s: BookingSeller) => paystackEnabled() && !paymentsBlocker(s as never)
+export const takesPayments = (s: BookingSeller) => !paymentsBlocker(s as never) && (paystackEnabled() || !!flutterwaveCurrency(s.country_code))
 
 /**
  * The provider's bank / mobile money details when customers pay deposits to them directly
@@ -121,6 +123,8 @@ export async function bookingPage(c: MedusaContainer, handle: string) {
       phone: settings.phone || null, email: settings.contact_email || null,
       // The shop's rate card (price list pictures), if it has one.
       rate_card: ((seller as unknown as { rate_card?: string[] | null }).rate_card ?? []),
+      // Which payment page customers go to (Paystack in Nigeria, Flutterwave elsewhere).
+      payment_provider: takesPayments(seller) ? (flutterwaveCurrency(seller.country_code) ? "flutterwave" : "paystack") : null,
     },
     fee_percent: direct ? 0 : await feePercent(c),
     // Who customers can choose (salons with a team). Empty for a one-person business.
@@ -283,8 +287,9 @@ export async function previewBookingDiscount(c: MedusaContainer, handle: string,
 
 /** A Paystack page for one booking payment. AQUENORA's fee is added on top (none for tips). */
 async function startPayment(c: MedusaContainer, seller: BookingSeller, b: BookingRow, kind: "booking" | "balance" | "tip", amount: number, returnUrl: string) {
-  const currency = PAYSTACK_CURRENCY[seller.country_code]
-  if (!currency || !seller.paystack_subaccount_code) throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "This shop can't take payments online right now.")
+  const flwCurrency = flutterwaveCurrency(seller.country_code)
+  const currency = flwCurrency ?? PAYSTACK_CURRENCY[seller.country_code]
+  if (!currency || !(flwCurrency ? seller.flutterwave?.subaccount_id : seller.paystack_subaccount_code)) throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "This shop can't take payments online right now.")
   const fee = kind === "tip" ? 0 : feeOn(amount, await feePercent(c))
   const total = round2(amount + fee)
   const reference = newBookingReference()
@@ -292,13 +297,27 @@ async function startPayment(c: MedusaContainer, seller: BookingSeller, b: Bookin
   const back = new URL(returnUrl)
   back.searchParams.set("booking", bookingToken(b.id))
   back.searchParams.set("reference", reference)
+  if (flwCurrency) {
+    // Outside Nigeria: Flutterwave. The provider's subaccount gets their price (or the whole tip).
+    return initializeFlutterwave({
+      tx_ref: reference,
+      amount: total,
+      currency: flwCurrency,
+      redirect_url: back.toString(),
+      customer: { email: b.email, name: b.customer_name, phonenumber: b.phone },
+      subaccount_id: seller.flutterwave!.subaccount_id!,
+      platform_fee: fee,
+      title: seller.name,
+      meta: { booking_id: b.id, kind, seller_handle: seller.handle },
+    })
+  }
   const page = await initializeTransaction({
     email: b.email,
     amount: toSubunit(total),
     currency,
     reference,
     callback_url: back.toString(),
-    subaccount: seller.paystack_subaccount_code,
+    subaccount: seller.paystack_subaccount_code!,
     transaction_charge: toSubunit(fee),
     // Bookings: AQUENORA's fee is on top, and AQUENORA pays Paystack's fee from it, so the provider
     // gets exactly their price. Tips: AQUENORA takes nothing; Paystack's fee comes out of the tip.
@@ -319,9 +338,9 @@ export async function confirmBookingPayment(c: MedusaContainer, reference: strin
     const settings = bookingSettingsOf(seller)
     if (pay.status === "paid") return { status: "paid" as const, kind: pay.kind, booking: customerView(b, seller, settings), token: bookingToken(b.id) }
 
-    const tx = await verifyTransaction(reference)
+    const tx = await verifyAny(flutterwaveCurrency(seller.country_code) && seller.flutterwave?.subaccount_id ? "flutterwave" : undefined, reference)
     if (tx.status !== "success") {
-      const pending = ["ongoing", "pending", "processing", "queued", "abandoned"].includes(tx.status)
+      const pending = tx.status === "pending"
       return { status: pending ? ("pending" as const) : ("failed" as const), kind: pay.kind, booking: customerView(b, seller, settings), token: bookingToken(b.id) }
     }
     if (tx.amount !== toSubunit(Number(pay.total)) || tx.currency.toLowerCase() !== pay.currency_code.toLowerCase()) {
