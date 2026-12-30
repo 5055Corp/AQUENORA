@@ -64,6 +64,7 @@ import {
   UpdateScheduleSchema,
   UpdateSellerSchema,
   OwnerLoginSchema,
+  SellerCountrySchema,
   OwnerEmailSchema,
   CreateShopInviteSchema,
   ShopInviteActionSchema,
@@ -335,6 +336,11 @@ export default defineMiddlewares({
       methods: ["POST"],
       matcher: "/admin/sellers/:id/suspend",
       middlewares: [validateAndTransformBody(SuspendSellerSchema)],
+    },
+    {
+      methods: ["POST"],
+      matcher: "/admin/sellers/:id/country",
+      middlewares: [validateAndTransformBody(SellerCountrySchema)],
     },
     {
       // Delete account (Settings → Delete account).

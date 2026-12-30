@@ -143,6 +143,8 @@ export const ownerApi = {
   nudges: () => call<{ empty: number; products: number; services: number; verify: number; last_sent_at: string | null }>('/admin/nudges'),
   /** again: a second reminder the same day, in a different look ("Reminder: …"). */
   remindAll: (again = false) => call<{ sent: number; empty: number }>('/admin/nudges', { body: again ? { again: true } : {} }),
+  /** Moves a (test) store to another country; its currency follows. */
+  changeCountry: (id: string, country_code: string) => call<{ country_code: string }>(`/admin/sellers/${id}/country`, { body: { country_code } }),
   suspend: (id: string, suspend: boolean, reason?: string) => call(`/admin/sellers/${id}/suspend`, { body: { suspend, ...(reason ? { reason } : {}) } }),
   /** Opens a verification document (private) in a new tab. */
   async openDocument(sellerId: string, docId: string) {

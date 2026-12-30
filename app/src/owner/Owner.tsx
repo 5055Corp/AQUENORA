@@ -2,6 +2,7 @@
 // Opens when AQUENORA's admin email and password are used on the normal login screen.
 import { useCallback, useEffect, useState } from 'react';
 import { LIVE } from '../api';
+import { COUNTRIES } from '../data';
 import { IOS_APP, startPush, stopPush } from '../native';
 import {
   FULL_ADMIN_URL, ownerApi, ownerSignOut,
@@ -759,6 +760,16 @@ function SellerItem({ s, say, onChange }: { s: OwnerSeller; say: (m: string) => 
     } catch (e) { say(errText(e)); }
   };
   const place = [s.city, s.country_code].filter(Boolean).join(', ');
+  const [country, setCountry] = useState(s.country_code);
+  const moveCountry = async () => {
+    if (country === s.country_code) return;
+    if (!window.confirm(`Move ${s.name} to ${COUNTRIES.find(c => c.id === country)?.name ?? country}? Its currency changes too; prices aren't converted. Best for test stores.`)) return;
+    try {
+      if (LIVE) await ownerApi.changeCountry(s.id, country);
+      onChange({ ...s, country_code: country });
+      say(`${s.name} is now in ${COUNTRIES.find(c => c.id === country)?.name ?? country}`);
+    } catch (e) { say(errText(e)); }
+  };
   const what = s.bookings ? (s.services ? 'takes bookings' : 'no services yet') : `${s.products ?? 0} ${s.products === 1 ? 'product' : 'products'}`;
   return (
     <article className="ow-card ow-item">
@@ -786,6 +797,12 @@ function SellerItem({ s, say, onChange }: { s: OwnerSeller; say: (m: string) => 
             {(s.empty || unverified) && !paused && (remindedToday
               ? <button type="button" className="btn-sm ow-act" onClick={() => remind(true)}>🔁 Send again</button>
               : <button type="button" className="btn-sm ow-act" onClick={() => remind()}>🔔 Remind</button>)}
+          </div>
+          <div className="ow-actions-row ow-country">
+            <select className="field ow-text" aria-label="Country" value={country} onChange={e => setCountry(e.target.value)}>
+              {COUNTRIES.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select>
+            <button type="button" className="btn-sm ow-act" disabled={country === s.country_code} onClick={moveCountry}>Change country</button>
           </div>
           {!paused && <input className="field ow-text" placeholder="Reason for pausing (emailed to the seller)" value={reason} onChange={e => { setReason(e.target.value); setError(''); }} />}
           {error && <div className="form-error">{error}</div>}
