@@ -22,6 +22,8 @@ const Seller = model.define("seller", {
   paystack_subaccount_code: model.text().nullable(),
   /** Sellers outside Nigeria: their Flutterwave subaccount { id, subaccount_id }. */
   flutterwave: model.json().nullable(),
+  /** Food orders: order for a day and time (see lib/food-orders.ts). */
+  food_orders: model.json().nullable(),
   // What the seller sees about their payout account: { bank_name, bank_code, account_last4, account_name }.
   payout: model.json().nullable(),
   theme: model.enum(["harmattan", "lagos", "savanna"]).default("harmattan"),

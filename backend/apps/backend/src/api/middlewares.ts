@@ -64,6 +64,8 @@ import {
   UpdateScheduleSchema,
   UpdateSellerSchema,
   OwnerLoginSchema,
+  CateringRequestSchema,
+  CateringStatusSchema,
   SellerCountrySchema,
   OwnerEmailSchema,
   CreateShopInviteSchema,
@@ -167,6 +169,16 @@ export default defineMiddlewares({
       methods: ["POST"],
       matcher: "/store/sellers/:handle/booking",
       middlewares: [validateAndTransformBody(StartBookingSchema)],
+    },
+    {
+      methods: ["POST"],
+      matcher: "/store/sellers/:handle/catering",
+      middlewares: [validateAndTransformBody(CateringRequestSchema)],
+    },
+    {
+      methods: ["POST"],
+      matcher: "/sellers/me/catering/:id",
+      middlewares: [sellerAuth, validateAndTransformBody(CateringStatusSchema)],
     },
     {
       methods: ["POST"],

@@ -15,7 +15,8 @@ import Review from "./models/review"
 import DiscountCode from "./models/discount-code"
 import DiscountUse from "./models/discount-use"
 import ShopInvite from "./models/shop-invite"
+import CateringRequest from "./models/catering-request"
 
-class SellerModuleService extends MedusaService({ Seller, Checkout, SellerDocument, StoreVisit, Dispute, DisputeFile, ProductReport, StockAlert, BookingService, Booking, BookingPayment, Review, DiscountCode, DiscountUse, SellerStaff, ShopInvite }) {}
+class SellerModuleService extends MedusaService({ Seller, Checkout, SellerDocument, StoreVisit, Dispute, DisputeFile, ProductReport, StockAlert, BookingService, Booking, BookingPayment, Review, DiscountCode, DiscountUse, SellerStaff, ShopInvite, CateringRequest }) {}
 
 export default SellerModuleService

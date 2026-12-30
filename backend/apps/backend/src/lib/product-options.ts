@@ -119,6 +119,17 @@ export const productOptionFields = {
   parcel: ParcelSchema.nullable(),
   /** "Warn me at": alert the seller when stock reaches this number (0 or null = off; 3 when never set). */
   warn_at: z.number().int().min(0).max(100_000).nullable(),
+  /** Food orders: how many the seller can make a day (null = no limit). */
+  daily_limit: z.number().int().min(1).max(100_000).nullable(),
+  /** Food orders: days' notice needed (0 = same day). */
+  notice_days: z.number().int().min(0).max(30).nullable(),
+}
+
+/** Food orders: a product's daily limit (null = none) and days' notice (0 = same day). */
+export function foodLimits(metadata: Record<string, unknown> | null | undefined): { daily_limit: number | null; notice_days: number } {
+  const l = Number(metadata?.daily_limit)
+  const n = Number(metadata?.notice_days)
+  return { daily_limit: Number.isInteger(l) && l > 0 ? l : null, notice_days: Number.isInteger(n) && n > 0 ? n : 0 }
 }
 
 /** A subcategory must belong to its category. */
@@ -241,6 +252,8 @@ export function optionMetadata(input: {
   subcategory?: string | null
   parcel?: Parcel | null
   warn_at?: number | null
+  daily_limit?: number | null
+  notice_days?: number | null
 }): Record<string, unknown> {
   const out: Record<string, unknown> = {}
   if (input.options !== undefined) {
@@ -258,6 +271,8 @@ export function optionMetadata(input: {
   if (input.subcategory !== undefined) out.subcategory = input.subcategory || null
   if (input.parcel !== undefined) out.parcel = input.parcel ?? null
   if (input.warn_at !== undefined) out.warn_at = input.warn_at ?? 0
+  if (input.daily_limit !== undefined) out.daily_limit = input.daily_limit ?? null
+  if (input.notice_days !== undefined) out.notice_days = input.notice_days ?? 0
   if (input.digital !== undefined) out.digital = input.digital ? { files: input.digital.files, link: input.digital.link ?? null } : null
   return out
 }

@@ -54,6 +54,8 @@ export interface State {
   rateCard: string[];
   /** Outside the payout countries: buyers pay the seller directly. */
   directPay: { enabled: boolean; details: string; paypal?: string } | null;
+  /** Food shops: order for a day and time. */
+  foodOrders: import('./food').FoodSettings | null;
   /** Ship-from address and delivery options (see shipping.ts). null = never set up. */
   shipping: unknown;
   /** Bank account sales are paid into (live: from the backend; demo: pretend). */
@@ -195,6 +197,7 @@ export function initialState(settings: Settings): State {
     sizeGuide: null,
     rateCard: [],
     directPay: null,
+    foodOrders: null,
     shipping: null,
     payout: null,
     plan: null,

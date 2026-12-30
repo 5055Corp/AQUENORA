@@ -14,6 +14,7 @@ export const SELLER_FIELDS = [
   "sells_abroad",
   "paystack_subaccount_code",
   "flutterwave",
+  "food_orders",
   "payout",
   "suspended_at",
   "suspend_reason",
@@ -133,6 +134,8 @@ export function toSellerOrder(raw: unknown) {
         }
       : null,
     display_currency: typeof o.metadata?.display_currency === "string" ? o.metadata.display_currency : null,
+    // Food orders: the day and time slot the customer wants it.
+    food_slot: (o.metadata?.food_slot as { date: string; from: string; to: string } | undefined) ?? null,
     // Paid directly to the seller (outside the payout countries): "awaiting" until they mark it paid.
     direct_pay: o.metadata?.payment_method === "direct" ? (o.metadata?.direct_pay_status === "received" ? "received" : "awaiting") : null,
   }
@@ -179,7 +182,7 @@ type RawProduct = {
  * shape the seller app and storefront use. Typed loosely because query.graph's generated types
  * differ by entry point (seller.products vs product).
  */
-import { digitalOf, digitalPreview, fromPrice, madeToOrderDays, notePrompt, readOptions } from "../../lib/product-options"
+import { digitalOf, digitalPreview, fromPrice, madeToOrderDays, foodLimits, notePrompt, readOptions } from "../../lib/product-options"
 import { productCategory } from "../../lib/categories"
 import { readParcel, readTracking } from "../../lib/parcel"
 import { warnAt } from "../../lib/low-stock"
@@ -213,6 +216,8 @@ export function toSellerProduct(raw: unknown, owner = false) {
     collections: Array.isArray(p.metadata?.collections) ? (p.metadata!.collections as string[]) : [],
     options: readOptions(p.metadata),
     made_to_order_days: madeToOrderDays(p.metadata),
+    /** Food orders: daily limit and days' notice. */
+    ...foodLimits(p.metadata),
     /** "Warn me at" number (0 = off); only the seller sees it. */
     ...(owner ? { warn_at: warnAt(p.metadata) } : {}),
     note_prompt: notePrompt(p.metadata),

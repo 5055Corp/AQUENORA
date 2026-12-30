@@ -1,3 +1,4 @@
+import { FoodSettingsSchema } from "../../lib/food-orders"
 import { MedusaError } from "@medusajs/framework/utils"
 import { isOwnFileUrl } from "../../lib/files"
 import { z } from "@medusajs/framework/zod"
@@ -110,6 +111,8 @@ export const UpdateSellerSchema = z
       .refine((c) => new Set(c.map((x) => x.id)).size === c.length, "Two collections have the same id.")
       .refine((c) => new Set(c.map((x) => x.name.toLowerCase())).size === c.length, "Two collections have the same name.")
       .nullable(),
+    /** Food orders: order for a day and time (see lib/food-orders.ts). */
+    food_orders: FoodSettingsSchema.nullable(),
     /** Bookings: on/off, opening hours, address, notice and cancellation rules (see lib/bookings.ts). */
     booking_settings: BookingSettingsSchema,
     /** The "Appointment booked" email in the provider's words (null = AQUENORA's default). */
@@ -150,6 +153,8 @@ export const CreateSellerProductSchema = z.object({
   subcategory: productOptionFields.subcategory.optional(),
   parcel: productOptionFields.parcel.optional(),
   warn_at: productOptionFields.warn_at.optional(),
+  daily_limit: productOptionFields.daily_limit.optional(),
+  notice_days: productOptionFields.notice_days.optional(),
   collections: z.array(z.string().regex(/^[a-z0-9-]{1,40}$/)).max(20).optional(),
 })
 
@@ -273,6 +278,8 @@ export const CheckoutSchema = z
     marketing_opt_in: z.boolean().default(false),
     /** A shop discount code (checked again on the server). */
     discount_code: z.string().trim().max(40).optional(),
+    /** Food orders: the day ("2026-12-31") and slot start ("12:00") the customer wants it. */
+    food_slot: z.object({ date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), from: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/) }).strict().optional(),
     /** Where Paystack sends the buyer back to (the store page). Only http(s). */
     return_url: z.string().url().max(500).refine((u) => /^https?:\/\//.test(u), "Invalid return address"),
     items: z
@@ -719,3 +726,23 @@ export type ShopInviteActionBody = z.infer<typeof ShopInviteActionSchema>
 /** The owner moves a (test) store to another country. */
 export const SellerCountrySchema = z.object({ country_code: z.enum(SELLER_COUNTRIES) }).strict()
 export type SellerCountryBody = z.infer<typeof SellerCountrySchema>
+
+/** A customer asks a food shop for a catering quote. */
+export const CateringRequestSchema = z
+  .object({
+    name: z.string().trim().min(2, "Enter your name").max(100),
+    email: z.string().trim().email("Enter a valid email address").max(200),
+    phone: z.string().trim().regex(/^\+?[0-9 ()-]{7,20}$/, "Enter a valid phone number"),
+    occasion: z.string().trim().min(2, "What's the occasion?").max(100),
+    event_date: z.string().trim().min(6, "When is it?").max(40),
+    guests: z.number().int().min(1, "How many guests?").max(100_000),
+    menu: z.string().trim().min(2, "What would you like?").max(1000),
+    budget: z.string().trim().max(60).optional(),
+    service: z.enum(["delivery", "pickup"]),
+    address: z.string().trim().max(300).optional(),
+  })
+  .strict()
+  .refine((b) => b.service === "pickup" || (b.address ?? "").length >= 4, { message: "Enter the venue address", path: ["address"] })
+export type CateringRequestBody = z.infer<typeof CateringRequestSchema>
+export const CateringStatusSchema = z.object({ status: z.enum(["new", "replied", "done"]) }).strict()
+export type CateringStatusBody = z.infer<typeof CateringStatusSchema>

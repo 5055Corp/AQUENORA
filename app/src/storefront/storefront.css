@@ -440,3 +440,31 @@
 
 /* Pay the shop with PayPal (sellers abroad) */
 .sp-paypal { display: block; text-align: center; background: #0070ba; color: #fff; font-weight: 800; text-decoration: none; padding: 13px 18px; border-radius: 999px; margin: 6px 0 4px; }
+
+/* Food shops: "When do you want it?" and the catering quote form */
+.fs { border: 0; padding: 0; margin: 14px 0 6px; min-width: 0; }
+.fs legend { font-weight: 800; font-size: 16px; margin-bottom: 10px; padding: 0; }
+.fs-days { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
+.fs-days::-webkit-scrollbar { display: none; }
+.fs-day { flex: 0 0 60px; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 9px 0; border: 1px solid; border-radius: 14px; background: transparent; font: inherit; cursor: pointer; }
+.fs-day span { font-size: 12px; opacity: .75; }
+.fs-day b { font-size: 19px; }
+.fs-day:disabled { opacity: .38; cursor: default; }
+.fs-slots { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+.fs-slot { border: 1px solid; border-radius: 12px; padding: 12px 8px; background: transparent; font: inherit; font-weight: 700; font-size: 14.5px; cursor: pointer; }
+.fs-slot.on { border-width: 2px; padding: 11px 7px; }
+.fs-tip { margin: 10px 0 0; padding: 10px 12px; border-radius: 12px; background: #fdf1dc; color: #6b4a00; font-size: 13.5px; line-height: 1.4; }
+.fs-chosen { margin: 10px 0 0; font-size: 14px; }
+.fs-note { font-size: 14px; opacity: .75; margin: 12px 0; }
+.fs-h { font-size: 24px; margin: 4px 0 4px; }
+.fs-sub { margin: 0 0 14px; opacity: .75; font-size: 14.5px; line-height: 1.45; }
+.fs-label { display: flex; flex-direction: column; gap: 6px; font-weight: 700; font-size: 14px; margin-bottom: 10px; }
+.fs-label .bf-field { font-weight: 400; margin: 0; }
+.fs-two { display: grid; grid-template-columns: 1.4fr 1fr; gap: 10px; }
+.fs-seg { display: flex; border-radius: 999px; padding: 4px; margin: 4px 0 12px; }
+.fs-seg button { flex: 1; border: 0; border-radius: 999px; padding: 10px 4px; font: inherit; font-weight: 700; font-size: 14px; cursor: pointer; }
+.fs-seg button.on { box-shadow: 0 1px 3px rgba(0,0,0,.1); }
+.fs-done { text-align: center; padding: 20px 4px; }
+.fs-done > div { font-size: 44px; }
+.fs-done h2 { margin: 8px 0; }
+.fs-done p { opacity: .8; margin: 0 0 18px; }

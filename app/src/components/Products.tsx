@@ -374,7 +374,11 @@ function EditProductSheet({ index, product: p, cost, sym, onClose }: {
   sym: string;
   onClose: () => void;
 }) {
-  const { editProduct, deleteProduct, setProductImages, shipping } = useStore();
+  const { editProduct, deleteProduct, setProductImages, shipping, s } = useStore();
+  // Food shops taking orders for a set time: how many a day, and days' notice.
+  const foodShop = s.category === 'Food & drinks' && !!s.foodOrders?.enabled;
+  const [dailyLimit, setDailyLimit] = useState(p.dailyLimit ? String(p.dailyLimit) : '');
+  const [noticeDays, setNoticeDays] = useState(p.noticeDays ? String(p.noticeDays) : '');
   const [name, setName] = useState(p.name);
   const [price, setPrice] = useState(String(p.price));
   const [stock, setStock] = useState(String(p.stock));
@@ -423,6 +427,7 @@ function EditProductSheet({ index, product: p, cost, sym, onClose }: {
       ...kind,
       parcel,
       warnAt: clean.madeToOrderDays ? (p.warnAt ?? DEFAULT_WARN_AT) : Number(warnAt) || 0,
+      ...(foodShop ? { dailyLimit: Number(dailyLimit) || null, noticeDays: Number(noticeDays) || 0 } : {}),
     });
     setBusy(false);
     if (msg) setError(msg);
@@ -482,6 +487,16 @@ function EditProductSheet({ index, product: p, cost, sym, onClose }: {
                   ? `We'll send you a notification and an email when ${perChoice ? 'any choice' : 'it'} gets down to ${warnAt} left.`
                   : "You won't get running low alerts for this product."}</small>
               </label>
+            )}
+            {foodShop && (
+              <div className="vf-two">
+                <label className="ob-label"><span>Most you can make a day <span className="pe-opt">(empty = no limit)</span></span>
+                  <input className="field ob-input" inputMode="numeric" value={dailyLimit} placeholder="No limit" onChange={e => setDailyLimit(digits(e.target.value).slice(0, 5))} />
+                </label>
+                <label className="ob-label"><span>Notice needed <span className="pe-opt">(days)</span></span>
+                  <input className="field ob-input" inputMode="numeric" value={noticeDays} placeholder="Same day" onChange={e => setNoticeDays(digits(e.target.value).slice(0, 2))} />
+                </label>
+              </div>
             )}
             <label className="ob-label"><span>Description <span className="pe-opt">(optional)</span></span>
               <textarea className="field ob-input pe-desc" rows={4} maxLength={2000} value={description}
