@@ -10,7 +10,7 @@ describe("Shipbubble helpers", () => {
     const [body, sig] = token.split(".")
     const edited = Buffer.from(JSON.stringify({ ...quote, p: 1 })).toString("base64url")
     expect(readQuote(`${edited}.${sig}`)).toBeNull()
-    expect(readQuote(`${body}.x${sig.slice(1)}`)).toBeNull()
+    expect(readQuote(`${body}.${sig[0] === "x" ? "y" : "x"}${sig.slice(1)}`)).toBeNull()
     expect(readQuote(signQuote({ ...quote, exp: Date.now() - 1 }))).toBeNull()
     expect(readQuote("")).toBeNull()
     expect(readQuote("nodot")).toBeNull()
