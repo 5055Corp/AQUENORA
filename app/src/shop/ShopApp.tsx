@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ApiError, STORE_DOMAIN } from '../api';
+import { ApiError, LIVE, STORE_DOMAIN } from '../api';
 import { CATEGORIES, COUNTRIES, SERVICE_CATEGORY } from '../data';
 import { placeText } from '../cities';
 import { useSaved, type SavedItem } from './saved';
@@ -15,6 +15,7 @@ import { designOf, liveStore, Store, type StoreData } from '../storefront/StoreP
 import { formatMoney } from '../storefront/currency';
 import '../storefront/storefront.css';
 import './shop.css';
+import { useShopCountry } from './shopCountry';
 
 type Tab = 'home' | 'search' | 'basket' | 'orders' | 'account';
 
@@ -213,11 +214,19 @@ function Home({ onSearch, onCategory, onStore, onSell }: {
   const [data, setData] = useState<ShopHome | null>(null);
   const [error, setError] = useState('');
   const saved = useSaved();
+  const [country, setCountry, chosen] = useShopCountry();
+  // A first guess with no shops yet: show every country instead (without saving it).
+  const [fallback, setFallback] = useState(false);
+  const shown = fallback ? 'ALL' : country;
   const load = useCallback(() => {
     setError('');
     countShopVisit();
-    shopHome().then(setData, e => setError(e instanceof Error ? e.message : 'Could not load AQUENORA.'));
-  }, []);
+    shopHome(shown).then(h => {
+      if (h.countries) knownCountries = h.countries;
+      if (!chosen && shown !== 'ALL' && h.countries && !h.countries.some(c => c.code === shown)) { setFallback(true); return; }
+      setData(h);
+    }, e => setError(e instanceof Error ? e.message : 'Could not load AQUENORA.'));
+  }, [shown, chosen]);
   useEffect(() => { load(); }, [load]);
   const storeOf = (handle: string) => data?.featured.find(s => s.handle === handle);
 
@@ -227,6 +236,7 @@ function Home({ onSearch, onCategory, onStore, onSell }: {
         <Brand />
         <h1 className="sh-hello">Discover African brands,<br /><span>delivered anywhere.</span></h1>
         <SearchBox readOnly onClick={onSearch} />
+        <CountryPicker country={shown} onPick={c => { setFallback(false); setCountry(c); }} />
       </header>
       <div className="sh-body">
         <nav className="sh-cats" aria-label="Shop by category">
@@ -395,14 +405,15 @@ function Search({ value, onChange, focus, onStore }: {
   const [subs, setSubs] = useState<string[]>([]);
   useEffect(() => { setSub(''); setSubs([]); }, [value.category]);
 
+  const [country, setCountry] = useShopCountry();
   const run = useCallback((q: string, category: string, type = '') => {
     if (!q.trim() && !category) { setResult(null); return; }
     setBusy(true);
     setError('');
-    shopSearch(q.trim(), category || undefined, type || undefined)
+    shopSearch(q.trim(), category || undefined, type || undefined, country)
       .then(r => { setResult(r); if (!type) setSubs((r.subcategories ?? []).map(x => x.name)); setBusy(false); })
       .catch(e => { setError(e instanceof Error ? e.message : 'Search failed.'); setBusy(false); });
-  }, []);
+  }, [country]);
 
   // Search as the shopper types (after a short pause), and when the category changes.
   useEffect(() => {
@@ -416,6 +427,7 @@ function Search({ value, onChange, focus, onStore }: {
         <SearchBox value={typed} autoFocus={!value.category && !value.q} focusKey={focus}
           onChange={v => { setTyped(v); onChange({ ...value, q: v }); }}
           onSubmit={() => run(typed, value.category)} />
+        <CountryPicker country={country} onPick={setCountry} />
         <div className="sh-chips" role="group" aria-label="Category">
           <button type="button" aria-pressed={!value.category} className={!value.category ? 'on' : ''} onClick={() => onChange({ ...value, category: '' })}>All</button>
           {SHOP_CATEGORIES.map(c => (
@@ -692,3 +704,38 @@ function TabBar({ tab, onTab }: { tab: Tab; onTab: (t: Tab) => void }) {
   );
 }
 
+
+/** Countries with stores, from the last shopping home load (demo: a sample). */
+let knownCountries: { code: string; stores: number }[] = LIVE ? [] : [{ code: 'NG', stores: 12 }, { code: 'GH', stores: 4 }, { code: 'ZA', stores: 3 }, { code: 'KE', stores: 2 }, { code: 'MW', stores: 1 }];
+
+const countryName = (code: string) => (code === 'ALL' ? 'All countries' : code === 'DI' ? 'Diaspora' : COUNTRIES.find(c => c.id === code)?.name ?? code);
+const flag = (code: string) => (code === 'ALL' ? '🌍' : code === 'DI' ? '✈️' : String.fromCodePoint(...[...code].map(ch => 0x1f1a5 + ch.charCodeAt(0))));
+
+/** "Shops in Ghana ▾": the buyer's country, with a list to switch to any other (or all of Africa). */
+function CountryPicker({ country, onPick }: { country: string; onPick: (c: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const list = knownCountries;
+  return (
+    <>
+      <button type="button" className="sh-country" aria-haspopup="dialog" onClick={() => setOpen(true)}>
+        <span aria-hidden="true">{flag(country)}</span> {country === 'ALL' ? 'Shops in all countries' : `Shops in ${countryName(country)}`} <span aria-hidden="true">▾</span>
+      </button>
+      {open && (
+        <div className="sh-sheet-back" role="dialog" aria-modal="true" aria-label="Choose a country" onClick={e => { if (e.target === e.currentTarget) setOpen(false); }}>
+          <div className="sh-sheet">
+            <div className="sh-sheet-head"><b>Shop from</b><button type="button" aria-label="Close" onClick={() => setOpen(false)}>×</button></div>
+            <p className="sh-sheet-sub">See shops and service providers from one country, or all of them. Most shops deliver abroad.</p>
+            {[{ code: 'ALL', stores: list.reduce((n, c) => n + c.stores, 0) }, ...list].map(c => (
+              <button type="button" key={c.code} className={'sh-country-row' + (c.code === country ? ' on' : '')} onClick={() => { onPick(c.code); setOpen(false); }}>
+                <span aria-hidden="true">{flag(c.code)}</span>
+                <span>{countryName(c.code)}</span>
+                <small>{c.stores ? `${c.stores} ${c.stores === 1 ? 'shop' : 'shops'}` : ''}</small>
+                {c.code === country && <i aria-hidden="true">✓</i>}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
