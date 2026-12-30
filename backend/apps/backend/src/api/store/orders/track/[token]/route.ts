@@ -74,6 +74,8 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
       // Area only, never the street address.
       place: pickup ? null : [o.shipping_address?.city, o.shipping_address?.province].filter(Boolean).join(", ") || null,
       pickup_address: pickup ? [o.seller?.pickup?.address, o.seller?.pickup?.area].filter(Boolean).join(", ") || null : null,
+      // Food orders: the day and time slot it's for.
+      food_slot: (meta.food_slot as { date: string; from: string; to: string } | undefined) ?? null,
       // Paid directly to the shop: its payment details stay on this page until the shop confirms the money arrived.
       pay_direct:
         meta.payment_method === "direct"

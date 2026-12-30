@@ -106,6 +106,8 @@ export interface ApiSeller {
   rate_card?: string[] | null;
   /** Outside the payout countries: buyers pay the seller directly (bank or mobile money details). */
   direct_pay?: { enabled: boolean; details: string; paypal?: string } | null;
+  /** Food shops: customers order for a day and time (see food.ts). */
+  food_orders?: import('./food').FoodSettings | null;
   /** Ship-from address and delivery options (see shipping.ts), or null if never set. */
   shipping: unknown;
   /** The bank account sales are paid into (set once Paystack is connected). */
@@ -295,6 +297,8 @@ export interface ApiProduct {
   parcel?: import('./shipping').Parcel | null;
   /** "Warn me at" number for low stock alerts (0 = off); the seller's own products only. */
   warn_at?: number;
+  daily_limit?: number | null;
+  notice_days?: number;
 }
 
 export type SellerOrderStatus = 'new' | 'shipped' | 'delivered' | 'ready' | 'collected' | 'canceled';
@@ -319,6 +323,8 @@ export interface ApiOrder {
   discount?: { code: string; amount: number } | null;
   /** Paid directly to the seller: "awaiting" until they mark it paid. */
   direct_pay?: 'awaiting' | 'received' | null;
+  /** Food orders: the day and time slot it's for. */
+  food_slot?: { date: string; from: string; to: string } | null;
   /** The courier and waybill number, once added. */
   tracking?: OrderTracking | null;
   /** Delivery paid with a live courier price: the seller books the pickup ("to_book"), then it's booked. */
@@ -529,7 +535,7 @@ export function sellerIdFromToken(token: string): string {
 const PUBLISHABLE_KEY: string = import.meta.env.VITE_MEDUSA_PUBLISHABLE_KEY ?? '';
 
 export interface PublicStore {
-  store: Pick<ApiSeller, 'id' | 'name' | 'handle' | 'category' | 'country_code' | 'city' | 'size_guide' | 'returns_policy' | 'currency_code' | 'sells_abroad' | 'theme' | 'accent' | 'font' | 'announcement' | 'design' | 'collections'> & { show_badge?: boolean; pickup?: unknown; accepts_payments?: boolean; pay_direct?: boolean; payment_provider?: 'paystack' | 'flutterwave' | null; service_fee_percent?: number; verified?: boolean; top_seller?: boolean; bookings?: boolean; rating?: { average: number; count: number }; shipping?: { ships_from: string | null; options: unknown[]; excluded?: string[]; cutoff?: string | null; parcel_kg?: number | null; live?: boolean } };
+  store: Pick<ApiSeller, 'id' | 'name' | 'handle' | 'category' | 'country_code' | 'city' | 'size_guide' | 'returns_policy' | 'currency_code' | 'sells_abroad' | 'theme' | 'accent' | 'font' | 'announcement' | 'design' | 'collections'> & { show_badge?: boolean; pickup?: unknown; accepts_payments?: boolean; pay_direct?: boolean; payment_provider?: 'paystack' | 'flutterwave' | null; service_fee_percent?: number; verified?: boolean; top_seller?: boolean; bookings?: boolean; food_orders?: { enabled: boolean; catering: boolean } | null; rating?: { average: number; count: number }; shipping?: { ships_from: string | null; options: unknown[]; excluded?: string[]; cutoff?: string | null; parcel_kg?: number | null; live?: boolean } };
   products: ApiProduct[];
 }
 
@@ -767,6 +773,8 @@ export interface CheckoutRequest {
   discount_code?: string;
   return_url: string;
   items: { product_id: string; quantity: number; choices?: string[]; note?: string }[];
+  /** Food shops: the day and time slot the order is for. */
+  food_slot?: { date: string; from: string };
 }
 
 export interface CheckoutLine { product_id: string; title: string; quantity: number; unit_price: number }
@@ -802,6 +810,24 @@ export const submitInterview = (body: {
 }) => storePost<{ ok: boolean }>('/store/interviews', body);
 
 /** Starts paying: returns Paystack's payment page to send the buyer to. */
+/** Food shops: the days and time slots customers can order for, what's already ordered, and each product's limit. */
+export interface FoodSlots {
+  slot_minutes: number;
+  same_day_cutoff: string | null;
+  catering: boolean;
+  days: { date: string; slots: { from: string; to: string }[]; closed: string | null }[];
+  used: Record<string, Record<string, number>>;
+  limits: Record<string, { daily_limit: number | null; notice_days: number }>;
+}
+export async function fetchFoodSlots(handle: string): Promise<FoodSlots> {
+  const res = await fetch(`${storeApi()}/store/sellers/${encodeURIComponent(handle)}/food`, { headers: { 'x-publishable-api-key': PUBLISHABLE_KEY } }).catch(() => null);
+  if (!res?.ok) throw new ApiError(res?.status ?? 0, "Couldn't load the times. Please try again.");
+  return res.json();
+}
+export interface CateringBody { name: string; email: string; phone: string; occasion: string; event_date: string; guests: number; menu: string; budget?: string; service: 'delivery' | 'pickup'; address?: string }
+export const sendCateringRequest = (handle: string, body: CateringBody) =>
+  storePost<{ id: string }>(`/store/sellers/${encodeURIComponent(handle)}/catering`, body);
+
 export const startCheckout = (handle: string, body: CheckoutRequest) =>
   storePost<{ reference: string; authorization_url: string; direct?: undefined } | DirectOrder>(`/store/sellers/${encodeURIComponent(handle)}/checkout`, body);
 
@@ -882,7 +908,7 @@ export const api = {
   /** Many products at once, from the seller's spreadsheet. */
   importProducts: (token: string, products: import('./productCsv').ImportRow[]) =>
     request<{ created: number; failed: { row: number; title: string; message: string }[] }>('/sellers/me/product-imports', { body: { products }, token }),
-  updateProduct: (token: string, id: string, body: { title?: string; price?: number; stock?: number; cost_price?: number | null; images?: string[]; description?: string; options?: import('./options').ProductOptions | null; made_to_order_days?: number | null; note_prompt?: string | null; collections?: string[]; digital?: Digital | null; category?: string | null; subcategory?: string | null; parcel?: import('./shipping').Parcel | null; warn_at?: number | null }) =>
+  updateProduct: (token: string, id: string, body: { title?: string; price?: number; stock?: number; cost_price?: number | null; images?: string[]; description?: string; options?: import('./options').ProductOptions | null; made_to_order_days?: number | null; note_prompt?: string | null; collections?: string[]; digital?: Digital | null; category?: string | null; subcategory?: string | null; parcel?: import('./shipping').Parcel | null; warn_at?: number | null; daily_limit?: number | null; notice_days?: number | null }) =>
     request<{ product: ApiProduct }>(`/sellers/me/products/${encodeURIComponent(id)}`, { body, token }),
   deleteProduct: (token: string, id: string) => request<{ id: string; deleted: true }>(`/sellers/me/products/${id}`, { token, method: 'DELETE' }),
   disputes: (token: string) => request<{ disputes: Dispute[] }>('/sellers/me/disputes', { token }),
@@ -905,6 +931,10 @@ export const api = {
   /** Books the courier the buyer paid for at checkout (live courier prices). */
   bookCourier: (token: string, id: string) =>
     request<{ order: ApiOrder }>(`/sellers/me/orders/${encodeURIComponent(id)}/book-courier`, { body: {}, token }),
+  /** Food shops: catering quote requests, and marking one replied or done. */
+  catering: (token: string) => request<{ requests: CateringRequest[] }>('/sellers/me/catering', { token }),
+  cateringStatus: (token: string, id: string, status: 'new' | 'replied' | 'done') =>
+    request<{ request: CateringRequest }>(`/sellers/me/catering/${encodeURIComponent(id)}`, { body: { status }, token }),
   /** A "pay the shop directly" order: the money arrived (paid) or never came (not-paid: cancelled, back in stock). */
   directPayment: (token: string, id: string, outcome: 'paid' | 'not-paid') =>
     request<{ order: ApiOrder }>(`/sellers/me/orders/${encodeURIComponent(id)}/${outcome}`, { body: {}, token }),
@@ -974,3 +1004,6 @@ export const api = {
 
 /** A draft shop AQUENORA started for a business ("Claim your shop"): only what was typed for it. */
 export interface ClaimInvite { name: string; handle: string; category: string; country_code: CountryId; city: string | null; expires_at: string }
+
+/** A customer's catering quote request (food shops). */
+export interface CateringRequest { id: string; name: string; email: string; phone: string; occasion: string; event_date: string; guests: number; menu: string; budget: string | null; service: 'delivery' | 'pickup'; address: string | null; status: 'new' | 'replied' | 'done'; created_at: string }

@@ -9,15 +9,49 @@ import { ShippingSettings } from './ShippingSettings';
 import { OrderProblem } from './OrderProblem';
 import { OrderTracking } from './OrderTracking';
 import { Bookings } from './Bookings';
+import { CateringRequests, FoodOrdersSettings, WhatToCook } from './FoodOrders';
+import { FOOD_CATEGORY } from '../food';
 
 export function Orders() {
+  const { s, h1Size } = useStore();
+  // Service providers: Orders | Bookings. Everyone else just sees their orders, as before.
+  const bookingsOn = !!s.bookings?.enabled;
+  // Food shops: What to cook | Orders | Catering.
+  const isFood = s.category === FOOD_CATEGORY;
+  const foodOn = isFood && !!s.foodOrders?.enabled;
+  const [view, setView] = useState<'orders' | 'bookings' | 'cook' | 'catering'>(() => (bookingsOn ? 'bookings' : foodOn ? 'cook' : 'orders'));
+  const newOrders = s.orders.filter(o => o.status === 'new').length;
+
+  if (foodOn && (view === 'cook' || view === 'catering' || view === 'orders')) {
+    const tabs = (
+      <div className="bk-switch" role="tablist" aria-label="Food orders">
+        <button type="button" role="tab" aria-selected={view === 'cook'} className={view === 'cook' ? 'on' : ''} onClick={() => setView('cook')}>What to cook</button>
+        <button type="button" role="tab" aria-selected={view === 'orders'} className={view === 'orders' ? 'on' : ''} onClick={() => setView('orders')}>Orders{newOrders > 0 && <i>{newOrders}</i>}</button>
+        {s.foodOrders?.catering && <button type="button" role="tab" aria-selected={view === 'catering'} className={view === 'catering' ? 'on' : ''} onClick={() => setView('catering')}>Catering</button>}
+      </div>
+    );
+    if (view !== 'orders') {
+      return (
+        <>
+          <div className="home-head"><h1 className="h1" style={{ fontSize: h1Size }}>Manage business</h1><p>{view === 'cook' ? 'What to make, day by day.' : 'Catering quote requests from your store.'}</p></div>
+          {tabs}
+          {view === 'cook' ? <><WhatToCook /><FoodOrdersSettings /></> : <CateringRequests />}
+        </>
+      );
+    }
+    return <OrdersList tabs={tabs} />;
+  }
+  return <OrdersList tabs={null} />;
+}
+
+function OrdersList({ tabs }: { tabs: React.ReactNode }) {
   const { s, set, fmt, fromUsd, advanceOrder, directPayment, h1Size, shipping } = useStore();
   const shown = s.orders.filter(o => matchesFilter(o, s.filter));
   const [sheet, setSheet] = useState<Order | null>(null);
   const orderPdf = useOrderPdf();
   const closeSheet = useCallback(() => setSheet(null), []);
-  // Service providers: Orders | Bookings. Everyone else just sees their orders, as before.
   const bookingsOn = !!s.bookings?.enabled;
+  const isFood = s.category === FOOD_CATEGORY;
   const [view, setView] = useState<'orders' | 'bookings'>(() => (bookingsOn ? 'bookings' : 'orders'));
   const newOrders = s.orders.filter(o => o.status === 'new').length;
 
@@ -40,7 +74,8 @@ export function Orders() {
   return (
     <>
       <div className="home-head"><h1 className="h1" style={{ fontSize: h1Size }}>Manage business</h1><p>{bookingsOn ? 'Your bookings and orders in one place.' : 'Your orders, delivery and pickup in one place.'}</p></div>
-      {switcher}
+      {switcher}{tabs}
+      {isFood && !tabs && <FoodOrdersSettings />}
       <ShippingSettings />
       <WhereYouShip />
       <PickupSettings />

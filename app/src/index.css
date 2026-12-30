@@ -1462,3 +1462,36 @@ button.ob-photo { width: 100%; cursor: pointer; font: inherit; font-family: var(
 
 /* Print my poster */
 .pp-preview canvas { height: 380px; }
+
+/* Food orders: What to cook, catering, settings */
+.food-days { display: flex; gap: 8px; overflow-x: auto; margin: 0 -4px 14px; padding: 2px 4px; scrollbar-width: none; }
+.food-days::-webkit-scrollbar { display: none; }
+.food-days button { flex: 0 0 62px; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 0; border: 1px solid var(--field); border-radius: 16px; background: #fff; color: var(--ink); font: inherit; cursor: pointer; }
+.food-days button span { font-size: 12.5px; color: #6f6759; }
+.food-days button b { font-size: 20px; }
+.food-days button.on { background: var(--ink); border-color: var(--ink); color: #fff; }
+.food-days button.on span { color: #d9d3c8; }
+.food-card { border-radius: 18px; padding: 18px 20px; display: flex; flex-direction: column; gap: 12px; margin-bottom: 16px; }
+.food-card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.food-card-head span { font-size: 13px; color: #6f6759; }
+.food-item { display: flex; gap: 14px; align-items: center; padding: 6px 0; border-top: 1px solid #efe9df; }
+.food-item:first-of-type { border-top: 0; }
+.food-qty { flex: 0 0 48px; height: 48px; border-radius: 12px; background: #f1ecfb; color: #5b2bbf; font-weight: 800; font-size: 20px; display: flex; align-items: center; justify-content: center; }
+.food-item-text { flex: 1; min-width: 0; }
+.food-item-text > div:first-child { font-weight: 700; font-size: 15px; }
+.food-item-text > span { font-size: 13px; color: #6f6759; }
+.food-bar { height: 7px; border-radius: 99px; background: #efe9df; margin-top: 6px; overflow: hidden; }
+.food-bar i { display: block; height: 100%; background: #5b2bbf; border-radius: 99px; }
+.food-print { border: 0; border-radius: 999px; background: #efe9df; color: var(--ink); font: inherit; font-weight: 700; padding: 13px; cursor: pointer; }
+.food-time { padding: 8px 0; border-top: 1px solid #efe9df; }
+.food-time:first-of-type { border-top: 0; }
+.food-time-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.food-time-sub { font-size: 13px; color: #6f6759; margin-top: 3px; }
+.food-quote { display: flex; flex-direction: column; gap: 8px; padding: 16px 18px; border-radius: 18px; }
+.food-quote .order-pills { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.food-quote a.btn-sm { text-decoration: none; display: inline-flex; align-items: center; }
+.food-menu { margin: 0; font-size: 14px; line-height: 1.45; }
+.food-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.food-check { display: flex; gap: 10px; align-items: center; font-size: 14.5px; font-weight: 600; cursor: pointer; }
+.food-check input { width: 20px; height: 20px; accent-color: var(--ink); }
+.pickup-form select.field, .food-time-in { display: block; width: 100%; min-height: 48px; padding: 10px 12px; font-size: 15px; margin-top: 6px; box-sizing: border-box; }

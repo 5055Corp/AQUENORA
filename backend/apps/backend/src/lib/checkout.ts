@@ -36,6 +36,7 @@ import {
   type PaystackTransaction,
 } from "./paystack"
 import { resolvePlan } from "./plans"
+import { checkFoodSlot, FOOD_CATEGORY, foodSettingsOf } from "./food-orders"
 import { flutterwaveCurrency, initializePayment as initializeFlutterwave, verifyByReference as verifyFlutterwave } from "./flutterwave"
 import { WORLD_BY_CODE } from "./countries"
 import { productCategory } from "./categories"
@@ -59,6 +60,8 @@ type CheckoutSeller = {
   custom_domain?: string | null
   paystack_subaccount_code?: string | null
   flutterwave?: { subaccount_id?: string } | null
+  category?: string
+  food_orders?: unknown
   verification_status?: string | null
   suspended_at?: string | Date | null
   direct_pay?: DirectPay | null
@@ -99,6 +102,8 @@ type CheckoutData = {
   service_fee?: number
   /** Paid on Flutterwave (sellers outside Nigeria); missing = Paystack. */
   provider?: "flutterwave"
+  /** Food orders: the day and time slot the customer wants it (shop time). */
+  food_slot?: { date: string; from: string; to: string }
   items: {
     product_id: string
     title: string
@@ -192,6 +197,8 @@ async function sellerByHandle(container: MedusaContainer, handle: string): Promi
       "country_code",
       "currency_code",
       "custom_domain",
+      "category",
+      "food_orders",
       "paystack_subaccount_code",
       "flutterwave",
       "verification_status",
@@ -264,6 +271,10 @@ export async function startCheckout(container: MedusaContainer, handle: string, 
     throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "Downloads can't be bought from this shop yet. Remove them from your bag to order the rest.")
   }
   const fulfillment: CheckoutData["fulfillment"] = allDigital ? "digital" : body.fulfillment
+  // Food shops taking orders for a set time: the chosen day and slot (notice and daily limits checked).
+  const foodSlot = seller.category === FOOD_CATEGORY && foodSettingsOf(seller.food_orders).enabled && fulfillment !== "digital"
+    ? await checkFoodSlot(container, seller as never, items, body.food_slot)
+    : undefined
   if (fulfillment === "delivery" && (!body.address || !body.city || !body.country)) {
     throw new MedusaError(MedusaError.Types.INVALID_DATA, "Enter your delivery address, city and country")
   }
@@ -306,6 +317,7 @@ export async function startCheckout(container: MedusaContainer, handle: string, 
     ...(discount ? { discount } : {}),
     service_fee: platformFee,
     items,
+    ...(foodSlot ? { food_slot: foodSlot } : {}),
   }
   if (direct) {
     return placeDirectOrder(container, { seller, data, reference, amount, details: direct })
@@ -388,6 +400,7 @@ async function placeDirectOrder(
       marketing_opt_in: data.marketing_opt_in,
       fulfillment: data.fulfillment,
       discount: data.discount,
+      food_slot: data.food_slot,
       items: data.items.map((i) => ({
         product_id: i.product_id,
         quantity: i.quantity,
@@ -742,6 +755,7 @@ async function confirmLocked(container: MedusaContainer, reference: string): Pro
       marketing_opt_in: data.marketing_opt_in,
       fulfillment: data.fulfillment,
       discount: data.discount,
+      food_slot: data.food_slot,
       items: data.items.map((i) => ({
         product_id: i.product_id,
         quantity: i.quantity,
@@ -837,6 +851,7 @@ async function emailBuyer(
       digitalOnly: input.data.fulfillment === "digital",
       whatsapp: (input.seller.design as { social?: { whatsapp?: string } } | null | undefined)?.social?.whatsapp || null,
       payDirect: input.payDirect ?? null,
+      foodSlot: input.data.food_slot ?? null,
       sell: sellFor(input.seller, false),
     })
     await container.resolve(Modules.NOTIFICATION).createNotifications({

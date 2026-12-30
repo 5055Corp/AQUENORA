@@ -35,6 +35,7 @@ const toOrder = (o: ApiOrder): Order => ({
   displayCurrency: o.display_currency ?? null,
   items: o.items,
   directPay: o.direct_pay ?? null,
+  foodSlot: o.food_slot ?? null,
   tracking: o.tracking ?? null,
   courierBooking: o.courier_booking ?? null,
 });
@@ -61,7 +62,7 @@ function linkTarget(): Pick<State, 'tab'> & Partial<Pick<State, 'restock'>> {
   return { tab: tab === 'settings' || tab === 'products' || tab === 'orders' ? tab : 'home' };
 }
 
-const toProduct = (p: ApiProduct): Product => ({ id: p.id, handle: p.handle, name: p.title, price: p.price, stock: p.stock, cost: p.cost_price, images: p.images ?? [], description: p.description ?? null, options: p.options ?? null, madeToOrderDays: p.made_to_order_days ?? null, notePrompt: p.note_prompt ?? null, hiddenReason: p.hidden ? p.hidden_reason || 'It breaks AQUENORA rules.' : null, collections: p.collections ?? [], digital: p.digital && 'link' in p.digital ? p.digital : null, category: p.category ?? null, subcategory: p.subcategory ?? null, parcel: p.parcel ?? null, warnAt: p.warn_at ?? 3 });
+const toProduct = (p: ApiProduct): Product => ({ id: p.id, handle: p.handle, name: p.title, price: p.price, stock: p.stock, cost: p.cost_price, images: p.images ?? [], description: p.description ?? null, options: p.options ?? null, madeToOrderDays: p.made_to_order_days ?? null, notePrompt: p.note_prompt ?? null, hiddenReason: p.hidden ? p.hidden_reason || 'It breaks AQUENORA rules.' : null, collections: p.collections ?? [], digital: p.digital && 'link' in p.digital ? p.digital : null, category: p.category ?? null, subcategory: p.subcategory ?? null, parcel: p.parcel ?? null, warnAt: p.warn_at ?? 3, dailyLimit: p.daily_limit ?? null, noticeDays: p.notice_days ?? 0 });
 
 function fromSeller(se: ApiSeller): Partial<State> {
   return {
@@ -81,6 +82,7 @@ function fromSeller(se: ApiSeller): Partial<State> {
     sizeGuide: se.size_guide ?? null,
     rateCard: se.rate_card ?? [],
     directPay: se.direct_pay ?? null,
+    foodOrders: se.food_orders ?? null,
     shipping: se.shipping ?? null,
     payout: se.payout ?? null,
     paystack: !!se.paystack_subaccount_code,
@@ -306,6 +308,18 @@ function useStoreValue(settings: Settings) {
       return '';
     } catch (e) {
       return e instanceof Error ? e.message : 'Could not save the size guide.';
+    }
+  };
+
+  /** Saves the food orders settings (food shops). Returns an error message, or ''. */
+  const saveFoodOrders = async (value: import('./food').FoodSettings): Promise<string> => {
+    if (!LIVE) { set({ foodOrders: value }); return ''; }
+    try {
+      const { seller } = await api.updateMe(s.token, { food_orders: value });
+      set({ foodOrders: seller.food_orders ?? null });
+      return '';
+    } catch (e) {
+      return e instanceof Error ? e.message : 'Could not save your food order settings.';
     }
   };
 
@@ -739,7 +753,7 @@ function useStoreValue(settings: Settings) {
   };
 
   /** Saves changes to a product (name, price, stock, description, cost). Returns an error message, or '' when saved. */
-  const editProduct = async (index: number, changes: { name?: string; price?: number; stock?: number; description?: string; cost?: number | null; options?: ProductOptions | null; madeToOrderDays?: number | null; notePrompt?: string; collections?: string[]; digital?: import('./api').Digital | null; category?: string | null; subcategory?: string | null; parcel?: import('./shipping').Parcel | null; warnAt?: number }): Promise<string> => {
+  const editProduct = async (index: number, changes: { name?: string; price?: number; stock?: number; description?: string; cost?: number | null; options?: ProductOptions | null; madeToOrderDays?: number | null; notePrompt?: string; collections?: string[]; digital?: import('./api').Digital | null; category?: string | null; subcategory?: string | null; parcel?: import('./shipping').Parcel | null; warnAt?: number; dailyLimit?: number | null; noticeDays?: number }): Promise<string> => {
     const target = products[index];
     if (!target) return 'Product not found.';
     if (changes.name !== undefined && !changes.name.trim()) return 'Add a product name.';
@@ -771,6 +785,8 @@ function useStoreValue(settings: Settings) {
         ...(changes.category !== undefined ? { category: changes.category, subcategory: changes.subcategory ?? null } : {}),
         ...(changes.parcel !== undefined ? { parcel: changes.parcel } : {}),
         ...(changes.warnAt !== undefined ? { warn_at: changes.warnAt } : {}),
+        ...(changes.dailyLimit !== undefined ? { daily_limit: changes.dailyLimit } : {}),
+        ...(changes.noticeDays !== undefined ? { notice_days: changes.noticeDays } : {}),
       });
       set(st => ({ products: (st.products ?? []).map(p => (p.id === product.id ? toProduct(product) : p)) }));
       flash('Product saved');
@@ -1124,7 +1140,7 @@ function useStoreValue(settings: Settings) {
     pickup, savePickup, savePayout,
     s, set, settings, toast, flash, isMobile, framed, country, fmt, fromUsd, slug, shopNameShown, storeUrl,
     products, toggleHelp, advanceOrder, copyLink, shareWhatsApp, startOver,
-    design, setDesign, planInfo, refreshPlan, startTrial, requestUpgrade, setAutoRenew, connectDomain, checkDomain, removeDomain, live: LIVE, submitAuth, confirmDevice, resendDeviceCode, finishOnboarding, addProduct, importProducts, setProductCost, publishDesign, logOut, deleteAccount, setListed, setWeeklyReport, setLowStockEmail, setGoogle, saveReturnsPolicy, saveCity, saveSizeGuide, saveRateCard, saveDirectPay, directPayment, setOrderTracking, bookCourier, retryLoad, joinTeam, skipTeamInvite, dropClaim, submitVerification, disputeAction, setCollections, saveBookings, saveBookingEmail,
+    design, setDesign, planInfo, refreshPlan, startTrial, requestUpgrade, setAutoRenew, connectDomain, checkDomain, removeDomain, live: LIVE, submitAuth, confirmDevice, resendDeviceCode, finishOnboarding, addProduct, importProducts, setProductCost, publishDesign, logOut, deleteAccount, setListed, setWeeklyReport, setLowStockEmail, setGoogle, saveReturnsPolicy, saveCity, saveSizeGuide, saveRateCard, saveDirectPay, directPayment, saveFoodOrders, setOrderTracking, bookCourier, retryLoad, joinTeam, skipTeamInvite, dropClaim, submitVerification, disputeAction, setCollections, saveBookings, saveBookingEmail,
     showHints: settings.showHelpHints,
     h1Size: isMobile ? '30px' : '40px',
   };

@@ -34,6 +34,8 @@ export function renderOrderConfirmation(input: {
   digitalOnly?: boolean
   /** The shop's WhatsApp number (digits with country code), for a "Contact shop on WhatsApp" button. */
   whatsapp?: string | null
+  /** Food orders: the day and time slot the order is for. */
+  foodSlot?: { date: string; from: string; to: string } | null
   /** The buyer pays the shop directly (bank or mobile money): their details and the amount to send. */
   payDirect?: { details: string; amount: number; paypal?: string | null } | null
   /** "Sell like this on AQUENORA" (Free shops only). */
@@ -42,6 +44,7 @@ export function renderOrderConfirmation(input: {
   const sell = sellLine(input.sell ?? null)
   const total = input.items.reduce((a, i) => a + i.quantity * i.unit_price, 0) - (input.discount?.amount ?? 0) + (input.shipping?.price ?? 0) + (input.serviceFee ?? 0)
   const first = input.buyerName.trim().split(/\s+/)[0] || "there"
+  const forWhen = input.foodSlot ? `For ${new Date(`${input.foodSlot.date}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" })}, ${input.foodSlot.from}–${input.foodSlot.to}` : ""
   const pay = input.payDirect
   const subject = pay ? `Order #${input.orderNo}: how to pay ${input.shopName}` : `Order #${input.orderNo} confirmed · ${input.shopName}`
   const payText = pay
@@ -63,7 +66,7 @@ export function renderOrderConfirmation(input: {
 ${pay ? `Thank you! ${input.shopName} has your order #${input.orderNo}.\n\n${payText}` : `Thank you! ${input.shopName} has your order #${input.orderNo} and your payment went through.`}
 
 ${lines.join("\n")}${input.discount ? `\nDiscount (${input.discount.code}): -${money(input.discount.amount, input.currency)}` : ""}${input.shipping ? `\n${input.shipping.name}: ${money(input.shipping.price, input.currency)}` : ""}${input.serviceFee ? `\nService fee: ${money(input.serviceFee, input.currency)}` : ""}
-${pay ? "Total to pay" : "Total paid"}: ${money(total, input.currency)}
+${pay ? "Total to pay" : "Total paid"}: ${money(total, input.currency)}${forWhen ? `\n${forWhen}` : ""}
 
 ${pay ? "" : next}
 ${input.trackUrl ? (input.downloads ? `\nDownload your files: ${input.trackUrl}\n` : `\nTrack your order: ${input.trackUrl}\n`) : ""}
@@ -88,6 +91,7 @@ ${pay.paypal ? `<p style="text-align:center;margin:0 0 14px;"><a href="${escape(
   : `<p style="font-size:15px;line-height:1.5;margin:0 0 16px;">Hi ${escape(first)}, thank you! Your payment went through. ${escape(next)}</p>`}
 <table style="width:100%;border-collapse:collapse;border-top:1px solid #eee;border-bottom:1px solid #eee;">${rows}${input.discount ? `<tr><td style="padding:8px 0;font-size:14px;color:#1d6b3a;">Discount (${escape(input.discount.code)})</td><td style="padding:8px 0;text-align:right;font-size:14px;color:#1d6b3a;">-${money(input.discount.amount, input.currency)}</td></tr>` : ""}${input.shipping ? `<tr><td style="padding:8px 0;font-size:14px;color:#6b645a;">${escape(input.shipping.name)}</td><td style="padding:8px 0;text-align:right;font-size:14px;color:#6b645a;">${money(input.shipping.price, input.currency)}</td></tr>` : ""}${input.serviceFee ? `<tr><td style="padding:8px 0;font-size:14px;color:#6b645a;">Service fee</td><td style="padding:8px 0;text-align:right;font-size:14px;color:#6b645a;">${money(input.serviceFee, input.currency)}</td></tr>` : ""}</table>
 <p style="font-size:16px;font-weight:700;text-align:right;margin:12px 0 20px;">${pay ? "Total to pay" : "Total paid"}: ${money(total, input.currency)}</p>
+${forWhen ? `<p style="font-size:15px;font-weight:700;text-align:center;background:#f3eefc;border-radius:12px;padding:10px;margin:0 0 18px;">🕑 ${escape(forWhen)}</p>` : ""}
 ${input.trackUrl ? `<p style="text-align:center;margin:0 0 18px;"><a href="${escape(input.trackUrl)}" style="display:inline-block;background:#5B21B6;color:#fff;text-decoration:none;font-weight:700;padding:13px 26px;border-radius:999px;">${input.downloads ? "Download my files" : "Track my order"}</a></p>` : ""}
 ${wa ? `<p style="text-align:center;margin:0 0 18px;"><a href="${escape(wa)}" style="display:inline-block;background:#25D366;color:#fff;text-decoration:none;font-weight:700;padding:12px 24px;border-radius:999px;">Contact ${escape(input.shopName)} on WhatsApp</a></p>` : ""}
 <p style="font-size:13px;line-height:1.5;color:#6b645a;margin:0;">Questions about your order? Reply to this email and the AQUENORA team will help.</p>

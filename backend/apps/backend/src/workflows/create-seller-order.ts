@@ -51,6 +51,8 @@ export type CreateSellerOrderInput = {
     /** The buyer paid AQUENORA's fee on top: the seller's share isn't reduced by it. */
     fee_on_top?: boolean
   }
+  /** Food orders: the day and time slot the customer wants it. */
+  food_slot?: { date: string; from: string; to: string }
   /** The buyer pays the seller directly (outside the payout countries): no fees, "waiting for payment". */
   direct_pay?: { reference: string }
   /** unit_price: the price shown at checkout (defaults to the product's current price). */
@@ -216,6 +218,7 @@ export const createSellerOrderWorkflow = createWorkflow(
             ...(input.shipping ? { shipping: input.shipping } : {}),
             ...(input.display_currency ? { display_currency: input.display_currency } : {}),
             ...(input.discount ? { discount: input.discount } : {}),
+            ...(input.food_slot ? { food_slot: input.food_slot } : {}),
             ...(input.payment
               ? {
                   paystack_reference: input.payment.reference,

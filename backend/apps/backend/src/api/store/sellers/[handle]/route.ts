@@ -1,3 +1,4 @@
+import { FOOD_CATEGORY, foodSettingsOf } from "../../../../lib/food-orders"
 import { topSellerIds } from "../../../../lib/top-seller"
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/utils"
@@ -40,6 +41,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
       "verification_status",
       "suspended_at",
       "direct_pay",
+      "food_orders",
       "collections",
       "returns_policy",
       "booking_settings",
@@ -58,8 +60,9 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
     throw new MedusaError(MedusaError.Types.NOT_FOUND, `No store at ${req.params.handle}.aquenora.com`)
   }
 
-  const { products, trial_ends_at, pro_paid_until, custom_domain, domain_verified_at, paystack_subaccount_code, flutterwave, verification_status, suspended_at, shipping, booking_settings, direct_pay, ...store } = seller as typeof seller & {
+  const { products, trial_ends_at, pro_paid_until, custom_domain, domain_verified_at, paystack_subaccount_code, flutterwave, verification_status, suspended_at, shipping, booking_settings, direct_pay, food_orders, ...store } = seller as typeof seller & {
     direct_pay?: { enabled?: boolean; details?: string } | null
+    food_orders?: unknown
     custom_domain?: string | null
     domain_verified_at?: string | Date | null
     booking_settings?: { enabled?: boolean } | null
@@ -112,6 +115,8 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
       accepts_payments: paymentsBlocker({ country_code: store.country_code, paystack_subaccount_code, flutterwave, verification_status }) === null || !!payDirect,
       // Outside the payout countries: buyers pay the shop directly (details are shown after the order is placed).
       // Which payment page buyers go to ("paystack" in Nigeria, "flutterwave" elsewhere).
+      // Food shops: customers order for a day and time, and can ask for a catering quote.
+      food_orders: store.category === FOOD_CATEGORY && foodSettingsOf(food_orders).enabled ? { enabled: true, catering: foodSettingsOf(food_orders).catering } : null,
       payment_provider: paymentProvider({ country_code: store.country_code, paystack_subaccount_code, flutterwave, verification_status }),
       pay_direct: !!payDirect && paymentsBlocker({ country_code: store.country_code, paystack_subaccount_code, flutterwave, verification_status }) !== null,
       verified: verification_status === "verified",

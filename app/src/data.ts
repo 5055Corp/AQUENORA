@@ -123,6 +123,8 @@ export interface Order {
   items?: { title: string; quantity: number; unit_price: number; options?: { name: string; value: string }[]; note?: string | null }[];
   /** Paid directly to the seller: "awaiting" until they mark it paid. */
   directPay?: 'awaiting' | 'received' | null;
+  /** Food orders: the day and time slot it's for. */
+  foodSlot?: { date: string; from: string; to: string } | null;
   /** The courier and waybill number, once the seller adds them. */
   tracking?: import('./api').OrderTracking | null;
   /** Delivery paid with a live courier price: "Book pickup" until it's booked. */
@@ -207,6 +209,9 @@ export interface Product {
   parcel?: import('./shipping').Parcel | null;
   /** "Warn me at": a low stock alert when stock reaches this number (0 = off; 3 when never set). */
   warnAt?: number;
+  /** Food orders: how many can be made a day (null = no limit) and days' notice. */
+  dailyLimit?: number | null;
+  noticeDays?: number;
   /** Hidden by AQUENORA (moderation): the reason the seller was given. */
   hiddenReason?: string | null;
   /** Ids of the store's collections this product is in. */

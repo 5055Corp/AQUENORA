@@ -11,7 +11,10 @@ import { cardTextOf, designFromLegacy, normalizeDesign, STORE_FONTS, type StoreD
 import type { CountryId } from '../data';
 import { StoreView, type StoreItem } from './StoreView';
 import { TrackOrder } from './TrackOrder';
-import { BookingFlow, ManageBooking } from './Booking';
+import { BookingFlow, ManageBooking, useColours } from './Booking';
+import { CateringForm, FoodSlotPicker, type FoodPick } from './FoodSlots';
+import { demoFoodSlots, FOOD_CATEGORY, FOOD_DEMO_LIMITS } from '../food';
+import type { FoodSlots } from '../api';
 import { notifyWhenBack, recordVisit, reportProduct, type VisitSource } from '../api';
 
 /** Where a visitor came from: ?from=..., or the website that sent them. */
@@ -94,6 +97,8 @@ export interface StoreData {
   liveShipping?: boolean;
   /** Service provider taking bookings: the store shows "Book an appointment". */
   bookings: boolean;
+  /** Food shop taking orders for a day and time (and maybe catering quotes); demo stores carry their slots. */
+  food?: { catering: boolean; demo: FoodSlots | null } | null;
   /** Star rating from customer reviews (count 0 = none yet). */
   rating: { average: number; count: number };
   /** "Ibadan, Nigeria" ('' when the seller hasn't added a city). */
@@ -151,6 +156,17 @@ function demoStore(): StoreData {
     usualKg: normalizeShipping(s.shipping).parcel?.weight_kg ?? null,
     liveShipping: country.id === 'NG' && !!normalizeShipping(s.shipping).live?.enabled,
     bookings: !!s.bookings?.enabled,
+    food: s.category === FOOD_CATEGORY && s.foodOrders?.enabled ? {
+      catering: s.foodOrders.catering,
+      demo: (() => {
+        const slots = demoFoodSlots(s.foodOrders);
+        demoProducts(s, usdConverter(country.rate)).forEach((p, i) => {
+          const limit = p.dailyLimit ?? FOOD_DEMO_LIMITS[p.name] ?? null;
+          if (limit || p.noticeDays) slots.limits[`demo-${i}`] = { daily_limit: limit, notice_days: p.noticeDays ?? 0 };
+        });
+        return slots;
+      })(),
+    } : null,
     rating: { average: summarize(DEMO_REVIEWS).average, count: DEMO_REVIEWS.length },
     location: s.city ? placeText(s.city, country.id === 'DI' ? '' : country.name) : '',
     topSeller: true,
@@ -198,6 +214,7 @@ export async function liveStore(handle: string): Promise<StoreData> {
     paymentProvider: store.payment_provider ?? null,
     verified: store.verified === true,
     bookings: store.bookings === true,
+    food: store.food_orders?.enabled ? { catering: store.food_orders.catering === true, demo: null } : null,
     rating: store.rating ?? { average: 0, count: 0 },
     topSeller: store.top_seller === true,
     sizeGuide: normalizeSizeGuide(store.size_guide),
@@ -533,6 +550,10 @@ export function Store({ data, embedded }: { data: StoreData; embedded?: Embedded
     return b.country ? b : { ...b, country: data.shipsFrom ?? guessBuyerCountry() ?? '' };
   });
   const [shipId, setShipId] = useState('');
+  // Food shops: the day and time slot the order is for; "Request a catering quote" page.
+  const [foodPick, setFoodPick] = useState<FoodPick>(null);
+  const [cateringOpen, setCateringOpen] = useState(false);
+  const colours = useColours(d);
   // Live courier prices: fetched for one address and bag (key), cleared when either changes.
   const [quotes, setQuotes] = useState<{ key: string; list: DeliveryQuote[] } | null>(null);
   const [quoting, setQuoting] = useState(false);
@@ -760,6 +781,11 @@ export function Store({ data, embedded }: { data: StoreData; embedded?: Embedded
       return;
     }
     if (blocked) return;
+    if (data.food && how !== 'digital' && !foodPick) {
+      setShowErrors(true);
+      setPayError('Choose the day and time you want your order.');
+      return;
+    }
     if (delivering && !arranged && !chosen) {
       setShowErrors(true);
       setPayError(liveOn && !shipOptions.length ? 'Tap "Get courier prices", then choose a courier.' : 'Choose a delivery option.');
@@ -811,6 +837,7 @@ export function Store({ data, embedded }: { data: StoreData; embedded?: Embedded
           ...(l.choices.length ? { choices: l.choices } : {}),
           ...(l.note ? { note: l.note } : {}),
         })),
+        ...(data.food && how !== 'digital' && foodPick ? { food_slot: { date: foodPick.date, from: foodPick.from } } : {}),
       });
       if (started.direct) {
         // Pay the shop directly: the order is placed; show how to pay.
@@ -836,6 +863,9 @@ export function Store({ data, embedded }: { data: StoreData; embedded?: Embedded
   if (bookingToken) {
     const ref = new URLSearchParams(window.location.search).get('reference');
     return <ManageBooking token={bookingToken} reference={ref?.startsWith('aqb_') ? ref : null} design={d} fmt={fmt} onBack={closeBooking} sell={sell} />;
+  }
+  if (cateringOpen && data.food?.catering) {
+    return <CateringForm handle={data.handle} shopName={data.name} c={colours} currencySymbol={country.sym} onBack={() => setCateringOpen(false)} />;
   }
   if (bookOpen) {
     return <BookingFlow handle={data.handle} shopName={data.name} design={d} fmt={fmt} onBack={closeBooking} startService={bookService} sell={sell} />;
@@ -866,8 +896,13 @@ export function Store({ data, embedded }: { data: StoreData; embedded?: Embedded
         topSeller={data.topSeller}
         ratingFor={productRating}
         onRating={() => document.getElementById('reviews')?.scrollIntoView({ behavior: 'smooth' })}
-        toolbar={data.items.length > 1 || data.bookings ? (
+        toolbar={data.items.length > 1 || data.bookings || data.food?.catering ? (
           <div className="sp-tools">
+            {data.food?.catering && (
+              <button type="button" className="sp-book" style={{ background: d.colors.accent, color: d.colors.accent_text }} onClick={() => setCateringOpen(true)}>
+                <span>Request a catering quote</span><span aria-hidden="true">›</span>
+              </button>
+            )}
             {data.bookings && (
               <button type="button" className="sp-book" style={{ background: d.colors.accent, color: d.colors.accent_text }} onClick={() => setBookOpen(true)}>
                 <span>Book an appointment</span><span aria-hidden="true">›</span>
@@ -1091,6 +1126,10 @@ export function Store({ data, embedded }: { data: StoreData; embedded?: Embedded
                 })}
                 {fulfillment === 'pickup' && <PickupDetails pickup={data.pickup} country={data.country} />}
               </fieldset>
+            )}
+            {data.food && lines.length > 0 && !allDigital && (
+              <FoodSlotPicker handle={data.handle} demo={data.food.demo} lines={lines.filter(l => !l.digital).map(l => ({ key: l.item.key, name: l.item.name, qty: l.qty }))}
+                value={foodPick} onChange={p => { setFoodPick(p); setPayError(''); }} ink={cardInk} accent={d.colors.accent} onAccent={d.colors.accent_text} />
             )}
             <div className="sp-total">
               <span>Subtotal</span>
