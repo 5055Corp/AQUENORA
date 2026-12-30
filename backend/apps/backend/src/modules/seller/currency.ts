@@ -5,6 +5,13 @@ export const COUNTRY_CURRENCY = {
   ZA: "zar",
   CI: "xof",
   SN: "xof",
+  KE: "kes",
+  UG: "ugx",
+  TZ: "tzs",
+  RW: "rwf",
+  CM: "xaf",
+  ZM: "zmw",
+  MW: "mwk",
   DI: "usd",
 } as const
 

@@ -56,7 +56,7 @@ export function normalizePickup(raw: unknown): Pickup {
 }
 
 /** Hours from UTC of each seller country (no daylight saving in these countries). */
-const UTC_OFFSET: Record<CountryId, number> = { NG: 1, GH: 0, ZA: 2, CI: 0, SN: 0, DI: 0 };
+const UTC_OFFSET: Record<CountryId, number> = { NG: 1, GH: 0, ZA: 2, CI: 0, SN: 0, KE: 3, UG: 3, TZ: 3, RW: 2, CM: 1, ZM: 2, MW: 2, DI: 0 };
 
 /** The day and "HH:MM" time right now at the shop. Sellers abroad: the buyer's own clock. */
 export function shopNow(country: CountryId, now = new Date()): { day: Day; time: string } {

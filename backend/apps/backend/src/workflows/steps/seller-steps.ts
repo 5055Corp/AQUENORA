@@ -8,7 +8,7 @@ export type CreateSellerData = {
   name: string
   handle: string
   category?: string
-  country_code?: "NG" | "GH" | "ZA" | "CI" | "SN" | "DI"
+  country_code?: import("../../modules/seller/currency").SellerCountry
   currency_code?: string
   sells_abroad?: boolean
   /** The seller who invited this one (referrals). */

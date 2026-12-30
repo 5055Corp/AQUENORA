@@ -4,7 +4,7 @@
 // Fees are ESTIMATES from Paystack's published rates until Paystack payments are connected and
 // the real fee of each payment is recorded on the order (metadata.payment_fee); then that is used.
 
-type Country = "NG" | "GH" | "ZA" | "CI" | "SN" | "DI"
+type Country = import("../modules/seller/currency").SellerCountry
 
 /** Fallback commission (fraction) for orders placed before plans existed. */
 export const LEGACY_COMMISSION_RATE = 0.02
@@ -251,7 +251,7 @@ export type SellerWithOrders = {
   name: string
   handle: string
   email: string
-  country_code: "NG" | "GH" | "ZA" | "CI" | "SN" | "DI"
+  country_code: Country
   currency_code: string
   trial_ends_at?: string | Date | null
   pro_paid_until?: string | Date | null
