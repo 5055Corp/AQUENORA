@@ -351,7 +351,7 @@ function checkBuyer(b: Buyer, pickup: boolean): Partial<Record<keyof Buyer, stri
 /** What happened to a payment, after Paystack sent the buyer back (?reference=...). */
 type Paid =
   | { kind: 'checking' }
-  | { kind: 'paid'; orderNo: number | string; total: number; pickup: boolean; digital?: boolean; downloads?: boolean; items: { title: string; quantity: number }[]; shipping?: { name: string; price: number } | null; discount?: AppliedDiscount | null; serviceFee?: number | null; trackToken?: string; payTo?: string }
+  | { kind: 'paid'; orderNo: number | string; total: number; pickup: boolean; digital?: boolean; downloads?: boolean; items: { title: string; quantity: number }[]; shipping?: { name: string; price: number } | null; discount?: AppliedDiscount | null; serviceFee?: number | null; trackToken?: string; payTo?: string; paypalUrl?: string | null }
   | { kind: 'pending' | 'failed' | 'error'; message: string; reference: string };
 
 function useWidth() {
@@ -814,7 +814,7 @@ export function Store({ data, embedded }: { data: StoreData; embedded?: Embedded
       });
       if (started.direct) {
         // Pay the shop directly: the order is placed; show how to pay.
-        setPaid({ kind: 'paid', orderNo: started.order.display_id, total: started.amount, pickup: how === 'pickup', items: lines.map(l => ({ title: l.label, quantity: l.qty })), shipping: chosen ? { name: chosen.name, price: chosen.price } : null, discount, serviceFee: null, trackToken: started.track_token, payTo: started.pay_to });
+        setPaid({ kind: 'paid', orderNo: started.order.display_id, total: started.amount, pickup: how === 'pickup', items: lines.map(l => ({ title: l.label, quantity: l.qty })), shipping: chosen ? { name: chosen.name, price: chosen.price } : null, discount, serviceFee: null, trackToken: started.track_token, payTo: started.pay_to, paypalUrl: started.paypal_url ?? null });
         setBag({});
         setDiscount(null);
         forgetCode(data.handle);
@@ -952,6 +952,7 @@ export function Store({ data, embedded }: { data: StoreData; embedded?: Embedded
                 <h2 id="sp-receipt-title">Order #{paid.orderNo} placed. One step left</h2>
                 <p className="sp-pick-note">Send <b>{fmt(paid.total)}</b> to {data.name}:</p>
                 <div className="sp-payto">{paid.payTo}</div>
+                {paid.paypalUrl && <a className="sp-paypal" href={paid.paypalUrl} target="_blank" rel="noopener noreferrer">Pay with PayPal</a>}
                 <button type="button" className="sp-copy" style={{ color: cardInk }} onClick={() => navigator.clipboard?.writeText(paid.payTo!).catch(() => {})}>Copy details</button>
                 <p className="sp-pick-note">Use <b>Order {paid.orderNo}</b> as the reference. {data.name} will confirm when the money arrives, then get your order ready. We've emailed you these details too.</p>
                 <ul className="sp-receipt-items">

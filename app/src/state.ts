@@ -53,7 +53,7 @@ export interface State {
   /** Rate card pictures (price list), shown on the store and booking page. */
   rateCard: string[];
   /** Outside the payout countries: buyers pay the seller directly. */
-  directPay: { enabled: boolean; details: string } | null;
+  directPay: { enabled: boolean; details: string; paypal?: string } | null;
   /** Ship-from address and delivery options (see shipping.ts). null = never set up. */
   shipping: unknown;
   /** Bank account sales are paid into (live: from the backend; demo: pretend). */

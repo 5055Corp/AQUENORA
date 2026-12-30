@@ -35,7 +35,7 @@ export function renderOrderConfirmation(input: {
   /** The shop's WhatsApp number (digits with country code), for a "Contact shop on WhatsApp" button. */
   whatsapp?: string | null
   /** The buyer pays the shop directly (bank or mobile money): their details and the amount to send. */
-  payDirect?: { details: string; amount: number } | null
+  payDirect?: { details: string; amount: number; paypal?: string | null } | null
   /** "Sell like this on AQUENORA" (Free shops only). */
   sell?: Sell
 }) {
@@ -45,7 +45,7 @@ export function renderOrderConfirmation(input: {
   const pay = input.payDirect
   const subject = pay ? `Order #${input.orderNo}: how to pay ${input.shopName}` : `Order #${input.orderNo} confirmed · ${input.shopName}`
   const payText = pay
-    ? `To finish your order, send ${money(pay.amount, input.currency)} to ${input.shopName}:\n\n${pay.details}\n\nUse "Order ${input.orderNo}" as the reference. ${input.shopName} will confirm once the money arrives, then get your order ready.`
+    ? `To finish your order, send ${money(pay.amount, input.currency)} to ${input.shopName}:\n\n${pay.details}${pay.paypal ? `\n\nOr pay with PayPal: ${pay.paypal}` : ""}\n\nUse "Order ${input.orderNo}" as the reference. ${input.shopName} will confirm once the money arrives, then get your order ready.`
     : ""
   const next = input.digitalOnly
     ? "Your downloads are ready now."
@@ -83,6 +83,7 @@ AQUENORA. Illuminating possibilities. Connecting the world.${sell.text}`
 ${pay
   ? `<p style="font-size:15px;line-height:1.5;margin:0 0 12px;">Hi ${escape(first)}, thank you! To finish your order, send <b>${money(pay.amount, input.currency)}</b> to ${escape(input.shopName)}:</p>
 <div style="background:#f3eefc;border-radius:12px;padding:14px 16px;margin:0 0 12px;font-size:15px;line-height:1.5;white-space:pre-line;">${escape(pay.details)}</div>
+${pay.paypal ? `<p style="text-align:center;margin:0 0 14px;"><a href="${escape(pay.paypal)}" style="display:inline-block;background:#0070ba;color:#fff;text-decoration:none;font-weight:700;padding:12px 24px;border-radius:999px;">Pay with PayPal</a></p>` : ""}
 <p style="font-size:14px;line-height:1.5;color:#6b645a;margin:0 0 16px;">Use <b>Order ${input.orderNo}</b> as the reference. ${escape(input.shopName)} will confirm once the money arrives, then get your order ready.</p>`
   : `<p style="font-size:15px;line-height:1.5;margin:0 0 16px;">Hi ${escape(first)}, thank you! Your payment went through. ${escape(next)}</p>`}
 <table style="width:100%;border-collapse:collapse;border-top:1px solid #eee;border-bottom:1px solid #eee;">${rows}${input.discount ? `<tr><td style="padding:8px 0;font-size:14px;color:#1d6b3a;">Discount (${escape(input.discount.code)})</td><td style="padding:8px 0;text-align:right;font-size:14px;color:#1d6b3a;">-${money(input.discount.amount, input.currency)}</td></tr>` : ""}${input.shipping ? `<tr><td style="padding:8px 0;font-size:14px;color:#6b645a;">${escape(input.shipping.name)}</td><td style="padding:8px 0;text-align:right;font-size:14px;color:#6b645a;">${money(input.shipping.price, input.currency)}</td></tr>` : ""}${input.serviceFee ? `<tr><td style="padding:8px 0;font-size:14px;color:#6b645a;">Service fee</td><td style="padding:8px 0;text-align:right;font-size:14px;color:#6b645a;">${money(input.serviceFee, input.currency)}</td></tr>` : ""}</table>

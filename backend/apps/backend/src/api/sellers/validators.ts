@@ -70,9 +70,17 @@ export const UpdateSellerSchema = z
       .object({
         enabled: z.boolean(),
         details: z.string().trim().max(600, "Keep your payment details under 600 characters."),
+        /** Sellers abroad: their PayPal.me name (buyers can pay with PayPal). */
+        paypal: z
+          .string()
+          .trim()
+          .max(100)
+          .transform((v) => v.replace(/^(https?:\/\/)?(www\.)?paypal\.me\//i, "").replace(/\/+$/, ""))
+          .refine((v) => v === "" || /^[A-Za-z0-9._-]{1,40}$/.test(v), "Enter your PayPal.me link, e.g. paypal.me/yourname")
+          .optional(),
       })
       .strict()
-      .refine((d) => !d.enabled || d.details.length >= 8, "Add your bank or mobile money details first.")
+      .refine((d) => !d.enabled || d.details.length >= 8 || !!d.paypal, "Add your bank, mobile money or PayPal details first.")
       .nullable(),
     sells_abroad: z.boolean(),
     theme: z.enum(["harmattan", "lagos", "savanna"]),

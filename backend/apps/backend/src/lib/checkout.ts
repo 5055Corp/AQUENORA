@@ -120,7 +120,13 @@ type CheckoutData = {
 const round2 = (n: number) => Math.round(n * 100) / 100
 
 /** A seller outside the payout countries: buyers pay them directly (their bank or mobile money). */
-export type DirectPay = { enabled?: boolean; details?: string }
+export type DirectPay = { enabled?: boolean; details?: string; paypal?: string }
+
+/** A PayPal.me link for this amount (PayPal.me takes the amount and currency in the link), or null. */
+export function paypalLink(d: DirectPay | null | undefined, amount: number, currency: string): string | null {
+  const name = d?.enabled ? d.paypal?.trim() : ""
+  return name ? `https://paypal.me/${encodeURIComponent(name)}/${amount}${currency.toUpperCase()}` : null
+}
 
 /**
  * The seller's payment details when buyers pay them directly, or null. Only for verified shops in
@@ -131,7 +137,9 @@ export function directPayDetails(seller: { country_code: string; verification_st
   if (PAYSTACK_CURRENCY[seller.country_code] && payoutCountries().has(seller.country_code)) return null
   const d = seller.direct_pay
   const details = d?.enabled ? d.details?.trim() : ""
-  return details && details.length >= 8 ? details : null
+  if (details && details.length >= 8) return details
+  // PayPal only: its link stands in for the details.
+  return d?.enabled && d.paypal?.trim() ? `PayPal: paypal.me/${d.paypal.trim()}` : null
 }
 
 /** Can buyers check out at this shop (online with Paystack, or paying the seller directly)? */
@@ -400,7 +408,7 @@ async function placeDirectOrder(
   const query = container.resolve(ContainerRegistrationKeys.QUERY)
   const { data: rows } = await query.graph({ entity: "seller", fields: ["design", "pro_paid_until"], filters: { id: seller.id } })
   const extra = rows[0] as { design?: unknown; pro_paid_until?: string | Date | null } | undefined
-  await emailBuyer(container, { seller: { name: seller.name, handle: seller.handle, design: extra?.design, pro_paid_until: extra?.pro_paid_until }, data, order, currency: seller.currency_code, payDirect: { details, amount } })
+  await emailBuyer(container, { seller: { name: seller.name, handle: seller.handle, design: extra?.design, pro_paid_until: extra?.pro_paid_until }, data, order, currency: seller.currency_code, payDirect: { details, amount, paypal: paypalLink(seller.direct_pay, amount, seller.currency_code) } })
   await pushToSeller(container, seller.id, {
     title: `New order #${order.display_id}: waiting for payment`,
     body: `${data.name.split(/\s+/)[0]} will pay you ${money(amount, seller.currency_code)} directly for ${data.items.map((i) => `${i.quantity} × ${i.title}`).join(", ")}. Mark it paid once the money arrives.`.slice(0, 180),
@@ -411,6 +419,8 @@ async function placeDirectOrder(
     reference,
     direct: true as const,
     pay_to: details,
+    // Sellers abroad with PayPal: a "Pay with PayPal" link for the exact amount.
+    paypal_url: paypalLink(seller.direct_pay, amount, seller.currency_code),
     order: { id: order.id, display_id: order.display_id },
     track_token: trackToken(order.id),
     amount,
@@ -807,7 +817,7 @@ async function orderRef(container: MedusaContainer, id: string) {
 /** "Order confirmed" email with the tracking link. A failed email never undoes the order. */
 async function emailBuyer(
   container: MedusaContainer,
-  input: { seller: { name: string; handle: string; design?: unknown; pro_paid_until?: string | Date | null }; data: CheckoutData; order: { id: string; display_id: number }; currency: string; payDirect?: { details: string; amount: number } }
+  input: { seller: { name: string; handle: string; design?: unknown; pro_paid_until?: string | Date | null }; data: CheckoutData; order: { id: string; display_id: number }; currency: string; payDirect?: { details: string; amount: number; paypal?: string | null } }
 ) {
   try {
     const days = Math.max(0, ...input.data.items.map((i) => i.made_to_order_days ?? 0))

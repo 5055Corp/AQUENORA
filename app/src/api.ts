@@ -105,7 +105,7 @@ export interface ApiSeller {
   /** Rate card: up to 3 pictures of the price list, on the store and booking page. */
   rate_card?: string[] | null;
   /** Outside the payout countries: buyers pay the seller directly (bank or mobile money details). */
-  direct_pay?: { enabled: boolean; details: string } | null;
+  direct_pay?: { enabled: boolean; details: string; paypal?: string } | null;
   /** Ship-from address and delivery options (see shipping.ts), or null if never set. */
   shipping: unknown;
   /** The bank account sales are paid into (set once Paystack is connected). */
@@ -813,7 +813,7 @@ export const fetchDeliveryQuotes = (handle: string, body: { name: string; email:
   storePost<{ quotes: DeliveryQuote[]; currency_code: string }>(`/store/sellers/${encodeURIComponent(handle)}/shipping/quotes`, body);
 
 /** Checkout at a shop buyers pay directly: the order is placed, and these are the shop's payment details. */
-export interface DirectOrder { reference: string; direct: true; pay_to: string; order: { id: string; display_id: number }; track_token: string; amount: number; currency_code: string }
+export interface DirectOrder { reference: string; direct: true; pay_to: string; /** Sellers abroad: Pay with PayPal for the exact amount. */ paypal_url?: string | null; order: { id: string; display_id: number }; track_token: string; amount: number; currency_code: string }
 
 /** After Paystack sends the buyer back: did the payment go through? */
 export const verifyPayment = (reference: string) => storePost<PaymentResult>('/store/payments/verify', { reference });
