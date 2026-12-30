@@ -125,14 +125,17 @@ export function PayoutSettings({ id }: { id?: string }) {
 function DirectPaySettings({ id, backup }: { id?: string; backup?: boolean }) {
   const { s, saveDirectPay, country } = useStore();
   const saved = s.directPay;
-  const [editing, setEditing] = useState(!saved?.details);
+  const [editing, setEditing] = useState(!(saved?.details || saved?.paypal));
   const [details, setDetails] = useState(saved?.details ?? '');
+  const [paypal, setPaypal] = useState(saved?.paypal ?? '');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const where = country.id === 'DI' ? 'the diaspora' : country.name;
+  // PayPal can't receive money in Nigeria; sellers abroad can use it.
+  const offerPaypal = country.id === 'DI';
   const save = async (enabled: boolean, text = details) => {
     setBusy(true);
-    const msg = await saveDirectPay({ enabled, details: text.trim() });
+    const msg = await saveDirectPay({ enabled, details: text.trim(), ...(offerPaypal ? { paypal: paypal.trim() } : {}) });
     setBusy(false);
     setError(msg);
     if (!msg) setEditing(false);
@@ -144,7 +147,7 @@ function DirectPaySettings({ id, backup }: { id?: string; backup?: boolean }) {
         <div>
           <h2 id={backup ? undefined : 'payout-title'} className="card-title">{backup ? 'Until you connect: buyers pay you directly' : 'Get paid'}</h2>
           <p className="pickup-sub">
-            {backup ? 'Optional. ' : `Online card payments for sellers in ${where} are coming soon. `}Until then, buyers place their order and pay you directly by bank transfer{country.id === 'GH' || country.id === 'CI' || country.id === 'SN' ? ' or mobile money' : ''}. AQUENORA takes no fee on these orders.
+            {backup ? 'Optional. ' : `Online card payments for sellers in ${where} are coming soon. `}Until then, buyers place their order and pay you directly by bank transfer{country.id === 'GH' || country.id === 'CI' || country.id === 'SN' ? ' or mobile money' : ''}{offerPaypal ? ' or PayPal' : ''}. AQUENORA takes no fee on these orders.
           </p>
         </div>
         {!editing && saved?.details && (
@@ -162,18 +165,25 @@ function DirectPaySettings({ id, backup }: { id?: string; backup?: boolean }) {
             placeholder={'Bank: GCB Bank\nAccount name: Ama Mensah\nAccount number: 1234567890\n\nor MTN Mobile Money: 024 123 4567 (Ama Mensah)'}
             onChange={e => setDetails(e.target.value)}
           />
+          {offerPaypal && (
+            <label className="ob-label">PayPal.me link (optional)
+              <input className="field pickup-input" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={paypal} placeholder="paypal.me/yourname"
+                onChange={e => { setPaypal(e.target.value); setError(''); }} />
+              <small className="pickup-sub">Buyers get a "Pay with PayPal" button for the exact amount, in your currency.</small>
+            </label>
+          )}
           <p className="pickup-sub">Buyers see this only after they place an order. Never share PINs, passwords or card numbers.</p>
           {error && <p className="field-error" role="alert">{error}</p>}
           <div className="dp-actions">
             {saved?.details && <button type="button" className="btn-sm ship-form-btn" onClick={() => { setEditing(false); setError(''); }}>Cancel</button>}
-            <button type="button" className="btn-dark btn-sm" disabled={busy || details.trim().length < 8} onClick={() => save(true)}>
+            <button type="button" className="btn-dark btn-sm" disabled={busy || (details.trim().length < 8 && !(offerPaypal && paypal.trim()))} onClick={() => save(true)}>
               {busy ? 'Saving…' : 'Save and turn on'}
             </button>
           </div>
         </div>
       ) : (
         <>
-          <div className="sp-payto dp-saved">{saved?.details}</div>
+          <div className="sp-payto dp-saved">{saved?.details}{saved?.paypal ? `${saved.details ? '\n' : ''}PayPal: paypal.me/${saved.paypal}` : ''}</div>
           <label className="dp-toggle">
             <input type="checkbox" checked={on} disabled={busy} onChange={e => save(e.target.checked, saved?.details ?? '')} />
             <span>{on ? 'Buyers can order and pay you directly' : 'Turned off: buyers can\'t check out yet'}</span>
@@ -190,6 +200,8 @@ function DirectPaySettings({ id, backup }: { id?: string; backup?: boolean }) {
   );
 }
 
+const FLW_DEMO_COUNTRIES = ['GH', 'KE', 'UG', 'TZ', 'RW', 'ZA', 'CI', 'SN', 'CM', 'ZM', 'MW'];
+
 /** Demo: a few Ghanaian banks and mobile money wallets, so the Flutterwave form can be tried. */
 const DEMO_FLW_BANKS: Bank[] = [
   { code: 'MTN', name: 'MTN Mobile Money', mobile_money: true },
@@ -205,8 +217,9 @@ const DEMO_FLW_BANKS: Bank[] = [
  * mobile money and buyers pay by card or mobile money; otherwise (and until then) buyers pay them directly.
  */
 function OutsideNigeria({ id }: { id?: string }) {
-  const { s, live } = useStore();
-  const [banks, setBanks] = useState<Bank[] | null | 'off'>(live ? null : DEMO_FLW_BANKS);
+  const { s, live, country } = useStore();
+  // Demo: Flutterwave countries only (diaspora sellers abroad use direct pay and PayPal).
+  const [banks, setBanks] = useState<Bank[] | null | 'off'>(live ? null : FLW_DEMO_COUNTRIES.includes(country.id) ? DEMO_FLW_BANKS : 'off');
   useEffect(() => {
     if (!live) return;
     let stale = false;

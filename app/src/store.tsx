@@ -310,7 +310,7 @@ function useStoreValue(settings: Settings) {
   };
 
   /** Saves how buyers pay the seller directly (outside the payout countries). Returns an error message, or ''. */
-  const saveDirectPay = async (value: { enabled: boolean; details: string }): Promise<string> => {
+  const saveDirectPay = async (value: { enabled: boolean; details: string; paypal?: string }): Promise<string> => {
     if (!LIVE) { set({ directPay: value }); return ''; }
     try {
       const { seller } = await api.updateMe(s.token, { direct_pay: value });

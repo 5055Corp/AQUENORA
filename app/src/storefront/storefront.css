@@ -437,3 +437,6 @@
 .sp-sell { display: block; text-align: center; font-size: 11.5px; opacity: .6; text-decoration: none; margin: 14px auto 0; }
 .sp-sell:hover, .sp-sell:focus-visible { opacity: .9; text-decoration: underline; }
 .sp-foot .sp-sell { flex-basis: 100%; text-align: start; margin: 0; font-weight: 500; opacity: .85; }
+
+/* Pay the shop with PayPal (sellers abroad) */
+.sp-paypal { display: block; text-align: center; background: #0070ba; color: #fff; font-weight: 800; text-decoration: none; padding: 13px 18px; border-radius: 999px; margin: 6px 0 4px; }
