@@ -164,3 +164,7 @@
 .iv-form .field { width: 100%; box-sizing: border-box; border: 1.5px solid #E4DFEA; border-radius: 12px; padding: 12px 14px; font: inherit; font-size: 15.5px; background: #fff; color: #0A0612; }
 .iv-form .city-input { margin: 0; }
 .iv .link-btn { color: #5B21B6; font-weight: 600; }
+
+/* Change a store's country (test stores) */
+.ow-country { align-items: center; }
+.ow-country select { flex: 1; min-width: 0; }

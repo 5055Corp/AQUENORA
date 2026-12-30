@@ -707,3 +707,7 @@ export type CreateShopInviteBody = z.infer<typeof CreateShopInviteSchema>
 
 export const ShopInviteActionSchema = z.object({ action: z.enum(["cancel", "renew"]) }).strict()
 export type ShopInviteActionBody = z.infer<typeof ShopInviteActionSchema>
+
+/** The owner moves a (test) store to another country. */
+export const SellerCountrySchema = z.object({ country_code: z.enum(SELLER_COUNTRIES) }).strict()
+export type SellerCountryBody = z.infer<typeof SellerCountrySchema>
