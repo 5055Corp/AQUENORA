@@ -2,7 +2,7 @@
 
 import type { OrderAddress, OrderShipping } from './api';
 
-export type CountryId = 'NG' | 'GH' | 'ZA' | 'CI' | 'SN' | 'DI';
+export type CountryId = 'NG' | 'GH' | 'ZA' | 'CI' | 'SN' | 'KE' | 'UG' | 'TZ' | 'RW' | 'CM' | 'ZM' | 'MW' | 'DI';
 
 export interface Country {
   id: CountryId;
@@ -27,6 +27,13 @@ export const COUNTRIES: Country[] = [
   { id: 'ZA', name: 'South Africa', sym: 'R', curName: 'Rand', rate: 18, local: 'cards: 2.9% + R1 per sale, EFT: 2% (plus VAT).' },
   { id: 'CI', name: "Côte d'Ivoire", sym: 'CFA ', curName: 'CFA francs', rate: 600, local: 'local rates shown when you connect.' },
   { id: 'SN', name: 'Senegal', sym: 'CFA ', curName: 'CFA francs', rate: 600, local: 'local rates shown when you connect.' },
+  { id: 'KE', name: 'Kenya', sym: 'KSh ', curName: 'Kenyan shillings', rate: 129, local: 'cards, M-Pesa and bank transfer: local rates shown when you connect.' },
+  { id: 'UG', name: 'Uganda', sym: 'USh ', curName: 'Ugandan shillings', rate: 3700, local: 'cards and mobile money: local rates shown when you connect.' },
+  { id: 'TZ', name: 'Tanzania', sym: 'TSh ', curName: 'Tanzanian shillings', rate: 2600, local: 'cards and mobile money: local rates shown when you connect.' },
+  { id: 'RW', name: 'Rwanda', sym: 'RF ', curName: 'Rwandan francs', rate: 1400, local: 'cards and mobile money: local rates shown when you connect.' },
+  { id: 'CM', name: 'Cameroon', sym: 'FCFA ', curName: 'CFA francs', rate: 600, local: 'cards and mobile money: local rates shown when you connect.' },
+  { id: 'ZM', name: 'Zambia', sym: 'K', curName: 'Kwacha', rate: 26, local: 'cards and mobile money: local rates shown when you connect.' },
+  { id: 'MW', name: 'Malawi', sym: 'MK', curName: 'Malawian kwacha', rate: 1730, local: 'cards and mobile money: local rates shown when you connect.' },
   { id: 'DI', name: 'Abroad (diaspora seller)', sym: '$', curName: 'US dollars', rate: 1, local: 'rates depend on where your business is registered.' },
 ];
 

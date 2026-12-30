@@ -14,6 +14,13 @@ export const CITIES: Record<CountryId, string[]> = {
   ZA: ['Johannesburg', 'Cape Town', 'Durban', 'Pretoria', 'Soweto', 'Port Elizabeth (Gqeberha)', 'Bloemfontein', 'East London', 'Polokwane', 'Nelspruit (Mbombela)', 'Pietermaritzburg', 'Kimberley', 'Rustenburg', 'Sandton', 'Midrand', 'Centurion', 'Stellenbosch', 'George'],
   CI: ['Abidjan', 'Yamoussoukro', 'Bouaké', 'Daloa', 'San-Pédro', 'Korhogo', 'Man', 'Gagnoa', 'Grand-Bassam', 'Divo', 'Abengourou'],
   SN: ['Dakar', 'Thiès', 'Touba', 'Saint-Louis', 'Kaolack', 'Ziguinchor', 'Mbour', 'Rufisque', 'Diourbel', 'Louga', 'Tambacounda', 'Pikine'],
+  KE: ['Nairobi', 'Mombasa', 'Kisumu', 'Nakuru', 'Eldoret', 'Thika', 'Malindi', 'Kitale', 'Nyeri', 'Machakos', 'Meru', 'Kakamega', 'Naivasha', 'Ruiru', 'Kikuyu', 'Kiambu'],
+  UG: ['Kampala', 'Entebbe', 'Jinja', 'Mbarara', 'Gulu', 'Mukono', 'Wakiso', 'Masaka', 'Mbale', 'Fort Portal', 'Lira', 'Arua', 'Kasese', 'Hoima', 'Soroti'],
+  TZ: ['Dar es Salaam', 'Arusha', 'Dodoma', 'Mwanza', 'Zanzibar City', 'Mbeya', 'Morogoro', 'Tanga', 'Moshi', 'Tabora', 'Iringa', 'Kigoma', 'Mtwara', 'Musoma'],
+  RW: ['Kigali', 'Huye (Butare)', 'Musanze', 'Rubavu (Gisenyi)', 'Muhanga', 'Rusizi', 'Nyagatare', 'Rwamagana', 'Kayonza', 'Karongi'],
+  CM: ['Douala', 'Yaoundé', 'Bamenda', 'Bafoussam', 'Garoua', 'Maroua', 'Ngaoundéré', 'Buea', 'Limbe', 'Kribi', 'Bertoua', 'Ebolowa', 'Kumba'],
+  ZM: ['Lusaka', 'Kitwe', 'Ndola', 'Livingstone', 'Kabwe', 'Chingola', 'Mufulira', 'Luanshya', 'Chipata', 'Kasama', 'Solwezi', 'Mazabuka'],
+  MW: ['Lilongwe', 'Blantyre', 'Mzuzu', 'Zomba', 'Kasungu', 'Mangochi', 'Karonga', 'Salima', 'Nkhotakota', 'Liwonde', 'Dedza'],
   // Sellers abroad type their own city.
   DI: ['London', 'Manchester', 'Birmingham', 'Houston', 'Atlanta', 'New York', 'Washington DC', 'Toronto', 'Paris', 'Dublin', 'Dubai', 'Johannesburg'],
 };

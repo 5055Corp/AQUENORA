@@ -33,6 +33,13 @@ export const DEFAULT_PRICES: Record<string, { currency_code: string; monthly_pri
   ZA: { currency_code: "zar", monthly_price: 450 },
   CI: { currency_code: "xof", monthly_price: 15000 },
   SN: { currency_code: "xof", monthly_price: 15000 },
+  KE: { currency_code: "kes", monthly_price: 3200 },
+  UG: { currency_code: "ugx", monthly_price: 92000 },
+  TZ: { currency_code: "tzs", monthly_price: 65000 },
+  RW: { currency_code: "rwf", monthly_price: 35000 },
+  CM: { currency_code: "xaf", monthly_price: 15000 },
+  ZM: { currency_code: "zmw", monthly_price: 650 },
+  MW: { currency_code: "mwk", monthly_price: 43000 },
   DI: { currency_code: "usd", monthly_price: 25 },
 }
 
