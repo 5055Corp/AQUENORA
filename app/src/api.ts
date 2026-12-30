@@ -624,7 +624,7 @@ export const reportProduct = (productId: string, body: { reason: 'counterfeit' |
 // ---- bookings: the customer side (store page) ----
 export type PayChoice = 'deposit' | 'full' | 'later';
 export interface BookingPage {
-  shop: { name: string; handle: string; address: string; payment_provider?: 'paystack' | 'flutterwave' | null; where?: 'shop' | 'customer' | 'both'; timezone: string; cancel_hours: number; days_ahead: number; currency_code: string; phone?: string | null; email?: string | null; rate_card?: string[] };
+  shop: { name: string; handle: string; address: string; payment_provider?: 'paystack' | 'flutterwave' | 'stripe' | null; where?: 'shop' | 'customer' | 'both'; timezone: string; cancel_hours: number; days_ahead: number; currency_code: string; phone?: string | null; email?: string | null; rate_card?: string[] };
   fee_percent: number;
   /** Deposits and full payments go to the provider directly (bank / mobile money), shown after booking. */
   pay_direct?: boolean;
