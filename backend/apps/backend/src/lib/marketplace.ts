@@ -187,6 +187,22 @@ function score(words: string[], p: MarketProduct, store: MarketStore): number {
 
 export const SEARCH_MATCHES_PER_STORE = 6
 
+/** A buyer's chosen country ("GH"), or null for every country. Unknown codes count as every country. */
+export function countryParam(raw: unknown): string | null {
+  const c = typeof raw === "string" ? raw.trim().toUpperCase() : ""
+  return /^[A-Z]{2}$/.test(c) ? c : null
+}
+
+/** Only the stores based in one country (null: all of them). */
+export const inCountry = (listed: Listed[], country: string | null) => (country ? listed.filter((l) => l.store.country_code === country) : listed)
+
+/** Countries with stores on AQUENORA, most stores first (for the buyer's country switcher). */
+export function storeCountries(listed: Listed[]) {
+  const counts = new Map<string, number>()
+  for (const l of listed) counts.set(l.store.country_code, (counts.get(l.store.country_code) ?? 0) + 1)
+  return [...counts.entries()].map(([code, stores]) => ({ code, stores })).sort((a, b) => b.stores - a.stores || a.code.localeCompare(b.code))
+}
+
 /** Search results grouped by store: stores with the most (and best) matches first. */
 export function search(listed: Listed[], q: string, category?: string, subcategory?: string) {
   const words = searchWords(q)
