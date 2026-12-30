@@ -32,6 +32,7 @@ import {
   UpdateDiscountSchema,
   PreviewDiscountSchema,
   SetPayoutSchema,
+  StripeConnectSchema,
   VerifyPaymentSchema,
   MarkPaidSchema,
   PlanPricesSchema,
@@ -519,7 +520,7 @@ export default defineMiddlewares({
     {
       methods: ["POST"],
       matcher: "/sellers/me/stripe",
-      middlewares: [sellerAuth],
+      middlewares: [sellerAuth, validateAndTransformBody(StripeConnectSchema)],
     },
     {
       // Paystack signs the exact bytes it sends, so keep the raw body for the signature check.

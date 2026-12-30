@@ -11,7 +11,7 @@ process.env.STORE_DOMAIN = "aquenora.test"
 // A pretend Stripe: answers the few calls AQUENORA makes; everything else goes to the real fetch.
 const realFetch = global.fetch
 const calls: { url: string; body: string; account?: string }[] = []
-const stripeState = { charges: false, paid: false }
+const stripeState = { charges: false, paid: false, gone: false }
 global.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   const url = String(input)
   if (!url.startsWith("https://api.stripe.com/")) return realFetch(input, init)
@@ -19,6 +19,7 @@ global.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   calls.push({ url, body: String(init?.body ?? ""), account: headers["stripe-account"] })
   const json = (d: unknown) => new Response(JSON.stringify(d), { status: 200, headers: { "content-type": "application/json" } })
   if (url.endsWith("/v1/accounts")) return json({ id: "acct_1", charges_enabled: false, details_submitted: false })
+  if (url.includes("/v1/accounts/acct_1") && stripeState.gone) return new Response(JSON.stringify({ error: { message: "No such account: 'acct_1'" } }), { status: 404 })
   if (url.includes("/v1/accounts/acct_1")) return json({ id: "acct_1", charges_enabled: stripeState.charges, details_submitted: stripeState.charges })
   if (url.endsWith("/v1/account_links")) return json({ url: "https://connect.stripe.com/setup/e/acct_1/abc" })
   if (url.endsWith("/v1/checkout/sessions")) {
@@ -52,15 +53,19 @@ medusaIntegrationTestRunner({
       const store = { headers: { "x-publishable-api-key": key.token } }
       const shop = async () => (await api.get("/store/sellers/adirehouse", store)).data.store
 
-      expect((await api.get("/sellers/me/stripe", { headers })).data).toMatchObject({ available: true, connected: false, ready: false })
+      // The country they ship from is the guess; Stripe accounts are made in the country chosen.
+      expect((await api.get("/sellers/me/stripe", { headers })).data).toMatchObject({ available: true, connected: false, ready: false, country: "GB" })
+      expect((await err(api.post("/sellers/me/stripe", { country: "NG" }, { headers }))).status).toBe(400)
       expect((await shop()).accepts_payments).toBe(false)
 
       // Connect: an account is made once, with Stripe covering losses and the seller paying Stripe's fees.
-      const { url } = (await api.post("/sellers/me/stripe", {}, { headers })).data
+      // Two taps at once still make one account.
+      const [{ data: { url } }] = await Promise.all([api.post("/sellers/me/stripe", { country: "CA" }, { headers }), api.post("/sellers/me/stripe", { country: "CA" }, { headers })])
       expect(url).toContain("connect.stripe.com")
       const made = decodeURIComponent(calls.find((c) => c.url.endsWith("/v1/accounts"))!.body)
       expect(made).toContain("controller[losses][payments]=stripe")
       expect(made).toContain("controller[fees][payer]=account")
+      expect(made).toContain("country=CA")
       await api.post("/sellers/me/stripe", {}, { headers })
       expect(calls.filter((c) => c.url.endsWith("/v1/accounts")).length).toBe(1)
 
@@ -96,6 +101,11 @@ medusaIntegrationTestRunner({
       expect(back.status).toBe("paid")
       expect((await api.get("/sellers/me/orders", { headers })).data.orders.length).toBe(1)
       expect((await api.get("/sellers/me/products", { headers })).data.products[0].stock).toBe(3)
+
+      // The seller closes their Stripe account: AQUENORA forgets it and the shop stops offering cards.
+      stripeState.gone = true
+      expect((await api.get("/sellers/me/stripe", { headers })).data).toMatchObject({ connected: false, ready: false })
+      expect((await shop()).payment_provider).toBeNull()
     })
   },
 })

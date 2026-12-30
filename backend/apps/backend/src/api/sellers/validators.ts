@@ -746,3 +746,6 @@ export const CateringRequestSchema = z
 export type CateringRequestBody = z.infer<typeof CateringRequestSchema>
 export const CateringStatusSchema = z.object({ status: z.enum(["new", "replied", "done"]) }).strict()
 export type CateringStatusBody = z.infer<typeof CateringStatusSchema>
+
+export const StripeConnectSchema = z.object({ country: z.string().trim().toUpperCase().length(2).optional() }).strict()
+export type StripeConnectBody = z.infer<typeof StripeConnectSchema>

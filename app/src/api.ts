@@ -961,8 +961,8 @@ export const api = {
     request<{ url: string }>('/sellers/me/uploads', { body, token }),
 
   /** Diaspora sellers: card payments with Stripe (status, and a link to Stripe's sign-up pages). */
-  stripeStatus: (token: string) => request<{ available: boolean; connected: boolean; ready: boolean; details_submitted: boolean }>('/sellers/me/stripe', { token }),
-  stripeConnect: (token: string) => request<{ url: string }>('/sellers/me/stripe', { body: {}, token }),
+  stripeStatus: (token: string) => request<{ available: boolean; connected: boolean; ready: boolean; details_submitted: boolean; country: string | null; countries: { code: string; name: string }[] }>('/sellers/me/stripe', { token }),
+  stripeConnect: (token: string, country?: string) => request<{ url: string }>('/sellers/me/stripe', { body: country ? { country } : {}, token }),
   banks: (token: string) => request<{ banks: Bank[]; provider?: 'paystack' | 'flutterwave' }>('/sellers/me/payouts/banks', { token }),
   setPayout: (token: string, body: { bank_code: string; account_number: string; phone?: string }) =>
     request<{ seller: ApiSeller }>('/sellers/me/payouts', { body, token }),

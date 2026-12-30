@@ -1495,3 +1495,4 @@ button.ob-photo { width: 100%; cursor: pointer; font: inherit; font-family: var(
 .food-check { display: flex; gap: 10px; align-items: center; font-size: 14.5px; font-weight: 600; cursor: pointer; }
 .food-check input { width: 20px; height: 20px; accent-color: var(--ink); }
 .pickup-form select.field, .food-time-in { display: block; width: 100%; min-height: 48px; padding: 10px 12px; font-size: 15px; margin-top: 6px; box-sizing: border-box; }
+.stripe-country { display: block; width: 100%; min-height: 48px; padding: 10px 12px; font-size: 15px; margin: 6px 0 4px; box-sizing: border-box; }

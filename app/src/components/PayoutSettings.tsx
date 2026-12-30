@@ -300,13 +300,17 @@ function FlutterwavePayout({ id, banks }: { id?: string; banks: Bank[] | null })
   );
 }
 
-type StripeState = { available: boolean; connected: boolean; ready: boolean; details_submitted: boolean };
+type StripeState = { available: boolean; connected: boolean; ready: boolean; details_submitted: boolean; country?: string | null; countries?: { code: string; name: string }[] };
+const DEMO_STRIPE_COUNTRIES = [{ code: 'GB', name: 'United Kingdom' }, { code: 'US', name: 'United States' }, { code: 'CA', name: 'Canada' }, { code: 'IE', name: 'Ireland' }];
 
 /** Diaspora sellers: card payments with Stripe if it's switched on; paying directly stays as a backup until it's ready. */
 function StripeOrDirect({ id }: { id?: string }) {
   const { s, live, flash } = useStore();
-  const [st, setSt] = useState<StripeState | null>(live ? null : { available: true, connected: false, ready: false, details_submitted: false });
+  const [st, setSt] = useState<StripeState | null>(live ? null : { available: true, connected: false, ready: false, details_submitted: false, country: null, countries: DEMO_STRIPE_COUNTRIES });
   const [busy, setBusy] = useState(false);
+  // Stripe fixes an account's country when it's made, so the seller picks where they live first.
+  const [country, setCountry] = useState('');
+  const chosen = country || st?.country || '';
   useEffect(() => {
     if (!live) return;
     let stale = false;
@@ -322,10 +326,11 @@ function StripeOrDirect({ id }: { id?: string }) {
   if (!st.available) return <DirectPaySettings id={id} />;
 
   const connect = async () => {
-    if (!live) { setSt({ available: true, connected: true, ready: true, details_submitted: true }); return; }
+    if (!st.connected && !chosen) { flash('Choose the country you live in.'); return; }
+    if (!live) { setSt({ ...st, connected: true, ready: true, details_submitted: true }); return; }
     setBusy(true);
     try {
-      const { url } = await api.stripeConnect(s.token);
+      const { url } = await api.stripeConnect(s.token, st.connected ? undefined : chosen);
       // In the iPhone app Stripe opens in Safari; on the web it opens here and comes back to Financials.
       if (IOS_APP) window.open(url, '_blank');
       else window.location.assign(url);
@@ -351,6 +356,15 @@ function StripeOrDirect({ id }: { id?: string }) {
             </p>
           </div>
         </div>
+        {!st.connected && (
+          <label className="ob-label">Country you live in
+            <select className="field stripe-country" value={chosen} onChange={e => setCountry(e.target.value)}>
+              <option value="">Choose…</option>
+              {(st.countries ?? []).map(c => <option key={c.code} value={c.code}>{c.name}</option>)}
+            </select>
+            <span className="pickup-sub">Your Stripe account and bank must be in this country. It can't be changed later.</span>
+          </label>
+        )}
         {!st.ready && (
           <div className="pickup-actions">
             <button type="button" className="btn-dark btn-sm stripe-btn" disabled={busy} onClick={connect}>
