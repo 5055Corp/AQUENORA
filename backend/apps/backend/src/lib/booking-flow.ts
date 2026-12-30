@@ -357,7 +357,7 @@ async function startStripePayment(c: MedusaContainer, seller: BookingSeller, b: 
     currency: seller.currency_code,
     platform_fee: fee,
     title: `${what}: ${seller.name}`,
-    description: `${b.service_name}, ${new Date(b.starts_at).toISOString().slice(0, 10)}`,
+    description: (({ date, time }) => `${b.service_name}, ${date} at ${time}`)(formatWhen(new Date(b.starts_at), bookingSettingsOf(seller).timezone)),
     email: b.email,
     success_url: back.toString(),
     cancel_url: cancel,
