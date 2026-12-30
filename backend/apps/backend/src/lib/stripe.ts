@@ -23,8 +23,22 @@ export function stripeCountries(): Set<string> {
 /** Is Stripe the payment page for this seller's country (and switched on)? */
 export const usesStripe = (countryCode: string | null | undefined) => stripeEnabled() && stripeCountries().has((countryCode ?? "").toUpperCase())
 
+/**
+ * Countries where a seller can open a Stripe account and be paid out (where diaspora sellers live).
+ * Stripe fixes an account's country when it's created, so the seller chooses it first.
+ */
+export const STRIPE_SELLER_COUNTRIES: Record<string, string> = {
+  US: "United States", GB: "United Kingdom", CA: "Canada", IE: "Ireland", FR: "France", DE: "Germany",
+  NL: "Netherlands", BE: "Belgium", IT: "Italy", ES: "Spain", PT: "Portugal", AT: "Austria", CH: "Switzerland",
+  SE: "Sweden", NO: "Norway", DK: "Denmark", FI: "Finland", PL: "Poland", AU: "Australia", NZ: "New Zealand",
+  AE: "United Arab Emirates", SG: "Singapore", JP: "Japan", HK: "Hong Kong",
+}
+
+/** Stripe's answer when the account is gone or no longer connected to AQUENORA. */
+export const accountGone = (e: unknown) => /no such account|not connected|does not have access|revoked|account.*(deleted|closed)/i.test((e as Error)?.message ?? "")
+
 /** What AQUENORA keeps on the seller: their Stripe account and whether it can take payments yet. */
-export type SellerStripe = { account_id?: string; charges_enabled?: boolean; details_submitted?: boolean }
+export type SellerStripe = { account_id?: string; country?: string; charges_enabled?: boolean; details_submitted?: boolean }
 
 /** Stripe's form encoding: { a: { b: 1 }, c: [{ d: 2 }] } → a[b]=1&c[0][d]=2 */
 function form(obj: Record<string, unknown>, prefix = "", out = new URLSearchParams()): URLSearchParams {
@@ -68,8 +82,9 @@ type Account = { id: string; charges_enabled: boolean; details_submitted: boolea
  * A new connected account for a seller, with the properties chosen in Stripe → Connect → Platform
  * setup: the seller pays Stripe's fees, Stripe covers losses, the seller gets the full Stripe Dashboard.
  */
-export async function createAccount(input: { email: string; business_name: string }): Promise<Account> {
+export async function createAccount(input: { email: string; business_name: string; country: string }): Promise<Account> {
   return call<Account>("POST", "/accounts", {
+    country: input.country,
     email: input.email,
     business_profile: { name: input.business_name },
     controller: {

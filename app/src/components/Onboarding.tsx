@@ -16,7 +16,9 @@ export function Onboarding() {
   const { s, set, isMobile, slug, flash, h1Size, live, finishOnboarding, logOut } = store;
   const step = s.step;
   const services = s.category === SERVICE_CATEGORY;
-  const [title, sub] = step === 3 && services ? SERVICE_STEP : STEPS[step];
+  const [title, stepSub] = step === 3 && services ? SERVICE_STEP : STEPS[step];
+  // The payment step names the payment page this seller's country uses.
+  const sub = step === 4 ? payWith(store.country.id).sub : stepSub;
   const canContinue = !s.busy && !((step === 1 && !s.shopName.trim()) || (step === 3 && !s.productName.trim()));
 
   const next = () => {
@@ -265,22 +267,34 @@ function StepService() {
   );
 }
 
+const FLW_COUNTRIES = ['GH', 'KE', 'UG', 'TZ', 'RW', 'ZA', 'CI', 'SN', 'CM', 'ZM', 'MW'];
+
+/** How buyers pay this seller, by country: Paystack (Nigeria), Stripe (diaspora), Flutterwave (other African countries). */
+function payWith(id: string) {
+  if (id === 'NG') return { name: 'Paystack', how: 'Cards, bank transfer and USSD', next: 'Next: add your bank account', sub: 'Connect Paystack and money goes straight to your bank account.' };
+  if (id === 'DI') return { name: 'Card payments with Stripe', how: 'Card, Apple Pay and Google Pay', next: 'Next: connect Stripe', sub: 'Connect Stripe and card payments go straight to your bank account.' };
+  if (FLW_COUNTRIES.includes(id)) return { name: 'Flutterwave', how: 'Cards, mobile money and bank transfer', next: 'Next: add your bank or mobile money', sub: 'Connect Flutterwave and money goes straight to your bank or mobile money.' };
+  return { name: 'Pay you directly', how: 'Bank transfer or mobile money', next: 'Next: add how buyers pay you', sub: 'For now, buyers pay you directly by bank transfer or mobile money.' };
+}
+
 function StepPayment() {
   const { s, set, country, live } = useStore();
-  const feeLine =
-    'Fees in ' + country.name + ': ' + country.local +
-    (s.intl ? ' Cards from abroad cost a little more (around 3–4%).' : '');
+  const pay = payWith(country.id);
+  const feeLine = country.id === 'DI'
+    ? "Stripe's card fees come out of each sale. Buyers pay AQUENORA's small service fee on top."
+    : 'Fees in ' + country.name + ': ' + country.local +
+      (s.intl ? ' Cards from abroad cost a little more (around 3–4%).' : '');
   return (
     <div className="ob-col-12">
       <div className="ob-pay" style={{ borderColor: s.paystack ? 'var(--go)' : 'var(--line)' }}>
         <div className="ob-pay-row">
           <div className="ob-pay-title">
-            <div>Paystack</div>
-            <div>Cards, bank transfer and USSD</div>
+            <div>{pay.name}</div>
+            <div>{pay.how}</div>
           </div>
           {live ? (
             // The store must exist before a bank account can be connected: done from Financials.
-            <span className="ob-pay-later">Next: add your bank account</span>
+            <span className="ob-pay-later">{pay.next}</span>
           ) : (
             <button
               type="button"
