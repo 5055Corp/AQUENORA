@@ -510,6 +510,18 @@ export default defineMiddlewares({
       middlewares: [validateAndTransformBody(VerifyPaymentSchema)],
     },
     {
+      // Stripe signs the exact bytes it sends, so keep the raw body for the signature check.
+      methods: ["POST"],
+      matcher: "/stripe/webhook",
+      bodyParser: { preserveRawBody: true },
+      middlewares: [],
+    },
+    {
+      methods: ["POST"],
+      matcher: "/sellers/me/stripe",
+      middlewares: [sellerAuth],
+    },
+    {
       // Paystack signs the exact bytes it sends, so keep the raw body for the signature check.
       methods: ["POST"],
       matcher: "/paystack/webhook",

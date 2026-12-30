@@ -1,3 +1,4 @@
+import { IOS_APP } from '../native';
 import { PAYOUT_COUNTRIES } from '../data';
 import { useEffect, useState } from 'react';
 import { api, type Bank } from '../api';
@@ -228,6 +229,8 @@ function OutsideNigeria({ id }: { id?: string }) {
       .catch(() => !stale && setBanks('off'));
     return () => { stale = true; };
   }, [live, s.token]);
+  // Diaspora shops: cards on Stripe (once switched on), with paying directly as the fallback.
+  if (country.id === 'DI') return <StripeOrDirect id={id} />;
   if (banks === 'off') return <DirectPaySettings id={id} />;
   return (
     <>
@@ -294,5 +297,70 @@ function FlutterwavePayout({ id, banks }: { id?: string; banks: Bank[] | null })
         </div>
       )}
     </section>
+  );
+}
+
+type StripeState = { available: boolean; connected: boolean; ready: boolean; details_submitted: boolean };
+
+/** Diaspora sellers: card payments with Stripe if it's switched on; paying directly stays as a backup until it's ready. */
+function StripeOrDirect({ id }: { id?: string }) {
+  const { s, live, flash } = useStore();
+  const [st, setSt] = useState<StripeState | null>(live ? null : { available: true, connected: false, ready: false, details_submitted: false });
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (!live) return;
+    let stale = false;
+    const load = () => api.stripeStatus(s.token).then(r => !stale && setSt(r)).catch(() => !stale && setSt(x => x ?? { available: false, connected: false, ready: false, details_submitted: false }));
+    load();
+    // Back from Stripe's sign-up pages (another tab or Safari): check again.
+    const onShow = () => document.visibilityState === 'visible' && load();
+    document.addEventListener('visibilitychange', onShow);
+    return () => { stale = true; document.removeEventListener('visibilitychange', onShow); };
+  }, [live, s.token]);
+
+  if (!st) return null;
+  if (!st.available) return <DirectPaySettings id={id} />;
+
+  const connect = async () => {
+    if (!live) { setSt({ available: true, connected: true, ready: true, details_submitted: true }); return; }
+    setBusy(true);
+    try {
+      const { url } = await api.stripeConnect(s.token);
+      // In the iPhone app Stripe opens in Safari; on the web it opens here and comes back to Financials.
+      if (IOS_APP) window.open(url, '_blank');
+      else window.location.assign(url);
+    } catch (e) {
+      flash(e instanceof Error ? e.message : 'Could not open Stripe. Please try again.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <>
+      <section id={id} className="card payout-card" aria-labelledby="stripe-title">
+        <div className="pickup-head">
+          <div>
+            <h2 id="stripe-title" className="card-title">Card payments</h2>
+            <p className="pickup-sub">
+              {st.ready
+                ? <>On. Buyers pay by card, Apple Pay or Google Pay, and Stripe pays your bank. <b>✓ Stripe connected</b></>
+                : st.connected
+                  ? 'Almost there. Finish your details on Stripe so buyers can pay you by card.'
+                  : 'Let buyers pay by card, Apple Pay or Google Pay. Connect a free Stripe account and the money goes straight to your bank. AQUENORA never holds your money.'}
+            </p>
+          </div>
+        </div>
+        {!st.ready && (
+          <div className="pickup-actions">
+            <button type="button" className="btn-dark btn-sm stripe-btn" disabled={busy} onClick={connect}>
+              {busy ? 'Opening Stripe…' : st.connected ? 'Finish on Stripe' : 'Connect with Stripe'}
+            </button>
+          </div>
+        )}
+        <p className="pickup-sub stripe-fine">Stripe's card fees come out of each sale. AQUENORA's service fee is paid by the buyer on top, so you get your full price.</p>
+      </section>
+      {!st.ready && <DirectPaySettings backup />}
+    </>
   );
 }

@@ -1,0 +1,101 @@
+import crypto from "crypto"
+import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
+import { Modules } from "@medusajs/framework/utils"
+
+jest.setTimeout(120 * 1000)
+const password = "supersecret123"
+process.env.STRIPE_SECRET_KEY = "sk_live_test_only"
+process.env.STRIPE_WEBHOOK_SECRET = "whsec_test_only"
+process.env.STORE_DOMAIN = "aquenora.test"
+
+// A pretend Stripe: answers the few calls AQUENORA makes; everything else goes to the real fetch.
+const realFetch = global.fetch
+const calls: { url: string; body: string; account?: string }[] = []
+const stripeState = { charges: false, paid: false }
+global.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+  const url = String(input)
+  if (!url.startsWith("https://api.stripe.com/")) return realFetch(input, init)
+  const headers = (init?.headers ?? {}) as Record<string, string>
+  calls.push({ url, body: String(init?.body ?? ""), account: headers["stripe-account"] })
+  const json = (d: unknown) => new Response(JSON.stringify(d), { status: 200, headers: { "content-type": "application/json" } })
+  if (url.endsWith("/v1/accounts")) return json({ id: "acct_1", charges_enabled: false, details_submitted: false })
+  if (url.includes("/v1/accounts/acct_1")) return json({ id: "acct_1", charges_enabled: stripeState.charges, details_submitted: stripeState.charges })
+  if (url.endsWith("/v1/account_links")) return json({ url: "https://connect.stripe.com/setup/e/acct_1/abc" })
+  if (url.endsWith("/v1/checkout/sessions")) {
+    const ref = new URLSearchParams(String(init?.body)).get("client_reference_id")
+    return json({ id: "cs_1", url: "https://checkout.stripe.com/c/pay/cs_1", client_reference_id: ref })
+  }
+  if (url.includes("/v1/checkout/sessions/cs_1")) {
+    const ref = calls.find((c) => c.url.endsWith("/v1/checkout/sessions"))
+    return json({ id: "cs_1", status: stripeState.paid ? "complete" : "open", payment_status: stripeState.paid ? "paid" : "unpaid", amount_total: 0 + amountCents, currency: "usd", client_reference_id: new URLSearchParams(ref?.body).get("client_reference_id") })
+  }
+  return new Response(JSON.stringify({ error: { message: "unknown" } }), { status: 404 })
+}) as typeof fetch
+let amountCents = 0
+
+medusaIntegrationTestRunner({
+  testSuite: ({ api, getContainer }) => {
+    type Res = { status: number; data: { message: string } }
+    const err = (p: Promise<unknown>): Promise<Res> => p.then(() => ({ status: 200, data: { message: "" } }), (e) => e.response)
+
+    it("diaspora sellers connect Stripe; buyers pay by card on Stripe and the order is recorded once", async () => {
+      const email = "london@example.com"
+      const reg = await api.post("/auth/seller/emailpass/register", { email, password })
+      const { seller: created } = (await api.post("/sellers", { name: "Adire House" }, { headers: { authorization: `Bearer ${reg.data.token}` } })).data
+      await (getContainer().resolve("seller") as { updateSellers: (d: unknown) => Promise<unknown> }).updateSellers({ id: created.id, verification_status: "verified" })
+      const login = await api.post("/auth/seller/emailpass", { email, password })
+      const headers = { authorization: `Bearer ${login.data.token}` }
+      await api.post("/sellers/me", { country_code: "DI" }, { headers })
+      await api.post("/sellers/me", { shipping: { from: { name: "Adire House", address: "1 Brick Lane", city: "London", region: "London", postal_code: "E1 6QL", country: "GB", phone: "+447700900123" }, options: [{ id: "royal", carrier: "local", name: "Royal Mail", price: 5, days: "1-3 days", zone: "domestic", continents: [] }] } }, { headers })
+      const product = (await api.post("/sellers/me/products", { title: "Adire scarf", price: 40, stock: 5 }, { headers })).data.product
+      const key = await getContainer().resolve(Modules.API_KEY).createApiKeys({ title: "t", type: "publishable", created_by: "t" })
+      const store = { headers: { "x-publishable-api-key": key.token } }
+      const shop = async () => (await api.get("/store/sellers/adirehouse", store)).data.store
+
+      expect((await api.get("/sellers/me/stripe", { headers })).data).toMatchObject({ available: true, connected: false, ready: false })
+      expect((await shop()).accepts_payments).toBe(false)
+
+      // Connect: an account is made once, with Stripe covering losses and the seller paying Stripe's fees.
+      const { url } = (await api.post("/sellers/me/stripe", {}, { headers })).data
+      expect(url).toContain("connect.stripe.com")
+      const made = decodeURIComponent(calls.find((c) => c.url.endsWith("/v1/accounts"))!.body)
+      expect(made).toContain("controller[losses][payments]=stripe")
+      expect(made).toContain("controller[fees][payer]=account")
+      await api.post("/sellers/me/stripe", {}, { headers })
+      expect(calls.filter((c) => c.url.endsWith("/v1/accounts")).length).toBe(1)
+
+      // Not finished on Stripe yet: no card checkout. Finished: ready.
+      expect((await api.get("/sellers/me/stripe", { headers })).data.ready).toBe(false)
+      stripeState.charges = true
+      expect((await api.get("/sellers/me/stripe", { headers })).data).toMatchObject({ connected: true, ready: true })
+      expect(await shop()).toMatchObject({ accepts_payments: true, payment_provider: "stripe" })
+
+      const started = (await api.post("/store/sellers/adirehouse/checkout", {
+        email: "buyer@example.com", name: "Tola Ade", phone: "+44 7700 900123", fulfillment: "delivery",
+        address: "1 High Street", city: "London", country: "GB", marketing_opt_in: false,
+        return_url: "https://adirehouse.aquenora.test/", items: [{ product_id: product.id, quantity: 2 }], shipping_option_id: "royal",
+      }, store).catch((e) => { throw new Error(JSON.stringify(e.response?.data)) })).data
+      expect(started.authorization_url).toContain("checkout.stripe.com")
+      amountCents = Math.round(started.amount * 100)
+      const session = calls.find((c) => c.url.endsWith("/v1/checkout/sessions"))!
+      expect(session.account).toBe("acct_1")
+      const fee = new URLSearchParams(session.body).get("payment_intent_data[application_fee_amount]")
+      expect(Number(fee)).toBeGreaterThan(0)
+
+      // Not paid yet: nothing recorded.
+      expect((await api.post("/store/payments/verify", { reference: started.reference }, store)).data.status).toBe("pending")
+
+      // A forged webhook is refused; a signed one records the order, and coming back doesn't make a second one.
+      stripeState.paid = true
+      const body = JSON.stringify({ type: "checkout.session.completed", data: { object: { client_reference_id: started.reference, payment_status: "paid" } } })
+      expect((await err(api.post("/stripe/webhook", body, { headers: { "content-type": "application/json", "stripe-signature": "t=1,v1=bad" } }))).status).toBe(401)
+      const t = Math.floor(Date.now() / 1000)
+      const sig = crypto.createHmac("sha256", "whsec_test_only").update(`${t}.${body}`).digest("hex")
+      expect((await api.post("/stripe/webhook", body, { headers: { "content-type": "application/json", "stripe-signature": `t=${t},v1=${sig}` } })).status).toBe(200)
+      const back = (await api.post("/store/payments/verify", { reference: started.reference }, store)).data
+      expect(back.status).toBe("paid")
+      expect((await api.get("/sellers/me/orders", { headers })).data.orders.length).toBe(1)
+      expect((await api.get("/sellers/me/products", { headers })).data.products[0].stock).toBe(3)
+    })
+  },
+})

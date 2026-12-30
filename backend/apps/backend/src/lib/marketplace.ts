@@ -88,7 +88,7 @@ type Listed = { store: MarketStore; products: MarketProduct[] }
 
 const SELLER_FIELDS = [
   "id", "name", "handle", "category", "country_code", "city", "currency_code", "sells_abroad", "booking_settings",
-  "theme", "accent", "font", "design", "paystack_subaccount_code", "flutterwave", "verification_status", "suspended_at", "marketplace_listed", "created_at",
+  "theme", "accent", "font", "design", "paystack_subaccount_code", "flutterwave", "stripe", "verification_status", "suspended_at", "marketplace_listed", "created_at",
   "products.id", "products.title", "products.description", "products.status", "products.thumbnail",
   "products.images.url", "products.images.rank", "products.metadata", "products.created_at",
   "products.variants.prices.amount", "products.variants.prices.currency_code",

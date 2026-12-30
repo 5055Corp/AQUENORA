@@ -11,6 +11,7 @@ import {
   type BookingRow, type BookingSettings, type PayChoice, type ServiceRow, type Staff,
 } from "./bookings"
 import { directPayDetails, paymentsBlocker, verifyAny, type DirectPay } from "./checkout"
+import { usesStripe } from "./stripe"
 import { flutterwaveCurrency, initializePayment as initializeFlutterwave } from "./flutterwave"
 import { money } from "./order-email"
 import { initializeTransaction, newBookingReference, PAYSTACK_CURRENCY, paystackEnabled, toSubunit } from "./paystack"
@@ -55,7 +56,8 @@ export async function bookingSeller(c: MedusaContainer, handle: string): Promise
 }
 
 /** Can this provider take money online right now? */
-export const takesPayments = (s: BookingSeller) => !paymentsBlocker(s as never) && (paystackEnabled() || !!flutterwaveCurrency(s.country_code))
+// Bookings aren't on Stripe yet: diaspora providers take bookings without online payment (or paid directly).
+export const takesPayments = (s: BookingSeller) => !usesStripe(s.country_code) && !paymentsBlocker(s as never) && (paystackEnabled() || !!flutterwaveCurrency(s.country_code))
 
 /**
  * The provider's bank / mobile money details when customers pay deposits to them directly

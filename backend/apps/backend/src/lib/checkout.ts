@@ -38,6 +38,7 @@ import {
 import { resolvePlan } from "./plans"
 import { checkFoodSlot, FOOD_CATEGORY, foodSettingsOf } from "./food-orders"
 import { flutterwaveCurrency, initializePayment as initializeFlutterwave, verifyByReference as verifyFlutterwave } from "./flutterwave"
+import { createCheckoutSession, retrieveSession, usesStripe, type SellerStripe } from "./stripe"
 import { WORLD_BY_CODE } from "./countries"
 import { productCategory } from "./categories"
 import { addressCode, bagKey, categoryFor, fetchRates, LIVE_ORIGINS, readQuote, shipbubbleEnabled, signQuote } from "./shipbubble"
@@ -60,6 +61,7 @@ type CheckoutSeller = {
   custom_domain?: string | null
   paystack_subaccount_code?: string | null
   flutterwave?: { subaccount_id?: string } | null
+  stripe?: SellerStripe | null
   category?: string
   food_orders?: unknown
   verification_status?: string | null
@@ -100,8 +102,10 @@ type CheckoutData = {
   discount?: AppliedDiscount
   /** AQUENORA's service fee the buyer paid on top (older checkouts: none, it came out of the seller's share). */
   service_fee?: number
-  /** Paid on Flutterwave (sellers outside Nigeria); missing = Paystack. */
-  provider?: "flutterwave"
+  /** Paid on Flutterwave (sellers outside Nigeria) or Stripe (diaspora); missing = Paystack. */
+  provider?: "flutterwave" | "stripe"
+  /** Stripe: the seller's account and the checkout session, to look the payment up. */
+  stripe?: { account: string; session?: string }
   /** Food orders: the day and time slot the customer wants it (shop time). */
   food_slot?: { date: string; from: string; to: string }
   items: {
@@ -152,16 +156,23 @@ export const acceptsOrders = (seller: Parameters<typeof paymentsBlocker>[0] & { 
   paymentsBlocker(seller) === null || directPayDetails(seller) !== null
 
 /** Which payment page this shop's buyers use (null: none online). */
-export function paymentProvider(seller: Parameters<typeof paymentsBlocker>[0]): "paystack" | "flutterwave" | null {
+export function paymentProvider(seller: Parameters<typeof paymentsBlocker>[0]): "paystack" | "flutterwave" | "stripe" | null {
   if (paymentsBlocker(seller)) return null
+  if (usesStripe(seller.country_code)) return "stripe"
   return flutterwaveCurrency(seller.country_code) ? "flutterwave" : "paystack"
 }
 
 /** Why a store can't take payments right now, or null if it can. */
-export function paymentsBlocker(seller: Pick<CheckoutSeller, "country_code" | "paystack_subaccount_code" | "verification_status"> & { suspended_at?: string | Date | null; flutterwave?: { subaccount_id?: string } | null }): string | null {
+export function paymentsBlocker(seller: Pick<CheckoutSeller, "country_code" | "paystack_subaccount_code" | "verification_status"> & { suspended_at?: string | Date | null; flutterwave?: { subaccount_id?: string } | null; stripe?: SellerStripe | null }): string | null {
   // Paused by AQUENORA (moderation): no payments at all.
   if (seller.suspended_at) {
     return "This shop is unavailable right now."
+  }
+  // Diaspora shops: cards on Stripe, once the seller's Stripe account can take payments.
+  if (usesStripe(seller.country_code)) {
+    if (seller.verification_status !== "verified") return "This shop is finishing its verification. Check back soon."
+    if (!seller.stripe?.account_id || !seller.stripe.charges_enabled) return "This shop hasn't set up payments yet."
+    return null
   }
   // Outside Nigeria: Flutterwave (when it's switched on for the seller's country).
   if (flutterwaveCurrency(seller.country_code)) {
@@ -201,6 +212,7 @@ async function sellerByHandle(container: MedusaContainer, handle: string): Promi
       "food_orders",
       "paystack_subaccount_code",
       "flutterwave",
+      "stripe",
       "verification_status",
       "suspended_at",
       "direct_pay",
@@ -322,8 +334,13 @@ export async function startCheckout(container: MedusaContainer, handle: string, 
   if (direct) {
     return placeDirectOrder(container, { seller, data, reference, amount, details: direct })
   }
-  const flwCurrency = flutterwaveCurrency(seller.country_code)
+  const stripeOn = usesStripe(seller.country_code)
+  const flwCurrency = stripeOn ? null : flutterwaveCurrency(seller.country_code)
   if (flwCurrency) data.provider = "flutterwave"
+  if (stripeOn) {
+    data.provider = "stripe"
+    data.stripe = { account: seller.stripe!.account_id! }
+  }
   const currency = flwCurrency ?? PAYSTACK_CURRENCY[seller.country_code]!
   const sellers = container.resolve<SellerModuleService>(SELLER_MODULE)
   await sellers.createCheckouts({
@@ -338,6 +355,23 @@ export async function startCheckout(container: MedusaContainer, handle: string, 
 
   const callback = new URL(body.return_url)
   callback.searchParams.set("reference", reference)
+  if (stripeOn) {
+    const session = await createCheckoutSession({
+      account: seller.stripe!.account_id!,
+      reference,
+      amount,
+      currency: seller.currency_code,
+      platform_fee: platformFee,
+      title: `Order from ${seller.name}`,
+      description: items.map((i) => `${i.title} x${i.quantity}`).join(", ") + (shipping ? ` + ${shipping.name}` : ""),
+      email: data.email,
+      success_url: callback.toString(),
+      cancel_url: body.return_url,
+    })
+    const [saved] = await sellers.listCheckouts({ reference })
+    await sellers.updateCheckouts({ id: saved.id, data: { ...data, stripe: { account: seller.stripe!.account_id!, session: session.id } } as never })
+    return { reference, authorization_url: session.url, amount, currency_code: seller.currency_code }
+  }
   if (flwCurrency) {
     const link = await initializeFlutterwave({
       tx_ref: reference,
@@ -713,7 +747,7 @@ async function confirmLocked(container: MedusaContainer, reference: string): Pro
     return { status: "paid", order: await orderRef(container, checkout.order_id), checkout: summary, track_token: trackToken(checkout.order_id) }
   }
 
-  const tx = await verifyAny(data.provider, reference)
+  const tx = await verifyAny(data.provider, reference, data.stripe)
   if (tx.status !== "success") {
     const pending = tx.status === "pending"
     return {
@@ -802,7 +836,14 @@ async function confirmLocked(container: MedusaContainer, reference: string): Pro
  * One answer for both payment pages: status "success" | "pending" | "failed", the amount in subunits,
  * the currency, the provider's fee (subunits) and the paying card's country.
  */
-export async function verifyAny(provider: "flutterwave" | undefined, reference: string): Promise<{ status: "success" | "pending" | "failed"; amount: number; currency: string; fees: number | null; authorization?: { country_code?: string | null } }> {
+export async function verifyAny(provider: "flutterwave" | "stripe" | undefined, reference: string, stripe?: { account: string; session?: string }): Promise<{ status: "success" | "pending" | "failed"; amount: number; currency: string; fees: number | null; authorization?: { country_code?: string | null } }> {
+  if (provider === "stripe") {
+    if (!stripe?.session) return { status: "pending", amount: 0, currency: "", fees: null }
+    const s = await retrieveSession(stripe.account, stripe.session)
+    if (s.client_reference_id && s.client_reference_id !== reference) return { status: "failed", amount: 0, currency: "", fees: null }
+    const status = s.payment_status === "paid" ? "success" : s.status === "expired" ? "failed" : "pending"
+    return { status, amount: s.amount_total, currency: s.currency, fees: null, authorization: { country_code: null } }
+  }
   if (provider === "flutterwave") {
     const t = await verifyFlutterwave(reference).catch((e: Error) => {
       // Not found yet = the buyer hasn't finished paying.

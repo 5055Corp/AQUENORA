@@ -535,7 +535,7 @@ export function sellerIdFromToken(token: string): string {
 const PUBLISHABLE_KEY: string = import.meta.env.VITE_MEDUSA_PUBLISHABLE_KEY ?? '';
 
 export interface PublicStore {
-  store: Pick<ApiSeller, 'id' | 'name' | 'handle' | 'category' | 'country_code' | 'city' | 'size_guide' | 'returns_policy' | 'currency_code' | 'sells_abroad' | 'theme' | 'accent' | 'font' | 'announcement' | 'design' | 'collections'> & { show_badge?: boolean; pickup?: unknown; accepts_payments?: boolean; pay_direct?: boolean; payment_provider?: 'paystack' | 'flutterwave' | null; service_fee_percent?: number; verified?: boolean; top_seller?: boolean; bookings?: boolean; food_orders?: { enabled: boolean; catering: boolean } | null; rating?: { average: number; count: number }; shipping?: { ships_from: string | null; options: unknown[]; excluded?: string[]; cutoff?: string | null; parcel_kg?: number | null; live?: boolean } };
+  store: Pick<ApiSeller, 'id' | 'name' | 'handle' | 'category' | 'country_code' | 'city' | 'size_guide' | 'returns_policy' | 'currency_code' | 'sells_abroad' | 'theme' | 'accent' | 'font' | 'announcement' | 'design' | 'collections'> & { show_badge?: boolean; pickup?: unknown; accepts_payments?: boolean; pay_direct?: boolean; payment_provider?: 'paystack' | 'flutterwave' | 'stripe' | null; service_fee_percent?: number; verified?: boolean; top_seller?: boolean; bookings?: boolean; food_orders?: { enabled: boolean; catering: boolean } | null; rating?: { average: number; count: number }; shipping?: { ships_from: string | null; options: unknown[]; excluded?: string[]; cutoff?: string | null; parcel_kg?: number | null; live?: boolean } };
   products: ApiProduct[];
 }
 
@@ -960,6 +960,9 @@ export const api = {
   uploadImage: (token: string, body: { kind: 'logo' | 'banner' | 'product'; mime_type: string; data: string }) =>
     request<{ url: string }>('/sellers/me/uploads', { body, token }),
 
+  /** Diaspora sellers: card payments with Stripe (status, and a link to Stripe's sign-up pages). */
+  stripeStatus: (token: string) => request<{ available: boolean; connected: boolean; ready: boolean; details_submitted: boolean }>('/sellers/me/stripe', { token }),
+  stripeConnect: (token: string) => request<{ url: string }>('/sellers/me/stripe', { body: {}, token }),
   banks: (token: string) => request<{ banks: Bank[]; provider?: 'paystack' | 'flutterwave' }>('/sellers/me/payouts/banks', { token }),
   setPayout: (token: string, body: { bank_code: string; account_number: string; phone?: string }) =>
     request<{ seller: ApiSeller }>('/sellers/me/payouts', { body, token }),
