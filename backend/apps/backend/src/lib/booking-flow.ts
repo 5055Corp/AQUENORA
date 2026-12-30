@@ -11,7 +11,7 @@ import {
   type BookingRow, type BookingSettings, type PayChoice, type ServiceRow, type Staff,
 } from "./bookings"
 import { directPayDetails, paymentsBlocker, verifyAny, type DirectPay } from "./checkout"
-import { usesStripe } from "./stripe"
+import { createCheckoutSession, usesStripe, type SellerStripe } from "./stripe"
 import { flutterwaveCurrency, initializePayment as initializeFlutterwave } from "./flutterwave"
 import { money } from "./order-email"
 import { initializeTransaction, newBookingReference, PAYSTACK_CURRENCY, paystackEnabled, toSubunit } from "./paystack"
@@ -33,6 +33,7 @@ export type BookingSeller = {
   currency_code: string
   paystack_subaccount_code: string | null
   flutterwave?: { subaccount_id?: string } | null
+  stripe?: SellerStripe | null
   verification_status: string | null
   suspended_at: Date | string | null
   booking_settings: unknown
@@ -56,8 +57,10 @@ export async function bookingSeller(c: MedusaContainer, handle: string): Promise
 }
 
 /** Can this provider take money online right now? */
-// Bookings aren't on Stripe yet: diaspora providers take bookings without online payment (or paid directly).
-export const takesPayments = (s: BookingSeller) => !usesStripe(s.country_code) && !paymentsBlocker(s as never) && (paystackEnabled() || !!flutterwaveCurrency(s.country_code))
+export const takesPayments = (s: BookingSeller) => !paymentsBlocker(s as never) && (usesStripe(s.country_code) || paystackEnabled() || !!flutterwaveCurrency(s.country_code))
+
+/** Which payment page this provider's customers use. */
+const providerOf = (s: BookingSeller): "stripe" | "flutterwave" | "paystack" => (usesStripe(s.country_code) ? "stripe" : flutterwaveCurrency(s.country_code) ? "flutterwave" : "paystack")
 
 /**
  * The provider's bank / mobile money details when customers pay deposits to them directly
@@ -126,7 +129,7 @@ export async function bookingPage(c: MedusaContainer, handle: string) {
       // The shop's rate card (price list pictures), if it has one.
       rate_card: ((seller as unknown as { rate_card?: string[] | null }).rate_card ?? []),
       // Which payment page customers go to (Paystack in Nigeria, Flutterwave elsewhere).
-      payment_provider: takesPayments(seller) ? (flutterwaveCurrency(seller.country_code) ? "flutterwave" : "paystack") : null,
+      payment_provider: takesPayments(seller) ? providerOf(seller) : null,
     },
     fee_percent: direct ? 0 : await feePercent(c),
     // Who customers can choose (salons with a team). Empty for a one-person business.
@@ -289,6 +292,7 @@ export async function previewBookingDiscount(c: MedusaContainer, handle: string,
 
 /** A Paystack page for one booking payment. AQUENORA's fee is added on top (none for tips). */
 async function startPayment(c: MedusaContainer, seller: BookingSeller, b: BookingRow, kind: "booking" | "balance" | "tip", amount: number, returnUrl: string) {
+  if (providerOf(seller) === "stripe") return startStripePayment(c, seller, b, kind, amount, returnUrl)
   const flwCurrency = flutterwaveCurrency(seller.country_code)
   const currency = flwCurrency ?? PAYSTACK_CURRENCY[seller.country_code]
   if (!currency || !(flwCurrency ? seller.flutterwave?.subaccount_id : seller.paystack_subaccount_code)) throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "This shop can't take payments online right now.")
@@ -329,18 +333,51 @@ async function startPayment(c: MedusaContainer, seller: BookingSeller, b: Bookin
   return page.authorization_url
 }
 
+/**
+ * Diaspora providers: Stripe's checkout page on the provider's own Stripe account. AQUENORA's fee
+ * comes off as an application fee (none for tips); Stripe's card fee comes out of the provider's share.
+ */
+async function startStripePayment(c: MedusaContainer, seller: BookingSeller, b: BookingRow, kind: "booking" | "balance" | "tip", amount: number, returnUrl: string) {
+  const account = seller.stripe?.account_id
+  if (!account || !seller.stripe?.charges_enabled) throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "This shop can't take payments online right now.")
+  const fee = kind === "tip" ? 0 : feeOn(amount, await feePercent(c))
+  const total = round2(amount + fee)
+  const reference = newBookingReference()
+  const sellers = sellersOf(c)
+  const pay = (await sellers.createBookingPayments({ reference, booking_id: b.id, seller_id: seller.id, kind, currency_code: seller.currency_code, amount, fee, total } as never)) as unknown as { id: string }
+  const back = new URL(returnUrl)
+  back.searchParams.set("booking", bookingToken(b.id))
+  const cancel = back.toString()
+  back.searchParams.set("reference", reference)
+  const what = kind === "tip" ? "Tip" : kind === "balance" ? "Rest of booking" : "Booking"
+  const session = await createCheckoutSession({
+    account,
+    reference,
+    amount: total,
+    currency: seller.currency_code,
+    platform_fee: fee,
+    title: `${what}: ${seller.name}`,
+    description: `${b.service_name}, ${new Date(b.starts_at).toISOString().slice(0, 10)}`,
+    email: b.email,
+    success_url: back.toString(),
+    cancel_url: cancel,
+  })
+  await sellers.updateBookingPayments({ id: pay.id, stripe: { account, session: session.id } } as never)
+  return session.url
+}
+
 /** After Paystack: records the payment once (from the customer's return or the webhook). */
 export async function confirmBookingPayment(c: MedusaContainer, reference: string) {
   return c.resolve(Modules.LOCKING).execute(`paystack:${reference}`, async () => {
     const sellers = sellersOf(c)
-    const [pay] = (await sellers.listBookingPayments({ reference })) as unknown as { id: string; booking_id: string; seller_id: string; kind: "booking" | "balance" | "tip"; status: string; amount: unknown; total: unknown; currency_code: string }[]
+    const [pay] = (await sellers.listBookingPayments({ reference })) as unknown as { id: string; booking_id: string; seller_id: string; kind: "booking" | "balance" | "tip"; status: string; amount: unknown; total: unknown; currency_code: string; stripe?: { account: string; session?: string } | null }[]
     if (!pay) throw new MedusaError(MedusaError.Types.NOT_FOUND, "We couldn't find that payment.")
     const b = (await sellers.retrieveBooking(pay.booking_id)) as unknown as BookingRow
     const seller = (await sellers.retrieveSeller(pay.seller_id)) as unknown as BookingSeller
     const settings = bookingSettingsOf(seller)
     if (pay.status === "paid") return { status: "paid" as const, kind: pay.kind, booking: customerView(b, seller, settings), token: bookingToken(b.id) }
 
-    const tx = await verifyAny(flutterwaveCurrency(seller.country_code) && seller.flutterwave?.subaccount_id ? "flutterwave" : undefined, reference)
+    const tx = await verifyAny(pay.stripe ? "stripe" : flutterwaveCurrency(seller.country_code) && seller.flutterwave?.subaccount_id ? "flutterwave" : undefined, reference, pay.stripe ?? undefined)
     if (tx.status !== "success") {
       const pending = tx.status === "pending"
       return { status: pending ? ("pending" as const) : ("failed" as const), kind: pay.kind, booking: customerView(b, seller, settings), token: bookingToken(b.id) }

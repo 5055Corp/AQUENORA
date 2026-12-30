@@ -228,7 +228,7 @@ function ServiceForm({ service, onDone, onDelete }: { service: Service | null; o
         {f.payment === 'contact' ? (
           <p className="biz-note">For services you plan with the customer first, like bridal hair & makeup or events. Customers see it on your booking page with buttons to WhatsApp, call or email you{s.bookings?.phone || s.bookings?.contact_email ? '' : ' (add your booking contact at the bottom of Services)'}. When you've agreed, add it to your diary from Bookings → Add booking.</p>
         ) : (
-          <p className="biz-note">{f.payment === 'none' ? 'Customers can still choose to pay in full online.' : f.payment === 'deposit' ? 'Customers can pay the rest online before the visit, or at the appointment.' : 'Customers pay everything when they book.'} AQUENORA's 3% fee is added on top for the customer; you get your full price.</p>
+          <p className="biz-note">{f.payment === 'none' ? 'Customers can still choose to pay in full online.' : f.payment === 'deposit' ? 'Customers can pay the rest online before the visit, or at the appointment.' : 'Customers pay everything when they book.'} AQUENORA's 3% fee is added on top for the customer; {country.id === 'DI' ? "Stripe's card fee comes out of your share." : 'you get your full price.'}</p>
         )}
         {f.payment !== 'contact' && <AddonsEditor addons={f.addons ?? []} sym={sym} onChange={addons => set({ addons })} />}
         <label className="set-switch biz-switch">

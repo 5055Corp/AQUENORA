@@ -12,6 +12,7 @@ process.env.STORE_DOMAIN = "aquenora.test"
 const realFetch = global.fetch
 const calls: { url: string; body: string; account?: string }[] = []
 const stripeState = { charges: false, paid: false, gone: false }
+const sessions = new Map<string, { ref: string; cents: number; currency: string }>()
 global.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   const url = String(input)
   if (!url.startsWith("https://api.stripe.com/")) return realFetch(input, init)
@@ -23,16 +24,18 @@ global.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   if (url.includes("/v1/accounts/acct_1")) return json({ id: "acct_1", charges_enabled: stripeState.charges, details_submitted: stripeState.charges })
   if (url.endsWith("/v1/account_links")) return json({ url: "https://connect.stripe.com/setup/e/acct_1/abc" })
   if (url.endsWith("/v1/checkout/sessions")) {
-    const ref = new URLSearchParams(String(init?.body)).get("client_reference_id")
-    return json({ id: "cs_1", url: "https://checkout.stripe.com/c/pay/cs_1", client_reference_id: ref })
+    const b = new URLSearchParams(String(init?.body))
+    const id = `cs_${sessions.size + 1}`
+    sessions.set(id, { ref: b.get("client_reference_id")!, cents: Number(b.get("line_items[0][price_data][unit_amount]")), currency: b.get("line_items[0][price_data][currency]")! })
+    return json({ id, url: `https://checkout.stripe.com/c/pay/${id}`, client_reference_id: b.get("client_reference_id") })
   }
-  if (url.includes("/v1/checkout/sessions/cs_1")) {
-    const ref = calls.find((c) => c.url.endsWith("/v1/checkout/sessions"))
-    return json({ id: "cs_1", status: stripeState.paid ? "complete" : "open", payment_status: stripeState.paid ? "paid" : "unpaid", amount_total: 0 + amountCents, currency: "usd", client_reference_id: new URLSearchParams(ref?.body).get("client_reference_id") })
+  const m = url.match(/\/v1\/checkout\/sessions\/(cs_\d+)/)
+  if (m) {
+    const s = sessions.get(m[1])!
+    return json({ id: m[1], status: stripeState.paid ? "complete" : "open", payment_status: stripeState.paid ? "paid" : "unpaid", amount_total: s.cents, currency: s.currency, client_reference_id: s.ref })
   }
   return new Response(JSON.stringify({ error: { message: "unknown" } }), { status: 404 })
 }) as typeof fetch
-let amountCents = 0
 
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
@@ -81,7 +84,6 @@ medusaIntegrationTestRunner({
         return_url: "https://adirehouse.aquenora.test/", items: [{ product_id: product.id, quantity: 2 }], shipping_option_id: "royal",
       }, store).catch((e) => { throw new Error(JSON.stringify(e.response?.data)) })).data
       expect(started.authorization_url).toContain("checkout.stripe.com")
-      amountCents = Math.round(started.amount * 100)
       const session = calls.find((c) => c.url.endsWith("/v1/checkout/sessions"))!
       expect(session.account).toBe("acct_1")
       const fee = new URLSearchParams(session.body).get("payment_intent_data[application_fee_amount]")
@@ -106,6 +108,46 @@ medusaIntegrationTestRunner({
       stripeState.gone = true
       expect((await api.get("/sellers/me/stripe", { headers })).data).toMatchObject({ connected: false, ready: false })
       expect((await shop()).payment_provider).toBeNull()
+    })
+
+    it("diaspora providers take booking deposits by card on Stripe; AQUENORA's fee comes off as an application fee", async () => {
+      stripeState.charges = true; stripeState.paid = false; stripeState.gone = false
+      const email = "toronto@example.com"
+      const reg = await api.post("/auth/seller/emailpass/register", { email, password })
+      const { seller: created } = (await api.post("/sellers", { name: "Lash Studio" }, { headers: { authorization: `Bearer ${reg.data.token}` } })).data
+      await (getContainer().resolve("seller") as { updateSellers: (d: unknown) => Promise<unknown> }).updateSellers({ id: created.id, verification_status: "verified" })
+      const login = await api.post("/auth/seller/emailpass", { email, password })
+      const headers = { authorization: `Bearer ${login.data.token}` }
+      const day = [{ from: "09:00", to: "18:00" }]
+      await api.post("/sellers/me", { country_code: "DI", booking_settings: { enabled: true, timezone: "America/Toronto", address: "1 King St", buffer_min: 0, min_notice_min: 60, days_ahead: 60, cancel_hours: 24, hours: { sun: day, mon: day, tue: day, wed: day, thu: day, fri: day, sat: day } } }, { headers })
+      const svc = (await api.post("/sellers/me/services", { name: "Lash fill", duration_min: 60, price: 80, payment: "deposit", deposit_type: "fixed", deposit_value: 20 }, { headers })).data.service
+      const key = await getContainer().resolve(Modules.API_KEY).createApiKeys({ title: "t", type: "publishable", created_by: "t" })
+      const store = { headers: { "x-publishable-api-key": key.token } }
+
+      // Not connected yet: no online payment.
+      expect((await api.get("/store/sellers/lashstudio/booking", store)).data.shop.payment_provider).toBeNull()
+      await api.post("/sellers/me/stripe", { country: "CA" }, { headers })
+      // Back from Stripe's sign-up: the app checks, and Stripe says the account can take payments.
+      expect((await api.get("/sellers/me/stripe", { headers })).data.ready).toBe(true)
+      expect((await api.get("/store/sellers/lashstudio/booking", store)).data.shop.payment_provider).toBe("stripe")
+
+      const date = new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10)
+      const [slot] = (await api.get(`/store/sellers/lashstudio/booking/slots?service_id=${svc.id}&date=${date}`, store)).data.slots
+      const booked = (await api.post("/store/sellers/lashstudio/booking", { service_id: svc.id, starts_at: slot, pay: "deposit", name: "Ife Ola", email: "ife@example.com", phone: "+1 416 555 0100", return_url: "https://lashstudio.aquenora.test/book" }, store)).data
+      expect(booked.payment_url).toContain("checkout.stripe.com")
+      const session = [...calls].reverse().find((c) => c.url.endsWith("/v1/checkout/sessions"))!
+      const body = new URLSearchParams(session.body)
+      const ref = body.get("client_reference_id")!
+      expect(ref).toMatch(/^aqb_/)
+      expect(body.get("payment_intent_data[application_fee_amount]")).not.toBeNull()
+
+      // Paid on Stripe: the signed webhook confirms the booking with the deposit paid.
+      stripeState.paid = true
+      const event = JSON.stringify({ type: "checkout.session.completed", data: { object: { client_reference_id: ref, payment_status: "paid" } } })
+      const t = Math.floor(Date.now() / 1000)
+      const sig = crypto.createHmac("sha256", "whsec_test_only").update(`${t}.${event}`).digest("hex")
+      expect((await api.post("/stripe/webhook", event, { headers: { "content-type": "application/json", "stripe-signature": `t=${t},v1=${sig}` } })).status).toBe(200)
+      expect((await api.get(`/store/bookings/${booked.token}`, store)).data.booking).toMatchObject({ status: "confirmed", paid: 20 })
     })
   },
 })
