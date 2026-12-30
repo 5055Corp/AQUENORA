@@ -110,7 +110,7 @@ export type GoogleItem = {
 /** Seller fields the feed needs (query.graph). */
 export const FEED_SELLER_FIELDS = [
   "id", "name", "handle", "category", "country_code", "currency_code", "sells_abroad", "shipping",
-  "marketplace_listed", "google_shopping", "paystack_subaccount_code", "flutterwave", "verification_status", "suspended_at", "direct_pay",
+  "marketplace_listed", "google_shopping", "paystack_subaccount_code", "flutterwave", "stripe", "verification_status", "suspended_at", "direct_pay",
   "products.id", "products.title", "products.handle", "products.description", "products.status", "products.thumbnail",
   "products.images.url", "products.images.rank", "products.metadata",
   "products.variants.prices.amount", "products.variants.prices.currency_code",

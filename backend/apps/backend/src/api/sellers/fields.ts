@@ -14,6 +14,7 @@ export const SELLER_FIELDS = [
   "sells_abroad",
   "paystack_subaccount_code",
   "flutterwave",
+  "stripe",
   "food_orders",
   "payout",
   "suspended_at",

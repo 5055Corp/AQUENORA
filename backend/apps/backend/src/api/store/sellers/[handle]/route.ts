@@ -38,6 +38,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
       "pickup",
       "paystack_subaccount_code",
       "flutterwave",
+      "stripe",
       "verification_status",
       "suspended_at",
       "direct_pay",
@@ -60,7 +61,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
     throw new MedusaError(MedusaError.Types.NOT_FOUND, `No store at ${req.params.handle}.aquenora.com`)
   }
 
-  const { products, trial_ends_at, pro_paid_until, custom_domain, domain_verified_at, paystack_subaccount_code, flutterwave, verification_status, suspended_at, shipping, booking_settings, direct_pay, food_orders, ...store } = seller as typeof seller & {
+  const { products, trial_ends_at, pro_paid_until, custom_domain, domain_verified_at, paystack_subaccount_code, flutterwave, stripe, verification_status, suspended_at, shipping, booking_settings, direct_pay, food_orders, ...store } = seller as typeof seller & {
     direct_pay?: { enabled?: boolean; details?: string } | null
     food_orders?: unknown
     custom_domain?: string | null
@@ -71,6 +72,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
     pro_paid_until?: string | null
     paystack_subaccount_code?: string | null
     flutterwave?: { subaccount_id?: string } | null
+    stripe?: { account_id?: string; charges_enabled?: boolean } | null
     verification_status?: string | null
     shipping?: Shipping | null
   }
@@ -112,13 +114,13 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
         // Live courier prices: the checkout offers "Get delivery prices" for the buyer's address.
         live: liveShippingOn({ ...(store as unknown as { handle: string; country_code: string }), shipping, paystack_subaccount_code, verification_status, suspended_at } as Parameters<typeof liveShippingOn>[0]),
       },
-      accepts_payments: paymentsBlocker({ country_code: store.country_code, paystack_subaccount_code, flutterwave, verification_status }) === null || !!payDirect,
+      accepts_payments: paymentsBlocker({ country_code: store.country_code, paystack_subaccount_code, flutterwave, stripe, verification_status }) === null || !!payDirect,
       // Outside the payout countries: buyers pay the shop directly (details are shown after the order is placed).
       // Which payment page buyers go to ("paystack" in Nigeria, "flutterwave" elsewhere).
       // Food shops: customers order for a day and time, and can ask for a catering quote.
       food_orders: store.category === FOOD_CATEGORY && foodSettingsOf(food_orders).enabled ? { enabled: true, catering: foodSettingsOf(food_orders).catering } : null,
-      payment_provider: paymentProvider({ country_code: store.country_code, paystack_subaccount_code, flutterwave, verification_status }),
-      pay_direct: !!payDirect && paymentsBlocker({ country_code: store.country_code, paystack_subaccount_code, flutterwave, verification_status }) !== null,
+      payment_provider: paymentProvider({ country_code: store.country_code, paystack_subaccount_code, flutterwave, stripe, verification_status }),
+      pay_direct: !!payDirect && paymentsBlocker({ country_code: store.country_code, paystack_subaccount_code, flutterwave, stripe, verification_status }) !== null,
       verified: verification_status === "verified",
       // Service providers: the store shows "Book an appointment" (details from /store/sellers/:handle/booking).
       bookings: !!booking_settings?.enabled && (await req.scope.resolve<SellerModuleService>(SELLER_MODULE).listBookingServices({ seller_id: store.id, active: true }, { take: 1, select: ["id"] })).length > 0,

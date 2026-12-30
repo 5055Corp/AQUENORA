@@ -57,9 +57,10 @@ function linkTarget(): Pick<State, 'tab'> & Partial<Pick<State, 'restock'>> {
   if (!restock && !tab) return { tab: 'home' };
   url.searchParams.delete('restock');
   url.searchParams.delete('tab');
+  url.searchParams.delete('stripe');
   window.history.replaceState(null, '', url);
   if (restock) return { tab: 'products', restock };
-  return { tab: tab === 'settings' || tab === 'products' || tab === 'orders' ? tab : 'home' };
+  return { tab: tab === 'settings' || tab === 'products' || tab === 'orders' || tab === 'money' ? tab : 'home' };
 }
 
 const toProduct = (p: ApiProduct): Product => ({ id: p.id, handle: p.handle, name: p.title, price: p.price, stock: p.stock, cost: p.cost_price, images: p.images ?? [], description: p.description ?? null, options: p.options ?? null, madeToOrderDays: p.made_to_order_days ?? null, notePrompt: p.note_prompt ?? null, hiddenReason: p.hidden ? p.hidden_reason || 'It breaks AQUENORA rules.' : null, collections: p.collections ?? [], digital: p.digital && 'link' in p.digital ? p.digital : null, category: p.category ?? null, subcategory: p.subcategory ?? null, parcel: p.parcel ?? null, warnAt: p.warn_at ?? 3, dailyLimit: p.daily_limit ?? null, noticeDays: p.notice_days ?? 0 });

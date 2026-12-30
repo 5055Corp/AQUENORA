@@ -81,7 +81,7 @@ export interface StoreData {
   /** Outside the payout countries: the buyer places the order, then pays the shop directly. */
   payDirect?: boolean;
   /** Which payment page buyers go to. */
-  paymentProvider?: 'paystack' | 'flutterwave' | null;
+  paymentProvider?: 'paystack' | 'flutterwave' | 'stripe' | null;
   /** Demo store: the seller's payment details (live stores send them once the order is placed). */
   demoPayTo?: string;
   /** AQUENORA has verified the seller. */
@@ -1231,10 +1231,10 @@ export function Store({ data, embedded }: { data: StoreData; embedded?: Embedded
                 </label>
                 {payError && <div className="sp-pay-error" role="alert">{payError}</div>}
                 <button type="submit" className="sp-checkout sp-pay" disabled={paying || !!blocked} style={{ background: d.colors.accent, color: d.colors.accent_text }}>
-                  {data.payDirect ? (paying ? 'Placing your order…' : `Place order · ${fmt(total)}`) : paying ? (data.paymentProvider === 'flutterwave' ? 'Opening Flutterwave…' : 'Opening Paystack…') : `Pay ${fmt(total)}`}
+                  {data.payDirect ? (paying ? 'Placing your order…' : `Place order · ${fmt(total)}`) : paying ? (data.paymentProvider === 'stripe' ? 'Opening secure checkout…' : data.paymentProvider === 'flutterwave' ? 'Opening Flutterwave…' : 'Opening Paystack…') : `Pay ${fmt(total)}`}
                 </button>
                 <p className="sp-soon">
-                  {data.payDirect ? `Next, you'll see ${data.name}'s bank or mobile money details and pay them directly.` : LIVE ? (data.paymentProvider === 'flutterwave' ? 'You pay securely on Flutterwave: card, mobile money or bank transfer.' : 'You pay securely on Paystack: card, bank transfer or USSD.') : 'Demo store: no real payment is taken.'}{serviceFee > 0 ? ` The service fee keeps AQUENORA running; ${data.name} gets its full price.` : ''}
+                  {data.payDirect ? `Next, you'll see ${data.name}'s bank or mobile money details and pay them directly.` : LIVE ? (data.paymentProvider === 'stripe' ? 'You pay securely by card, Apple Pay or Google Pay on Stripe.' : data.paymentProvider === 'flutterwave' ? 'You pay securely on Flutterwave: card, mobile money or bank transfer.' : 'You pay securely on Paystack: card, bank transfer or USSD.') : 'Demo store: no real payment is taken.'}{serviceFee > 0 ? ` The service fee keeps AQUENORA running; ${data.name} gets its full price.` : ''}
                   {foreign ? (data.payDirect ? ` You'll send ${fmt(total)} in ${country.curName} (about ${show(total)}).` : ` You're charged in ${country.curName} (${fmt(total)}, about ${show(total)}); your bank converts it.`) : ''}
                 </p>
                 <button type="button" className="sp-back" style={{ color: cardInk }} onClick={() => setStage('bag')}>← Back to bag</button>
